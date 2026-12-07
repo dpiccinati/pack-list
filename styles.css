@@ -437,3 +437,14 @@ body.has-tabs .fab { bottom: calc(var(--tabs-h) + var(--safe-b) + 16px); }
 .icon-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding-bottom: 8px; }
 .icon-choice { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 14px; border: 1.5px solid transparent; background: none; cursor: pointer; font-size: 12px; color: var(--muted); }
 .icon-choice.on { border-color: var(--rust); background: color-mix(in srgb, var(--rust) 8%, transparent); color: var(--text); }
+
+/* categories & quick add */
+.cat-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.cat-row { display: flex; align-items: center; gap: 4px; }
+.cat-row input { flex: 1; min-width: 0; margin-left: 6px; border: 1.5px solid var(--line); background: var(--bg); border-radius: 12px; padding: 8px 10px; font-size: 16px; min-height: 42px; }
+.cat-count { min-width: 22px; text-align: right; }
+.group-head .add-here { margin: -6px -4px -6px 0; color: var(--rust); }
+.list-footer { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 18px 12px 0; }
+.qa-added { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.qa-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 99px; font-size: 13px; background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); font-weight: 600; }
+.qa-chip .ic { width: 14px; height: 14px; stroke-width: 3; }

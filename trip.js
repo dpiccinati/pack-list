@@ -6,6 +6,7 @@ import {
 } from './ui.js';
 import { icon, categoryIcon, catColor, tripTheme, typeTheme, bookingType, BOOKING_TYPES, BAG_ICONS, bagIcon } from './icons.js';
 import { getForecast, geocode, wxInfo } from './weather.js';
+import { categoriesSheet } from './categories.js';
 
 const st = () => ctx.store;
 const tp = (sub) => `trips/${S.t.id}/${sub}`;
@@ -304,12 +305,66 @@ function packTab(trip) {
           const list = groups.get(g).sort((a, b) => rank[a.status] - rank[b.status] || a.name.localeCompare(b.name) || personIndex(a.person) - personIndex(b.person));
           const done = list.filter((e) => e.status === 'packed').length;
           return h('section', { class: 'group' },
-            h('h3', { class: 'group-head' }, groupBadge(g), h('span', { class: 'group-name', text: g }), h('span', { class: 'group-count', text: `${done}/${list.length}` })),
+            h('h3', { class: 'group-head' }, groupBadge(g), h('span', { class: 'group-name', text: g }), h('span', { class: 'group-count', text: `${done}/${list.length}` }),
+              iconBtn('plus', `Add to ${g}`, () => quickAddSheet(trip, f.group, g, g === NOBAG ? null : bags.find((b) => b.name === g)?.id || null, groups.get(g)), 'small add-here')),
             h('div', { class: 'list' }, list.map((e) => entryRow(trip, e, bagName))));
         }),
+      S.t.loaded.entries ? h('div', { class: 'list-footer' }, btn('Manage categories', categoriesSheet, 'small', 'list'), btn('Manage bags', () => bagsSheet(trip), 'small', 'bag')) : null,
       fab('Add item', () => addEntrySheet(trip)),
     ],
   };
+}
+
+// Single-choice chip row.
+function choiceChips(options, value) {
+  let cur = value;
+  const wrap = h('div', { class: 'chip-row wrap' });
+  const draw = () => wrap.replaceChildren(...options.map(([v, label]) =>
+    h('button', { type: 'button', class: 'chip' + (cur === v ? ' on' : ''), onclick: () => { cur = v; draw(); } }, label)));
+  draw();
+  wrap.getValue = () => cur;
+  return wrap;
+}
+
+// Fast add straight into one section: only a name, plus whichever detail the
+// section doesn't already decide. Enter adds and keeps the keyboard up.
+function quickAddSheet(trip, kind, label, bagId, sectionEntries) {
+  const travelers = trip.travelers || [];
+  const name = textInput('', 'Item name');
+  name.setAttribute('enterkeyhint', 'done');
+  const added = h('div', { class: 'qa-added' });
+  let whoPick = null;
+  if (kind !== 'person') {
+    const perPerson = sectionEntries.filter((e) => e.person !== 'Shared').length;
+    const guess = S.f.person !== 'All' ? S.f.person : perPerson > sectionEntries.length / 2 && travelers.length > 1 ? '__each' : 'Shared';
+    whoPick = choiceChips([['Shared', 'Shared'], ...(travelers.length > 1 ? [['__each', 'Each traveler']] : []), ...travelers.map((p) => [p, p])], guess);
+  }
+  let catSel = null;
+  if (kind !== 'category') {
+    const counts = {};
+    sectionEntries.forEach((e) => { counts[e.category] = (counts[e.category] || 0) + 1; });
+    const common = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
+    catSel = selectEl(categoryOptions(), S.f.category !== 'All' ? S.f.category : common || S.settings.categories[0] || 'Other');
+  }
+  const add = () => {
+    const n = name.value.trim();
+    if (!n) { name.focus(); return; }
+    const category = kind === 'category' ? label : catSel.value;
+    const who = kind === 'person' ? label : whoPick.getValue();
+    const persons = who === '__each' ? travelers : [who];
+    st().addMany(tp('entries'), persons.map((p) => entry({ name: n, category }, p, kind === 'bag' ? bagId : null)));
+    added.prepend(h('span', { class: 'qa-chip' }, icon('check'), n));
+    name.value = '';
+    name.focus();
+  };
+  name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+  const close = openSheet(`Add to ${label}`, [
+    h('div', { class: 'add-line tight' }, name, btn('Add', add, 'primary', 'plus')),
+    whoPick ? field('For', whoPick) : null,
+    catSel ? field('Category', catSel) : null,
+    added,
+  ], [btn('Done', () => close())]);
+  setTimeout(() => name.focus(), 250);
 }
 
 function entryRow(trip, e, bagName) {
@@ -781,6 +836,7 @@ function tripMenu(trip) {
   menuSheet(trip.name, [
     ['Edit trip details', () => editTripSheet(trip), false, 'edit'],
     ['Manage bags', () => bagsSheet(trip), false, 'bag'],
+    ['Manage categories', categoriesSheet, false, 'list'],
     ['Update checklist for travelers & trip types', () => syncListWithTrip(trip), false, 'books'],
     ['Save as template', () => saveTemplateSheet(trip), false, 'layers'],
     ['Uncheck everything', () => {

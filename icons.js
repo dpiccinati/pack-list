@@ -36,6 +36,8 @@ const P = {
   check: '<path d="m5 12.5 4.5 4.5L19 7"/>',
   plus: '<path d="M12 5v14m-7-7h14"/>',
   back: '<path d="m15 5-7 7 7 7"/>',
+  up: '<path d="m6 15 6-6 6 6"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
   more: '<circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   bag: '<path d="M3.5 9.5h17l-1.2 10H4.7z"/><path d="M8 9.5a4 4 0 0 1 8 0M3.5 13h17"/>',

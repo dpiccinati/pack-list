@@ -6,6 +6,7 @@ import {
 } from './ui.js';
 import { icon, categoryIcon, catColor, typeTheme, TOPO } from './icons.js';
 import { syncTrip, tripView, tripCard, newTripSheet } from './trip.js';
+import { categoriesSheet } from './categories.js';
 
 const WHO = { each: 'Each traveler', adults: 'Adults only', kids: 'Kids only', shared: 'Shared (one for the group)' };
 const WHO_SHORT = { each: 'Each', adults: 'Adults', kids: 'Kids', shared: 'Shared' };
@@ -165,7 +166,7 @@ function libraryView() {
   const names = [...groups.keys()].sort((a, b) => catIndex(a) - catIndex(b) || a.localeCompare(b));
   return {
     key: 'library', tab: 'library',
-    header: () => bar('Library', { actions: [btn('Add', () => libraryItemSheet(), 'primary small', 'plus')] }),
+    header: () => bar('Library', { actions: [iconBtn('list', 'Manage categories', categoriesSheet), btn('Add', () => libraryItemSheet(), 'primary small', 'plus')] }),
     top: () => h('div', { class: 'page-intro' }, h('span', { class: 'eyebrow', text: `${S.items.length} items` }), h('p', { text: 'Your master gear list. New trips pull from here by trip type.' })),
     search: { id: 'lib-search', placeholder: 'Search the library', value: f.q, onInput: (v) => { S.lf.q = v; } },
     bottom: () => [
@@ -309,7 +310,10 @@ function settingsView() {
           })(),
           iconBtn('trash', 'Remove ' + p.name, () => { if (confirm(`Remove ${p.name}? Existing trip items keep the name.`)) saveSettings({ people: s.people.filter((_, j) => j !== i) }); }, 'small')))),
         h('div', { class: 'add-line' }, newPerson, newKind, btn('Add', addPerson))),
-      listEditor('Categories', 'category', s.categories, 'categories', 'list', 'Order here is the order on your lists.'),
+      h('section', { class: 'card' },
+        h('div', { class: 'card-head' }, h('h3', {}, icon('list'), 'Categories')),
+        h('p', { class: 'hint', text: `${s.categories.length} categories. Add, rename, reorder or delete them.` }),
+        btn('Manage categories', categoriesSheet, '', 'edit')),
       listEditor('Trip types', 'trip type', s.tripTypes, 'tripTypes', 'compass'),
       h('section', { class: 'card' },
         h('div', { class: 'card-head' }, h('h3', {}, icon('doc'), 'Data')),
