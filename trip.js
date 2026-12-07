@@ -1,0 +1,920 @@
+// Everything inside a single trip: overview, packing, plan, bookings, notes and files.
+import {
+  S, ctx, render, emptyTrip, h, lc, toast, copyText, people, kindOf, catIndex, personIndex, myName, initials,
+  btn, iconBtn, field, selectEl, textInput, textArea, chipRow, chipPicker, segmented, openSheet, menuSheet, ring,
+  todayStr, addDays, daysBetween, fmtDay, fmtRange, fmtTime, fmtWhen, countdown, uid, bar, fab,
+} from './ui.js';
+import { icon, categoryIcon, catColor, tripTheme, typeTheme, bookingType, BOOKING_TYPES } from './icons.js';
+import { getForecast, geocode, wxInfo } from './weather.js';
+
+const st = () => ctx.store;
+const tp = (sub) => `trips/${S.t.id}/${sub}`;
+const SUBS = ['entries', 'bookings', 'plans', 'notes', 'files'];
+const TABS = [['overview', 'Overview', 'compass'], ['pack', 'Pack', 'backpack'], ['plan', 'Plan', 'calendar'], ['bookings', 'Bookings', 'ticket'], ['notes', 'Notes', 'note']];
+
+/* ================= live data for the open trip ================= */
+let unsubs = [];
+let statsTimer;
+export function syncTrip(id) {
+  if (id === S.t.id) return;
+  unsubs.forEach((u) => u());
+  unsubs = [];
+  S.t = emptyTrip(id);
+  S.f = { ...S.f, person: 'All', category: 'All', status: 'all', q: '' };
+  if (!id) return;
+  for (const sub of SUBS) {
+    unsubs.push(st().watch(`trips/${id}/${sub}`, (list) => {
+      if (S.t.id !== id) return;
+      S.t[sub] = list;
+      S.t.loaded[sub] = true;
+      if (sub === 'entries') queueStats(id);
+      render();
+    }));
+  }
+}
+
+// Keep a packed/total summary on the trip so the Trips screen can show progress.
+function queueStats(id) {
+  clearTimeout(statsTimer);
+  statsTimer = setTimeout(() => {
+    const trip = S.trips.find((t) => t.id === id);
+    if (!trip || S.t.id !== id || !S.t.loaded.entries) return;
+    const total = S.t.entries.length;
+    const packed = S.t.entries.filter((e) => e.status === 'packed').length;
+    if (trip.stats?.total !== total || trip.stats?.packed !== packed) st().update(`trips/${id}`, { stats: { total, packed } });
+  }, 1000);
+}
+
+export async function removeTripDeep(id) {
+  for (const sub of [...SUBS, 'fileData']) {
+    const docs = await st().get(`trips/${id}/${sub}`);
+    if (docs.length) st().removeMany(`trips/${id}/${sub}`, docs.map((d) => d.id));
+  }
+  st().remove(`trips/${id}`);
+}
+
+/* ================= list generation ================= */
+function targetsFor(who, travelers) {
+  if (who === 'each') return travelers;
+  if (who === 'adults') return travelers.filter((t) => kindOf(t) !== 'kid');
+  if (who === 'kids') return travelers.filter((t) => kindOf(t) === 'kid');
+  if (who === 'shared') return ['Shared'];
+  return travelers.includes(who) ? [who] : [];
+}
+export function entry(src, person, bagId = null) {
+  return {
+    name: src.name, category: src.category || 'Other', person, qty: src.qty || '', notes: src.notes || '',
+    status: 'pack', checkedBy: null, checkedAt: null, bagId,
+  };
+}
+export function entriesFromLibrary(tripTypes, travelers) {
+  const out = [];
+  const seen = new Set();
+  for (const it of S.items) {
+    if (!(it.tripTypes || []).some((t) => tripTypes.includes(t))) continue;
+    for (const p of targetsFor(it.who, travelers)) {
+      const key = lc(it.name) + '|' + p;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(entry(it, p));
+    }
+  }
+  return out;
+}
+function entriesFromTemplate(tpl, travelers, bagMap) {
+  const known = new Set(people().map((p) => p.name));
+  return (tpl.entries || [])
+    .filter((e) => e.person === 'Shared' || !known.has(e.person) || travelers.includes(e.person))
+    .map((e) => entry(e, e.person, (e.bagName && bagMap[e.bagName]) || null));
+}
+
+/* ================= shared pieces ================= */
+export function hero(trip, big, extra) {
+  const cd = countdown(trip);
+  const th = tripTheme(trip);
+  return h('div', { class: 'hero' + (big ? ' big' : '') + (cd?.kind === 'past' ? ' past' : ''), style: `--c:${th.color}` },
+    h('div', { class: 'hero-top' },
+      h('div', { class: 'badges' }, (trip.tripTypes || []).map((t) => h('span', { class: 'badge' }, icon(typeTheme(t).icon), t))),
+      cd ? h('div', { class: 'count ' + cd.kind }, h('strong', { text: cd.big }), h('span', { text: cd.small })) : null),
+    h('div', { class: 'hero-name', text: trip.name }),
+    h('div', { class: 'hero-meta' },
+      trip.destination ? h('span', {}, icon('pin'), trip.destination) : null,
+      trip.startDate ? h('span', {}, icon('calendar'), fmtRange(trip.startDate, trip.endDate)) : h('span', {}, icon('calendar'), 'No dates yet')),
+    h('div', { class: 'hero-bottom' },
+      h('div', { class: 'avatars' }, (trip.travelers || []).map((p) => h('span', { class: 'avatar', title: p, text: initials(p) }))),
+      extra || null));
+}
+
+export function tripCard(trip) {
+  const s = trip.stats || {};
+  return h('a', { class: 'trip-card', href: '#/trip/' + trip.id },
+    hero(trip, false, s.total ? ring(s.packed / s.total, 50, 5) : null));
+}
+
+const cardHead = (ic, title, right) => h('div', { class: 'card-head' }, h('h3', {}, icon(ic), title), right || null);
+
+/* ================= trip view ================= */
+export function tripView(id, tab) {
+  const trip = S.trips.find((t) => t.id === id);
+  if (!trip) {
+    return {
+      key: 'trip-missing',
+      header: () => bar('Trip', { back: '#/trips' }),
+      top: () => h('p', { class: 'empty', text: S.loaded.trips ? 'This trip was deleted.' : 'Loading…' }),
+    };
+  }
+  tab = TABS.some(([k]) => k === tab) ? tab : 'overview';
+  const views = { overview: overviewTab, pack: packTab, plan: planTab, bookings: bookingsTab, notes: notesTab };
+  return {
+    key: `trip-${id}-${tab}`,
+    header: () => [
+      bar(trip.name, { back: '#/trips', sub: trip.destination || '', actions: [iconBtn('more', 'Trip options', () => tripMenu(trip))] }),
+      h('nav', { class: 'trip-tabs' }, TABS.map(([k, label, ic]) =>
+        h('a', { href: `#/trip/${id}/${k}`, class: 'trip-tab' + (tab === k ? ' on' : '') }, icon(ic), h('span', { text: label })))),
+    ],
+    ...views[tab](trip),
+  };
+}
+
+/* ---------- overview ---------- */
+function overviewTab(trip) {
+  return { top: () => [hero(trip, true), weatherCard(trip), packingCard(trip), upNextCard(trip), pinnedNotesCard(trip)] };
+}
+
+function weatherCard(trip) {
+  if (!trip.place) {
+    return h('section', { class: 'card' }, cardHead('sun', 'Weather'),
+      h('p', { class: 'muted', text: trip.destination ? 'Pick the exact place to see the forecast.' : 'Add a destination to see the forecast.' }),
+      btn(trip.destination ? 'Find location' : 'Add destination', () => editTripSheet(trip), 'small', 'pin'));
+  }
+  const w = getForecast(trip.place, render);
+  const head = cardHead('sun', 'Weather', h('span', { class: 'card-sub', text: trip.place.label }));
+  if (!w.days.length) {
+    return h('section', { class: 'card' }, head, h('p', { class: 'muted', text: w.status === 'loading' ? 'Loading forecast…' : 'Weather is unavailable right now.' }));
+  }
+  const start = trip.startDate;
+  const end = trip.endDate || trip.startDate;
+  let days = start ? w.days.filter((d) => d.date >= start && d.date <= end) : [];
+  let note = '';
+  if (!days.length) {
+    days = w.days.slice(0, 7);
+    if (start && start > todayStr()) note = `Your trip-date forecast shows up about two weeks before you leave. Here's this week in ${trip.place.name}.`;
+  }
+  return h('section', { class: 'card' }, head, note ? h('p', { class: 'hint', text: note }) : null,
+    h('div', { class: 'wx-strip' }, days.map(wxDay)));
+}
+
+function wxDay(d) {
+  const i = wxInfo(d.code);
+  return h('div', { class: 'wx-day', title: i.label },
+    h('span', { class: 'wx-dow', text: d.date === todayStr() ? 'Today' : fmtDay(d.date, { weekday: 'short' }) }),
+    h('span', { class: 'wx-date', text: fmtDay(d.date, { month: 'numeric', day: 'numeric' }) }),
+    icon(i.icon, 'wx-ic'),
+    h('span', { class: 'wx-hi', text: `${d.hi}°` }),
+    h('span', { class: 'wx-lo', text: `${d.lo}°` }),
+    d.snow >= 0.1 ? h('span', { class: 'wx-snow', text: `${d.snow.toFixed(1)}" snow` })
+      : h('span', { class: 'wx-pop', text: d.pop >= 20 ? `${d.pop}% precip` : '' }));
+}
+
+function forecastFor(trip, date) {
+  if (!trip.place) return null;
+  return getForecast(trip.place, render).days.find((d) => d.date === date) || null;
+}
+
+function packingCard(trip) {
+  const E = S.t.entries;
+  const total = E.length;
+  const packed = E.filter((e) => e.status === 'packed').length;
+  const buy = E.filter((e) => e.status === 'buy').length;
+  const persons = [...new Set(E.map((e) => e.person))].sort((a, b) => personIndex(a) - personIndex(b) || a.localeCompare(b));
+  return h('section', { class: 'card' },
+    cardHead('backpack', 'Packing', h('a', { class: 'card-link', href: `#/trip/${trip.id}/pack`, text: 'Open list' })),
+    h('div', { class: 'pack-summary' },
+      ring(total ? packed / total : 0, 84, 8),
+      h('div', {},
+        h('div', { class: 'big-num', text: `${packed} / ${total}` }),
+        h('div', { class: 'muted', text: 'items packed' }),
+        buy ? h('span', { class: 'buy-pill', text: `${buy} to buy` }) : null)),
+    h('div', { class: 'person-bars' }, persons.map((p) => {
+      const pe = E.filter((e) => e.person === p);
+      const pk = pe.filter((e) => e.status === 'packed').length;
+      return h('button', { type: 'button', class: 'pbar', onclick: () => { S.f.person = p; location.hash = `#/trip/${trip.id}/pack`; } },
+        h('span', { class: 'avatar sm', text: p === 'Shared' ? '★' : initials(p) }),
+        h('span', { class: 'pbar-name', text: p }),
+        h('span', { class: 'pbar-track' }, h('span', { class: 'pbar-fill', style: `width:${pe.length ? (pk / pe.length) * 100 : 0}%` })),
+        h('span', { class: 'pbar-num', text: `${pk}/${pe.length}` }));
+    })));
+}
+
+function tripEvents() {
+  const out = [];
+  for (const b of S.t.bookings) {
+    const bt = bookingType(b.type);
+    const title = b.title || bt.label;
+    if (b.start) out.push({ at: b.start, icon: bt.icon, title, sub: bt.start, open: () => bookingDetail(b), color: catColor(b.type) });
+    if (b.end) out.push({ at: b.end, icon: bt.icon, title, sub: bt.end, open: () => bookingDetail(b), color: catColor(b.type) });
+  }
+  for (const p of S.t.plans) {
+    if (!p.date) continue;
+    out.push({ at: p.date + (p.time ? 'T' + p.time : ''), icon: 'clock', title: p.title, sub: p.location || '', open: () => planSheet(p), color: 'var(--moss)' });
+  }
+  return out.sort((a, b) => a.at.localeCompare(b.at));
+}
+
+function eventRow(e, showDay) {
+  const when = showDay ? fmtWhen(e.at) : e.at.length > 10 ? fmtTime(e.at.slice(11)) : 'All day';
+  return h('button', { type: 'button', class: 'tl-row', onclick: e.open },
+    h('span', { class: 'tl-dot', style: `--c:${e.color}` }, icon(e.icon)),
+    h('span', { class: 'tl-main' }, h('span', { class: 'tl-title', text: e.title }), h('span', { class: 'meta', text: [e.sub, showDay ? null : null].filter(Boolean).join(' · ') })),
+    h('span', { class: 'tl-time', text: when }));
+}
+
+function upNextCard(trip) {
+  const now = new Date();
+  const nowStr = todayStr() + 'T' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  const next = tripEvents().filter((e) => (e.at.length === 10 ? e.at >= todayStr() : e.at >= nowStr)).slice(0, 4);
+  return h('section', { class: 'card' },
+    cardHead('clock', 'Up next', h('a', { class: 'card-link', href: `#/trip/${trip.id}/plan`, text: 'Full plan' })),
+    next.length ? h('div', { class: 'tl' }, next.map((e) => eventRow(e, true)))
+      : h('div', {},
+        h('p', { class: 'muted', text: 'No upcoming bookings or plans.' }),
+        h('div', { class: 'btn-row' }, btn('Add booking', () => bookingSheet(), 'small', 'ticket'), btn('Add plan', () => planSheet(null, { date: trip.startDate }), 'small', 'calendar'))));
+}
+
+function pinnedNotesCard(trip) {
+  const pinned = S.t.notes.filter((n) => n.pinned);
+  if (!pinned.length) return null;
+  return h('section', { class: 'card' },
+    cardHead('note', 'Key info', h('a', { class: 'card-link', href: `#/trip/${trip.id}/notes`, text: 'All notes' })),
+    pinned.map((n) => h('button', { type: 'button', class: 'note-mini', onclick: () => noteSheet(n) },
+      h('strong', { text: n.title || 'Note' }), h('span', { class: 'note-body', text: n.body || '' }))));
+}
+
+/* ---------- pack ---------- */
+function packTab(trip) {
+  const f = S.f;
+  const all = S.t.entries;
+  const bags = trip.bags || [];
+  const bagName = (id) => bags.find((b) => b.id === id)?.name;
+  const q = lc(f.q);
+  const match = (e, skip) =>
+    (skip === 'person' || f.person === 'All' || e.person === f.person) &&
+    (skip === 'category' || f.category === 'All' || e.category === f.category) &&
+    (skip === 'status' || f.status === 'all' || e.status === f.status) &&
+    (!q || lc(`${e.name} ${e.notes || ''} ${e.qty || ''}`).includes(q));
+  const shown = all.filter((e) => match(e));
+  const count = (pred, skip) => all.filter((e) => match(e, skip) && pred(e)).length;
+  const packed = all.filter((e) => e.status === 'packed').length;
+  const toBuy = all.filter((e) => e.status === 'buy').length;
+
+  const personOpts = [...new Set(all.map((e) => e.person))].sort((a, b) => personIndex(a) - personIndex(b) || a.localeCompare(b));
+  const catOpts = [...new Set(all.map((e) => e.category))].sort((a, b) => catIndex(a) - catIndex(b) || a.localeCompare(b));
+
+  const NOBAG = 'No bag yet';
+  const keyOf = (e) => (f.group === 'person' ? e.person : f.group === 'bag' ? bagName(e.bagId) || NOBAG : e.category || 'Other');
+  const order = (k) => (f.group === 'person' ? personIndex(k) : f.group === 'bag' ? (k === NOBAG ? 999 : bags.findIndex((b) => b.name === k)) : catIndex(k));
+  const groups = new Map();
+  for (const e of shown) { const k = keyOf(e); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
+  const names = [...groups.keys()].sort((a, b) => order(a) - order(b) || a.localeCompare(b));
+  const rank = { buy: 0, pack: 1, packed: 2 };
+
+  const groupBadge = (g) => {
+    if (f.group === 'person') return h('span', { class: 'avatar sm', text: g === 'Shared' ? '★' : initials(g) });
+    if (f.group === 'bag') return h('span', { class: 'cat-ic', style: '--c:var(--rust)' }, icon('bag'));
+    return h('span', { class: 'cat-ic', style: `--c:${catColor(g)}` }, icon(categoryIcon(g)));
+  };
+
+  return {
+    top: () => h('div', { class: 'pack-strip' },
+      ring(all.length ? packed / all.length : 0, 44, 5),
+      h('div', { class: 'pack-strip-text' }, h('strong', { text: `${packed} of ${all.length} packed` }),
+        h('span', { class: 'muted', text: toBuy ? `${toBuy} still to buy` : 'Nothing left to buy' }))),
+    search: { id: 'trip-search', placeholder: 'Search this trip', value: f.q, onInput: (v) => { S.f.q = v; } },
+    bottom: () => [
+      chipRow('Person', [['All', 'Everyone'], ...personOpts.map((p) => [p, p, count((e) => e.person === p, 'person')])], f.person, (v) => { f.person = v; }),
+      chipRow('Category', [['All', 'All categories'], ...catOpts.map((c) => [c, c, count((e) => e.category === c, 'category')])], f.category, (v) => { f.category = v; }),
+      chipRow('Status', [['all', 'All'], ['pack', 'To pack', count((e) => e.status === 'pack', 'status')], ['buy', 'To buy', count((e) => e.status === 'buy', 'status')], ['packed', 'Packed', count((e) => e.status === 'packed', 'status')]], f.status, (v) => { f.status = v; }),
+      h('div', { class: 'toolbar' },
+        segmented([['category', 'Category'], ['person', 'Person'], ['bag', 'Bag']], f.group, (v) => { f.group = v; render(); }),
+        iconBtn('bag', 'Manage bags', () => bagsSheet(trip), 'outline'),
+        iconBtn('more', 'Actions for shown items', () => bulkMenu(trip, shown), 'outline')),
+      !S.t.loaded.entries ? h('p', { class: 'empty', text: 'Loading…' })
+        : !shown.length ? h('p', { class: 'empty', text: all.length ? 'Nothing matches these filters.' : 'No items yet. Tap + to add some.' })
+        : names.map((g) => {
+          const list = groups.get(g).sort((a, b) => rank[a.status] - rank[b.status] || a.name.localeCompare(b.name) || personIndex(a.person) - personIndex(b.person));
+          const done = list.filter((e) => e.status === 'packed').length;
+          return h('section', { class: 'group' },
+            h('h3', { class: 'group-head' }, groupBadge(g), h('span', { class: 'group-name', text: g }), h('span', { class: 'group-count', text: `${done}/${list.length}` })),
+            h('div', { class: 'list' }, list.map((e) => entryRow(trip, e, bagName))));
+        }),
+      fab('Add item', () => addEntrySheet(trip)),
+    ],
+  };
+}
+
+function entryRow(trip, e, bagName) {
+  const path = `${tp('entries')}/${e.id}`;
+  const isPacked = e.status === 'packed';
+  const g = S.f.group;
+  const meta = [
+    g === 'person' ? e.category : e.person,
+    g !== 'bag' && bagName(e.bagId) ? '▸ ' + bagName(e.bagId) : null,
+    e.notes,
+    isPacked && e.checkedBy ? 'packed by ' + e.checkedBy : null,
+  ].filter(Boolean).join(' · ');
+  const toggle = () => st().update(path, isPacked
+    ? { status: 'pack', checkedBy: null, checkedAt: null }
+    : { status: 'packed', checkedBy: myName(), checkedAt: Date.now() });
+  return h('div', { class: 'item' + (isPacked ? ' packed' : '') },
+    h('button', { type: 'button', class: 'check' + (isPacked ? ' on' : ''), role: 'checkbox', 'aria-checked': String(isPacked), 'aria-label': `${e.name} for ${e.person}`, onclick: toggle },
+      h('span', { class: 'box' }, isPacked ? icon('check') : null)),
+    h('button', { type: 'button', class: 'item-main', onclick: () => editEntrySheet(trip, e) },
+      h('span', { class: 'item-name' }, e.name, e.qty ? h('span', { class: 'qty', text: e.qty }) : null),
+      meta ? h('span', { class: 'meta', text: meta }) : null),
+    e.status === 'buy' ? h('button', { type: 'button', class: 'buy-pill', title: 'Mark as bought', onclick: () => st().update(path, { status: 'pack' }) }, 'To buy') : null);
+}
+
+function personOptions(trip, { includeEach } = {}) {
+  const names = [...new Set([...(trip.travelers || []), ...people().map((p) => p.name)])];
+  return [...(includeEach ? [['__each', 'Each traveler (one per person)']] : []), ['Shared', 'Shared'], ...names.map((n) => [n, n])];
+}
+const categoryOptions = (extra) => [...new Set([...(S.settings.categories || []), ...(extra ? [extra] : [])])].map((c) => [c, c]);
+const bagOptions = (trip) => [['', 'No bag'], ...(trip.bags || []).map((b) => [b.id, b.name])];
+
+function addEntrySheet(trip) {
+  const name = textInput('', 'Item name');
+  const cat = selectEl(categoryOptions(), S.f.category !== 'All' ? S.f.category : (S.settings.categories[0] || 'Other'));
+  const person = selectEl(personOptions(trip, { includeEach: true }), S.f.person !== 'All' ? S.f.person : 'Shared');
+  const bag = selectEl(bagOptions(trip), '');
+  const qty = textInput('', 'e.g. 2');
+  const notes = textInput('', 'Optional');
+  const status = segmented([['pack', 'To pack'], ['buy', 'To buy']], 'pack');
+  const toLib = h('input', { type: 'checkbox' });
+  const save = (again) => {
+    const n = name.value.trim();
+    if (!n) { toast('Enter an item name.'); name.focus(); return; }
+    const base = { name: n, category: cat.value, qty: qty.value.trim(), notes: notes.value.trim() };
+    const persons = person.value === '__each' ? trip.travelers : [person.value];
+    st().addMany(tp('entries'), persons.map((p) => ({ ...entry(base, p, bag.value || null), status: status.getValue() })));
+    if (toLib.checked) {
+      const who = person.value === '__each' ? 'each' : person.value === 'Shared' ? 'shared' : person.value;
+      st().add('items', { ...base, who, tripTypes: trip.tripTypes || [] });
+    }
+    toast(`Added ${n}`);
+    if (again) { name.value = ''; qty.value = ''; notes.value = ''; name.focus(); } else close();
+  };
+  const close = openSheet('Add item', [
+    field('Item', name),
+    h('div', { class: 'two' }, field('Category', cat), field('For', person)),
+    h('div', { class: 'two' }, field('Quantity', qty), field('Bag', bag)),
+    field('Notes', notes), field('Status', status),
+    h('label', { class: 'check-line' }, toLib, h('span', { text: `Also save to Library for ${(trip.tripTypes || []).join(', ') || 'this trip type'}` })),
+  ], [btn('Add & next', () => save(true)), btn('Add', () => save(false), 'primary')]);
+  setTimeout(() => name.focus(), 250);
+}
+
+function editEntrySheet(trip, e) {
+  const path = `${tp('entries')}/${e.id}`;
+  const name = textInput(e.name);
+  const cat = selectEl(categoryOptions(e.category), e.category);
+  const opts = personOptions(trip);
+  if (!opts.some(([v]) => v === e.person)) opts.push([e.person, e.person]);
+  const person = selectEl(opts, e.person);
+  const bag = selectEl(bagOptions(trip), e.bagId || '');
+  const qty = textInput(e.qty, 'e.g. 2');
+  const notes = textInput(e.notes, 'Optional');
+  const status = segmented([['pack', 'To pack'], ['buy', 'To buy'], ['packed', 'Packed']], e.status);
+  const save = () => {
+    const s = status.getValue();
+    const data = { name: name.value.trim() || e.name, category: cat.value, person: person.value, bagId: bag.value || null, qty: qty.value.trim(), notes: notes.value.trim(), status: s };
+    if (s === 'packed' && e.status !== 'packed') Object.assign(data, { checkedBy: myName(), checkedAt: Date.now() });
+    if (s !== 'packed') Object.assign(data, { checkedBy: null, checkedAt: null });
+    st().update(path, data);
+    close();
+  };
+  const del = () => { st().remove(path); close(); toast(`Removed ${e.name}`); };
+  const close = openSheet('Edit item', [
+    field('Item', name),
+    h('div', { class: 'two' }, field('Category', cat), field('For', person)),
+    h('div', { class: 'two' }, field('Quantity', qty), field('Bag', bag)),
+    field('Notes', notes), field('Status', status),
+    e.checkedBy && e.status === 'packed' ? h('p', { class: 'hint', text: `Packed by ${e.checkedBy}` }) : null,
+  ], [btn('Delete', del, 'danger'), btn('Save', save, 'primary')]);
+}
+
+function bulkMenu(trip, shown) {
+  if (!shown.length) { toast('No items shown.'); return; }
+  const ups = (data) => st().updateMany(tp('entries'), shown.map((e) => ({ id: e.id, data })));
+  menuSheet(`${shown.length} items shown`, [
+    ['Move shown items to a bag…', () => chooseBag(trip, (bagId) => { ups({ bagId }); toast('Moved'); }), false, 'bag'],
+    ['Mark shown items packed', () => ups({ status: 'packed', checkedBy: myName(), checkedAt: Date.now() }), false, 'check'],
+    ['Mark shown items not packed', () => ups({ status: 'pack', checkedBy: null, checkedAt: null }), false, 'list'],
+    ['Delete shown items', () => {
+      if (!confirm(`Delete these ${shown.length} items from this trip?`)) return;
+      st().removeMany(tp('entries'), shown.map((e) => e.id));
+    }, true, 'trash'],
+  ]);
+}
+
+function chooseBag(trip, cb) {
+  const bags = trip.bags || [];
+  if (!bags.length) { toast('Add a bag first.'); bagsSheet(trip); return; }
+  menuSheet('Move to bag', [...bags.map((b) => [b.name, () => cb(b.id), false, 'bag']), ['No bag', () => cb(null), false, 'x']]);
+}
+
+function bagsSheet(trip) {
+  const bags = [...(trip.bags || [])];
+  const save = () => st().update(`trips/${trip.id}`, { bags });
+  const list = h('div', { class: 'bag-list' });
+  const sugg = h('div', { class: 'chip-row wrap' });
+  const draw = () => {
+    list.replaceChildren(...(bags.length ? bags.map((b, i) => h('div', { class: 'bag-row' },
+      h('span', { class: 'cat-ic', style: '--c:var(--rust)' }, icon('bag')),
+      h('input', { type: 'text', value: b.name, 'aria-label': 'Bag name', onchange: (ev) => { b.name = ev.target.value.trim() || b.name; save(); } }),
+      h('span', { class: 'muted small', text: `${S.t.entries.filter((e) => e.bagId === b.id).length} items` }),
+      iconBtn('trash', 'Delete bag', () => {
+        if (!confirm(`Delete “${b.name}”? Its items stay on the list without a bag.`)) return;
+        const gone = S.t.entries.filter((e) => e.bagId === b.id);
+        if (gone.length) st().updateMany(tp('entries'), gone.map((e) => ({ id: e.id, data: { bagId: null } })));
+        bags.splice(i, 1); save(); draw();
+      }, 'small'))) : [h('p', { class: 'muted', text: 'No bags yet.' })]));
+    const ideas = ['Carry-on', 'Ski bag', 'Boot bags', 'Car bin', 'Cooler', ...(trip.travelers || []).map((t) => `${t}'s bag`)]
+      .filter((n) => !bags.some((b) => lc(b.name) === lc(n)));
+    sugg.replaceChildren(...ideas.map((n) => h('button', { type: 'button', class: 'chip', onclick: () => { bags.push({ id: uid(), name: n }); save(); draw(); } }, icon('plus'), n)));
+  };
+  const newName = textInput('', 'New bag name');
+  const add = () => { const n = newName.value.trim(); if (!n) return; bags.push({ id: uid(), name: n }); save(); newName.value = ''; draw(); };
+  newName.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') add(); });
+  draw();
+  openSheet('Bags', [
+    h('p', { class: 'hint', text: 'Bags show what goes where. Set an item’s bag when you edit it, or filter the list and use ⋯ to move everything shown at once.' }),
+    list, h('div', { class: 'add-line' }, newName, btn('Add', add)),
+    h('span', { class: 'field-label', text: 'Quick add' }), sugg,
+  ]);
+}
+
+/* ---------- plan ---------- */
+function planTab(trip) {
+  return {
+    top: () => {
+      const ev = tripEvents();
+      const undated = S.t.plans.filter((p) => !p.date);
+      const parts = [];
+      if (!trip.startDate) {
+        parts.push(h('section', { class: 'card' }, h('p', { text: 'Add trip dates to see a day-by-day plan.' }), btn('Add dates', () => editTripSheet(trip), 'small', 'calendar')));
+        if (ev.length) parts.push(daySection(trip, 'Planned', null, ev, true));
+      } else {
+        const end = trip.endDate || trip.startDate;
+        const n = Math.min(daysBetween(trip.startDate, end) + 1, 60);
+        for (let i = 0; i < n; i++) {
+          const date = addDays(trip.startDate, i);
+          parts.push(daySection(trip, `Day ${i + 1}`, date, ev.filter((e) => e.at.slice(0, 10) === date)));
+        }
+        const outside = ev.filter((e) => e.at.slice(0, 10) < trip.startDate || e.at.slice(0, 10) > end);
+        if (outside.length) parts.push(daySection(trip, 'Outside trip dates', null, outside, true));
+      }
+      if (undated.length) {
+        parts.push(h('section', { class: 'day' },
+          h('div', { class: 'day-head' }, h('span', { class: 'day-num', text: 'Ideas' }), h('span', { class: 'day-date', text: 'No date yet' })),
+          h('div', { class: 'tl card flat' }, undated.map((p) => eventRow({ at: '', icon: 'star', title: p.title, sub: p.location || p.notes || '', open: () => planSheet(p), color: 'var(--ochre)' }, false)))));
+      }
+      const today = todayStr();
+      const def = trip.startDate && today >= trip.startDate && today <= (trip.endDate || trip.startDate) ? today : trip.startDate || '';
+      parts.push(fab('Add plan', () => planSheet(null, { date: def })));
+      return parts;
+    },
+  };
+}
+
+function daySection(trip, label, date, events, showDay) {
+  const wx = date ? forecastFor(trip, date) : null;
+  const w = wx ? wxInfo(wx.code) : null;
+  return h('section', { class: 'day' },
+    h('div', { class: 'day-head' },
+      h('span', { class: 'day-num', text: label }),
+      date ? h('span', { class: 'day-date', text: fmtDay(date, { weekday: 'long', month: 'short', day: 'numeric' }) }) : null,
+      wx ? h('span', { class: 'day-wx', title: w.label }, icon(w.icon), `${wx.hi}° / ${wx.lo}°`) : null,
+      date ? iconBtn('plus', 'Add plan for this day', () => planSheet(null, { date }), 'small') : null),
+    events.length ? h('div', { class: 'tl card flat' }, events.map((e) => eventRow(e, showDay)))
+      : h('button', { type: 'button', class: 'empty-day', onclick: () => planSheet(null, { date }) }, 'Nothing planned. Tap to add.'));
+}
+
+function planSheet(p, preset = {}) {
+  const isNew = !p;
+  p = p || { date: preset.date || '', time: '', title: '', location: '', notes: '' };
+  const title = textInput(p.title, 'e.g. Kids ski lesson');
+  const date = textInput(p.date, '', 'date');
+  const time = textInput(p.time, '', 'time');
+  const loc = textInput(p.location, 'Optional');
+  const notes = textArea(p.notes, 'Optional', 3);
+  const save = () => {
+    if (!title.value.trim()) { toast('Give the plan a title.'); return; }
+    const data = { title: title.value.trim(), date: date.value || '', time: time.value || '', location: loc.value.trim(), notes: notes.value.trim() };
+    if (isNew) st().add(tp('plans'), { ...data, createdAt: Date.now() }); else st().update(`${tp('plans')}/${p.id}`, data);
+    close();
+  };
+  const close = openSheet(isNew ? 'Add plan' : 'Edit plan', [
+    field('What', title),
+    h('div', { class: 'two' }, field('Date', date), field('Time (optional)', time)),
+    field('Where', loc), field('Notes', notes),
+    h('p', { class: 'hint', text: 'Leave the date empty to save it as an idea.' }),
+  ], [isNew ? null : btn('Delete', () => { st().remove(`${tp('plans')}/${p.id}`); close(); }, 'danger'), btn('Save', save, 'primary')]);
+  if (isNew) setTimeout(() => title.focus(), 250);
+}
+
+/* ---------- bookings ---------- */
+function bookingsTab() {
+  return {
+    top: () => {
+      const list = [...S.t.bookings].sort((a, b) => (a.start || '9999').localeCompare(b.start || '9999'));
+      return [
+        !list.length && S.t.loaded.bookings ? h('section', { class: 'card' },
+          cardHead('ticket', 'Keep every reservation here'),
+          h('p', { class: 'muted', text: 'Flights, lodging, rental cars, lift tickets, lessons and dinners. Confirmation numbers, addresses and attachments, all in one spot.' }),
+          h('div', { class: 'chip-row wrap' }, Object.entries(BOOKING_TYPES).map(([k, v]) =>
+            h('button', { type: 'button', class: 'chip', onclick: () => bookingSheet(null, k) }, icon(v.icon), v.label)))) : null,
+        list.map(bookingCard),
+        fab('Add booking', () => bookingSheet()),
+      ];
+    },
+  };
+}
+
+function bookingCard(b) {
+  const bt = bookingType(b.type);
+  const nFiles = S.t.files.filter((f) => f.bookingId === b.id).length;
+  const when = [b.start ? `${bt.start} ${fmtWhen(b.start)}` : null, b.end ? `${bt.end} ${fmtWhen(b.end)}` : null].filter(Boolean);
+  return h('div', { class: 'card booking', role: 'button', tabindex: '0', onclick: () => bookingDetail(b), onkeydown: (e) => { if (e.key === 'Enter') bookingDetail(b); } },
+    h('div', { class: 'bk-head' },
+      h('span', { class: 'cat-ic lg', style: `--c:${catColor(b.type)}` }, icon(bt.icon)),
+      h('div', { class: 'bk-main' }, h('div', { class: 'bk-title', text: b.title || bt.label }), h('div', { class: 'meta', text: bt.label })),
+      nFiles ? h('span', { class: 'clip-count' }, icon('clip'), String(nFiles)) : null),
+    when.length ? h('div', { class: 'bk-when' }, when.map((w) => h('span', {}, icon('clock'), w))) : null,
+    b.confirmation ? h('div', { class: 'conf' },
+      h('span', { class: 'conf-label', text: 'Conf #' }), h('span', { class: 'conf-code', text: b.confirmation }),
+      iconBtn('copy', 'Copy confirmation number', (e) => { e.stopPropagation(); copyText(b.confirmation, 'Confirmation copied'); }, 'small')) : null,
+    b.address ? h('div', { class: 'meta addr' }, icon('pin'), b.address) : null);
+}
+
+const detailRow = (ic, label, value, action) => h('div', { class: 'detail' },
+  h('span', { class: 'detail-ic' }, icon(ic)),
+  h('div', { class: 'detail-main' }, h('span', { class: 'field-label', text: label }), h('span', { class: 'detail-val', text: value })),
+  action || null);
+
+function bookingDetail(b) {
+  const bt = bookingType(b.type);
+  const files = S.t.files.filter((f) => f.bookingId === b.id);
+  const safeUrl = b.url && /^https?:\/\//i.test(b.url) ? b.url : null;
+  const rows = [
+    b.confirmation && detailRow('ticket', 'Confirmation', b.confirmation, btn('Copy', () => copyText(b.confirmation, 'Confirmation copied'), 'small')),
+    b.start && detailRow('calendar', bt.start, fmtWhen(b.start)),
+    b.end && detailRow('calendar', bt.end, fmtWhen(b.end)),
+    b.address && detailRow('pin', 'Address', b.address, h('a', { class: 'btn small', href: 'https://maps.apple.com/?q=' + encodeURIComponent(b.address), target: '_blank', rel: 'noopener' }, 'Directions')),
+    b.phone && detailRow('phone', 'Phone', b.phone, h('a', { class: 'btn small', href: 'tel:' + b.phone.replace(/[^\d+]/g, '') }, 'Call')),
+    safeUrl && detailRow('link', 'Website', safeUrl.replace(/^https?:\/\//i, ''), h('a', { class: 'btn small', href: safeUrl, target: '_blank', rel: 'noopener' }, 'Open')),
+    b.notes && detailRow('note', 'Notes', b.notes),
+  ].filter(Boolean);
+  const reopen = () => { close(); setTimeout(() => bookingDetail(S.t.bookings.find((x) => x.id === b.id) || b), 260); };
+  const close = openSheet(b.title || bt.label, [
+    h('div', { class: 'detail-type', style: `--c:${catColor(b.type)}` }, h('span', { class: 'cat-ic' }, icon(bt.icon)), bt.label),
+    rows.length ? h('div', { class: 'details' }, rows) : h('p', { class: 'muted', text: 'No details yet. Tap Edit to add them.' }),
+    h('div', { class: 'section-head' }, h('h3', {}, icon('clip'), 'Attachments'), btn('Attach', () => pickFiles(b.id).then((n) => n && reopen()), 'small', 'plus')),
+    fileGrid(files),
+  ], [
+    btn('Delete', () => {
+      if (!confirm(`Delete “${b.title || bt.label}”?`)) return;
+      st().remove(`${tp('bookings')}/${b.id}`);
+      files.forEach((f) => { st().remove(`${tp('files')}/${f.id}`); st().remove(`${tp('fileData')}/${f.id}`); });
+      close();
+    }, 'danger'),
+    btn('Edit', () => { close(); setTimeout(() => bookingSheet(b), 230); }, 'primary'),
+  ]);
+}
+
+function bookingSheet(b, presetType) {
+  const isNew = !b;
+  b = b || { type: presetType || 'lodging', title: '', confirmation: '', start: '', end: '', address: '', phone: '', url: '', notes: '' };
+  const type = selectEl(Object.entries(BOOKING_TYPES).map(([k, v]) => [k, v.label]), b.type);
+  const title = textInput(b.title, bookingType(b.type).ph);
+  const conf = textInput(b.confirmation, 'e.g. ABC123');
+  const start = textInput(b.start, '', 'datetime-local');
+  const end = textInput(b.end, '', 'datetime-local');
+  const addr = textInput(b.address, 'Street, city');
+  const phone = textInput(b.phone, 'Optional', 'tel');
+  const url = textInput(b.url, 'https://…', 'url');
+  const notes = textArea(b.notes, 'Seat numbers, gate codes, who to ask for…', 3);
+  const startF = field(bookingType(b.type).start, start);
+  const endF = field(bookingType(b.type).end, end);
+  type.addEventListener('change', () => {
+    const bt = bookingType(type.value);
+    title.placeholder = bt.ph;
+    startF.querySelector('.field-label').textContent = bt.start;
+    endF.querySelector('.field-label').textContent = bt.end;
+  });
+  const save = () => {
+    let u = url.value.trim();
+    if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
+    const data = {
+      type: type.value, title: title.value.trim(), confirmation: conf.value.trim(), start: start.value || '', end: end.value || '',
+      address: addr.value.trim(), phone: phone.value.trim(), url: u, notes: notes.value.trim(),
+    };
+    if (isNew) st().add(tp('bookings'), { ...data, createdAt: Date.now() }); else st().update(`${tp('bookings')}/${b.id}`, data);
+    close();
+  };
+  const close = openSheet(isNew ? 'Add booking' : 'Edit booking', [
+    field('Type', type), field('Name', title), field('Confirmation #', conf),
+    h('div', { class: 'two' }, startF, endF),
+    field('Address', addr), h('div', { class: 'two' }, field('Phone', phone), field('Website', url)),
+    field('Notes', notes),
+    isNew ? h('p', { class: 'hint', text: 'You can attach a photo or PDF of the confirmation after saving.' }) : null,
+  ], [btn('Save', save, 'primary')]);
+}
+
+/* ---------- notes & files ---------- */
+function notesTab() {
+  return {
+    top: () => {
+      const notes = [...S.t.notes].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.updatedAt || 0) - (a.updatedAt || 0));
+      return [
+        h('div', { class: 'section-head' }, h('h3', {}, icon('note'), 'Notes'), btn('Add note', () => noteSheet(), 'small', 'plus')),
+        notes.length ? h('div', { class: 'note-grid' }, notes.map((n) => h('button', { type: 'button', class: 'note-card', onclick: () => noteSheet(n) },
+          h('span', { class: 'note-title' }, n.pinned ? icon('pin') : null, n.title || 'Note'),
+          h('span', { class: 'note-body', text: n.body || '' }))))
+          : S.t.loaded.notes ? h('p', { class: 'muted pad', text: 'Door codes, Wi-Fi passwords, emergency contacts, packing reminders. Pin a note to show it on the Overview.' }) : null,
+        h('div', { class: 'section-head' }, h('h3', {}, icon('clip'), 'Files'), btn('Add file', () => pickFiles(null), 'small', 'plus')),
+        h('div', { class: 'pad' }, fileGrid(S.t.files)),
+        fab('Add note', () => noteSheet()),
+      ];
+    },
+  };
+}
+
+function noteSheet(n) {
+  const isNew = !n;
+  n = n || { title: '', body: '', pinned: false };
+  const title = textInput(n.title, 'e.g. Condo info');
+  const body = textArea(n.body, 'Door code 4821\nWi-Fi: Lodge-Guest / powderday', 8);
+  const pinned = h('input', { type: 'checkbox', checked: n.pinned });
+  const save = () => {
+    if (!title.value.trim() && !body.value.trim()) { close(); return; }
+    const data = { title: title.value.trim(), body: body.value, pinned: pinned.checked, updatedAt: Date.now(), updatedBy: myName() };
+    if (isNew) st().add(tp('notes'), data); else st().update(`${tp('notes')}/${n.id}`, data);
+    close();
+  };
+  const close = openSheet(isNew ? 'New note' : 'Edit note', [
+    field('Title', title), field('Note', body),
+    h('label', { class: 'check-line' }, pinned, h('span', { text: 'Pin to the trip Overview' })),
+    !isNew && n.updatedBy ? h('p', { class: 'hint', text: `Last edited by ${n.updatedBy}` }) : null,
+  ], [
+    isNew ? null : btn('Delete', () => { if (confirm('Delete this note?')) { st().remove(`${tp('notes')}/${n.id}`); close(); } }, 'danger'),
+    isNew ? null : btn('Copy', () => copyText(body.value, 'Note copied')),
+    btn('Save', save, 'primary'),
+  ]);
+}
+
+function fileGrid(files) {
+  if (!files.length) return h('p', { class: 'muted small', text: 'No files yet.' });
+  return h('div', { class: 'file-grid' }, files.map((f) => h('button', { type: 'button', class: 'file-tile', onclick: () => openFile(f) },
+    f.thumb && f.thumb.startsWith('data:image/') ? h('img', { src: f.thumb, alt: '' }) : h('span', { class: 'file-ic' }, icon(f.kind === 'pdf' ? 'doc' : 'image')),
+    h('span', { class: 'file-name', text: f.name }))));
+}
+
+const MAX_DATA = 950000; // Firestore documents top out at 1 MiB
+function pickFiles(bookingId) {
+  return new Promise((resolve) => {
+    const input = h('input', { type: 'file', accept: 'image/*,application/pdf', multiple: true });
+    input.addEventListener('change', async () => {
+      let n = 0;
+      for (const file of input.files) {
+        try { await attach(file, bookingId); n++; } catch (e) { toast(e.message); }
+      }
+      if (n) toast(`Attached ${n} file${n > 1 ? 's' : ''}`);
+      resolve(n);
+    });
+    input.click();
+  });
+}
+
+async function attach(file, bookingId) {
+  let data;
+  let thumb = null;
+  let kind;
+  if (file.type.startsWith('image/')) {
+    kind = 'image';
+    data = await compressImage(file, 1600, 0.75, MAX_DATA);
+    thumb = await compressImage(file, 240, 0.6, 60000);
+  } else if (file.type === 'application/pdf') {
+    kind = 'pdf';
+    data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+    if (data.length > MAX_DATA) throw new Error(`${file.name} is too large. PDFs can be up to about 700 KB; try a screenshot instead.`);
+  } else {
+    throw new Error(`${file.name}: only photos and PDFs are supported.`);
+  }
+  const id = st().add(tp('files'), { name: file.name, kind, size: data.length, bookingId: bookingId || null, thumb, createdAt: Date.now(), addedBy: myName() });
+  st().set(`${tp('fileData')}/${id}`, { data });
+}
+
+function loadImage(file) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = () => rej(new Error(`Could not read ${file.name}`));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+async function compressImage(file, max, quality, limit) {
+  const img = await loadImage(file);
+  let scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  let q = quality;
+  let out = '';
+  for (let i = 0; i < 6; i++) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    out = c.toDataURL('image/jpeg', q);
+    if (out.length <= limit) break;
+    q = Math.max(0.4, q - 0.1);
+    scale *= 0.8;
+  }
+  URL.revokeObjectURL(img.src);
+  if (out.length > limit) throw new Error(`${file.name} is too large to attach.`);
+  return out;
+}
+
+async function openFile(f) {
+  const d = await st().getDoc(`${tp('fileData')}/${f.id}`);
+  if (!d?.data) { toast('That file isn’t available yet. Try again when you’re online.'); return; }
+  let body;
+  if (f.kind === 'image' && d.data.startsWith('data:image/')) {
+    body = h('img', { class: 'file-full', src: d.data, alt: f.name });
+  } else if (d.data.startsWith('data:application/pdf')) {
+    const blob = await (await fetch(d.data)).blob();
+    const url = URL.createObjectURL(blob);
+    body = h('div', { class: 'stack' }, h('a', { class: 'btn primary', href: url, target: '_blank', rel: 'noopener' }, 'Open PDF'), h('a', { class: 'btn', href: url, download: f.name }, 'Save to device'));
+  } else {
+    body = h('p', { class: 'muted', text: 'This file type can’t be shown.' });
+  }
+  const close = openSheet(f.name, [body, h('p', { class: 'hint', text: `Added by ${f.addedBy || 'someone'}` })], [
+    btn('Delete', () => {
+      if (!confirm('Delete this file?')) return;
+      st().remove(`${tp('files')}/${f.id}`);
+      st().remove(`${tp('fileData')}/${f.id}`);
+      close();
+    }, 'danger'),
+  ]);
+}
+
+/* ================= trip-level sheets ================= */
+function tripMenu(trip) {
+  menuSheet(trip.name, [
+    ['Edit trip details', () => editTripSheet(trip), false, 'edit'],
+    ['Manage bags', () => bagsSheet(trip), false, 'bag'],
+    ['Add missing items from Library', () => addMissingFromLibrary(trip), false, 'books'],
+    ['Save as template', () => saveTemplateSheet(trip), false, 'layers'],
+    ['Uncheck everything', () => {
+      if (!confirm('Mark every packed item as not packed?')) return;
+      st().updateMany(tp('entries'), S.t.entries.filter((e) => e.status === 'packed').map((e) => ({ id: e.id, data: { status: 'pack', checkedBy: null, checkedAt: null } })));
+    }, false, 'list'],
+    ['Delete trip', async () => {
+      if (!confirm(`Delete “${trip.name}” with its checklist, bookings, plans, notes and files? This can’t be undone.`)) return;
+      location.hash = '#/trips';
+      await removeTripDeep(trip.id);
+      toast('Trip deleted');
+    }, true, 'trash'],
+  ]);
+}
+
+function addMissingFromLibrary(trip) {
+  const have = new Set(S.t.entries.map((e) => lc(e.name) + '|' + e.person));
+  const add = entriesFromLibrary(trip.tripTypes || [], trip.travelers || []).filter((e) => !have.has(lc(e.name) + '|' + e.person));
+  if (!add.length) { toast('Nothing missing. The trip already has every matching Library item.'); return; }
+  st().addMany(tp('entries'), add);
+  toast(`Added ${add.length} item${add.length === 1 ? '' : 's'}`);
+}
+
+function destinationField(initialDest, initialPlace) {
+  const dest = textInput(initialDest, 'e.g. Truckee');
+  let place = initialPlace || null;
+  let touched = false;
+  const info = h('div', { class: 'place-pick' });
+  const show = () => info.replaceChildren(place
+    ? h('span', { class: 'hint' }, icon('pin'), `Weather location: ${place.label}`)
+    : h('span', { class: 'hint', text: 'Tap Find to set the weather location.' }));
+  const find = async () => {
+    const q = dest.value.split(',')[0].trim();
+    if (!q) return;
+    info.replaceChildren(h('span', { class: 'hint', text: 'Searching…' }));
+    try {
+      const r = await geocode(q);
+      if (!r.length) { info.replaceChildren(h('span', { class: 'hint', text: 'No matches. Try the nearest town name.' })); return; }
+      info.replaceChildren(h('span', { class: 'hint', text: 'Pick the right one:' }), h('div', { class: 'chip-row wrap' },
+        r.map((p) => h('button', { type: 'button', class: 'chip', onclick: () => { place = p; touched = true; show(); } }, icon('pin'), p.label))));
+    } catch {
+      info.replaceChildren(h('span', { class: 'hint', text: 'Place search is unavailable right now.' }));
+    }
+  };
+  dest.addEventListener('input', () => { if (!touched) place = null; });
+  show();
+  const el = h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'Destination' }),
+    h('div', { class: 'add-line tight' }, dest, btn('Find', find, '', 'search')), info);
+  return { el, get: () => ({ destination: dest.value.trim(), place }) };
+}
+
+export function editTripSheet(trip) {
+  const name = textInput(trip.name);
+  const dest = destinationField(trip.destination, trip.place);
+  const start = textInput(trip.startDate, '', 'date');
+  const end = textInput(trip.endDate, '', 'date');
+  const types = chipPicker(S.settings.tripTypes, trip.tripTypes || [], null, (t) => typeTheme(t).icon);
+  const travelers = chipPicker(people().map((p) => p.name), trip.travelers || []);
+  const save = () => {
+    const d = dest.get();
+    if (end.value && start.value && end.value < start.value) { toast('The end date is before the start date.'); return; }
+    st().update(`trips/${trip.id}`, {
+      name: name.value.trim() || trip.name, destination: d.destination, place: d.place || null,
+      startDate: start.value || '', endDate: end.value || '', tripTypes: types.getValue(), travelers: travelers.getValue(),
+    });
+    if (d.destination && !d.place) autoPlace(trip.id, d.destination);
+    close();
+  };
+  const close = openSheet('Edit trip', [
+    field('Trip name', name), dest.el,
+    h('div', { class: 'two' }, field('Start', start), field('End', end)),
+    field('Trip type(s)', types), field('Travelers', travelers),
+    h('p', { class: 'hint', text: 'Changing types or travelers doesn’t change the checklist. Use ⋯ → Add missing items from Library afterward.' }),
+  ], [btn('Save', save, 'primary')]);
+}
+
+function autoPlace(tripId, destination) {
+  geocode(destination.split(',')[0].trim()).then((r) => { if (r[0]) st().update(`trips/${tripId}`, { place: r[0] }); }).catch(() => {});
+}
+
+function saveTemplateSheet(trip) {
+  const name = textInput(trip.name + ' template');
+  const bags = trip.bags || [];
+  const save = () => {
+    st().add('templates', {
+      name: name.value.trim() || trip.name, tripTypes: trip.tripTypes || [], travelers: trip.travelers || [], createdAt: Date.now(),
+      bags: bags.map((b) => b.name),
+      entries: S.t.entries.map((e) => ({ name: e.name, category: e.category, person: e.person, qty: e.qty || '', notes: e.notes || '', bagName: bags.find((b) => b.id === e.bagId)?.name || '' })),
+    });
+    close();
+    toast('Template saved');
+  };
+  const close = openSheet('Save as template', [
+    field('Template name', name),
+    h('p', { class: 'hint', text: `Saves all ${S.t.entries.length} items and ${bags.length} bags (unchecked) so a future trip can start from it.` }),
+  ], [btn('Save template', save, 'primary')]);
+}
+
+export function newTripSheet(preset = {}) {
+  const set = S.settings;
+  const name = textInput(preset.name, 'e.g. Tahoe ski week');
+  const dest = destinationField('', null);
+  const start = textInput('', '', 'date');
+  const end = textInput('', '', 'date');
+  const preview = h('p', { class: 'hint strong' });
+  const tpls = [...S.templates].sort((a, b) => a.name.localeCompare(b.name));
+  const src = selectEl([['library', 'Library items for the trip types below'], ...tpls.map((t) => ['tpl:' + t.id, 'Template: ' + t.name])],
+    preset.templateId ? 'tpl:' + preset.templateId : 'library');
+  const types = chipPicker(set.tripTypes, preset.tripTypes || [], () => upd(), (t) => typeTheme(t).icon);
+  const travelers = chipPicker(set.people.map((p) => p.name), preset.travelers || set.people.filter((p) => p.name !== 'Other').map((p) => p.name), () => upd());
+  const tpl = () => (src.value.startsWith('tpl:') ? S.templates.find((t) => 'tpl:' + t.id === src.value) : null);
+  const compute = (bagMap = {}) => (tpl() ? entriesFromTemplate(tpl(), travelers.getValue(), bagMap) : entriesFromLibrary(types.getValue(), travelers.getValue()));
+  function upd() { preview.textContent = `${compute().length} items will go on the checklist. You can add or remove items afterward.`; }
+  src.addEventListener('change', () => {
+    const t = tpl();
+    if (t) { types.setValue(t.tripTypes || []); if (t.travelers?.length) travelers.setValue(t.travelers); }
+    upd();
+  });
+  upd();
+  start.addEventListener('change', () => { if (!end.value || end.value < start.value) end.value = start.value; });
+  const create = () => {
+    if (!name.value.trim()) { toast('Give the trip a name.'); name.focus(); return; }
+    if (!types.getValue().length) { toast('Pick at least one trip type.'); return; }
+    if (!travelers.getValue().length) { toast('Pick at least one traveler.'); return; }
+    const t = tpl();
+    const bags = (t?.bags || []).map((n) => ({ id: uid(), name: n }));
+    const bagMap = Object.fromEntries(bags.map((b) => [b.name, b.id]));
+    const entries = compute(bagMap);
+    const d = dest.get();
+    const id = st().add('trips', {
+      name: name.value.trim(), destination: d.destination, place: d.place || null,
+      startDate: start.value || '', endDate: end.value || start.value || '',
+      tripTypes: types.getValue(), travelers: travelers.getValue(), bags,
+      stats: { total: entries.length, packed: 0 }, createdAt: Date.now(),
+    });
+    st().addMany(`trips/${id}/entries`, entries);
+    if (d.destination && !d.place) autoPlace(id, d.destination);
+    close();
+    location.hash = '#/trip/' + id;
+  };
+  const close = openSheet('New trip', [
+    field('Trip name', name), dest.el,
+    h('div', { class: 'two' }, field('Start', start), field('End', end)),
+    field('Trip type(s)', types), field('Travelers', travelers),
+    field('Build the checklist from', src), preview,
+  ], [btn('Create trip', create, 'primary')]);
+}

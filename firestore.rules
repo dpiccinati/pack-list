@@ -1,0 +1,21 @@
+rules_version = '2';
+
+// Only the email addresses listed below can read or change your lists.
+// Replace the two example addresses with the ones you and Regan sign in with
+// (lowercase), then paste this whole file into Firestore > Rules and Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isFamily() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email.lower() in [
+          'you@example.com',
+          'regan@example.com'
+        ];
+    }
+
+    match /households/{household}/{document=**} {
+      allow read, write: if isFamily();
+    }
+  }
+}

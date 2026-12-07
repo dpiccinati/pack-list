@@ -1,0 +1,215 @@
+// Shared state, DOM helpers, sheets, form controls and date utilities.
+import { icon } from './icons.js';
+
+export const S = {
+  user: undefined, settings: null, items: [], templates: [], trips: [],
+  loaded: { items: false, trips: false, templates: false },
+  t: emptyTrip(null),
+  f: { person: 'All', category: 'All', status: 'all', q: '', group: 'category' },
+  lf: { type: 'All', category: 'All', q: '' },
+};
+export function emptyTrip(id) {
+  return { id, entries: [], bookings: [], plans: [], notes: [], files: [], loaded: {} };
+}
+export const ctx = { store: null, render: () => {} };
+export const render = () => ctx.render();
+
+/* ---------- DOM ---------- */
+export const $ = (s, r = document) => r.querySelector(s);
+export function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  let value;
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k === 'value') value = v;
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else if (k === 'checked' || k === 'disabled' || k === 'selected') el[k] = !!v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat(Infinity)) {
+    if (c == null || c === false) continue;
+    el.append(c instanceof Node ? c : String(c));
+  }
+  if (value !== undefined) el.value = value;
+  return el;
+}
+export const lc = (s) => (s || '').trim().toLowerCase();
+export const byName = (a, b) => (a.name || '').localeCompare(b.name || '');
+
+let toastTimer;
+export function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+}
+export function friendlyError(e) {
+  const code = e?.code || e?.name || '';
+  if (code.includes('permission-denied')) return 'Permission denied. Is this email listed in your Firestore rules?';
+  if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) return 'Email or password is incorrect.';
+  if (code.includes('too-many-requests')) return 'Too many attempts. Try again in a few minutes.';
+  if (code.includes('network')) return 'No connection. Changes will sync when you are back online.';
+  if (code.includes('Quota')) return 'This device is out of storage for demo mode. Remove some attachments.';
+  return e?.message || 'Something went wrong.';
+}
+export async function copyText(text, label = 'Copied') {
+  try { await navigator.clipboard.writeText(text); toast(label); } catch { toast('Could not copy'); }
+}
+
+/* ---------- settings helpers ---------- */
+export const people = () => S.settings?.people || [];
+export const kindOf = (name) => people().find((p) => p.name === name)?.kind;
+export const catIndex = (c) => { const i = (S.settings?.categories || []).indexOf(c); return i < 0 ? 999 : i; };
+export const personIndex = (p) => {
+  if (p === 'Shared') return -1;
+  const i = people().findIndex((x) => x.name === p);
+  return i < 0 ? 999 : i;
+};
+export const myName = () => S.user?.name || 'Someone';
+export const initials = (n) => (n || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+
+/* ---------- controls ---------- */
+export const btn = (label, onclick, cls = '', ic) =>
+  h('button', { type: 'button', class: 'btn ' + cls, onclick }, ic ? icon(ic) : null, label);
+export const iconBtn = (ic, label, onclick, cls = '') =>
+  h('button', { type: 'button', class: 'icon-btn ' + cls, 'aria-label': label, title: label, onclick }, icon(ic));
+export const field = (label, control, hint) =>
+  h('label', { class: 'field' }, h('span', { class: 'field-label', text: label }), control, hint ? h('span', { class: 'hint', text: hint }) : null);
+export const selectEl = (opts, value) => h('select', { value }, opts.map(([v, l]) => h('option', { value: v, text: l })));
+export const textInput = (value, placeholder, type = 'text') => h('input', { type, value: value || '', placeholder: placeholder || '' });
+export const textArea = (value, placeholder, rows = 4) => h('textarea', { rows, placeholder: placeholder || '', value: value || '' });
+
+export function chipRow(label, options, current, onPick) {
+  return h('div', { class: 'chip-row', role: 'group', 'aria-label': label },
+    options.map(([val, text, count]) =>
+      h('button', { class: 'chip' + (current === val ? ' on' : ''), type: 'button', onclick: () => { onPick(val); render(); } },
+        text, count != null ? h('span', { class: 'chip-count', text: count }) : null)));
+}
+
+export function chipPicker(options, selected, onChange, iconFor) {
+  const set = new Set(selected);
+  const wrap = h('div', { class: 'chip-row wrap' });
+  const draw = () => wrap.replaceChildren(...options.map((o) =>
+    h('button', {
+      type: 'button', class: 'chip' + (set.has(o) ? ' on' : ''),
+      onclick: () => { set.has(o) ? set.delete(o) : set.add(o); draw(); onChange?.(); },
+    }, iconFor ? icon(iconFor(o)) : null, o)));
+  draw();
+  wrap.getValue = () => options.filter((o) => set.has(o));
+  wrap.setValue = (vals) => { set.clear(); vals.forEach((v) => set.add(v)); draw(); };
+  return wrap;
+}
+
+export function segmented(options, value, onChange) {
+  let cur = value;
+  const wrap = h('div', { class: 'segmented' });
+  const draw = () => wrap.replaceChildren(...options.map(([v, label]) =>
+    h('button', { type: 'button', class: cur === v ? 'on' : '', onclick: () => { cur = v; draw(); onChange?.(v); } }, label)));
+  draw();
+  wrap.getValue = () => cur;
+  return wrap;
+}
+
+export function openSheet(title, body, actions = []) {
+  const backdrop = h('div', { class: 'sheet-backdrop' });
+  const close = () => {
+    backdrop.classList.remove('open');
+    if (document.querySelectorAll('.sheet-backdrop').length <= 1) document.body.classList.remove('noscroll');
+    setTimeout(() => backdrop.remove(), 220);
+  };
+  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+  const sheet = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+    h('div', { class: 'sheet-grip' }),
+    h('div', { class: 'sheet-head' }, h('h2', { text: title }), iconBtn('x', 'Close', close)),
+    h('div', { class: 'sheet-body' }, body),
+    actions.filter(Boolean).length ? h('div', { class: 'sheet-actions' }, actions.filter(Boolean)) : null);
+  backdrop.append(sheet);
+  document.body.append(backdrop);
+  document.body.classList.add('noscroll');
+  requestAnimationFrame(() => backdrop.classList.add('open'));
+  return close;
+}
+
+export function menuSheet(title, items) {
+  let close;
+  const list = h('div', { class: 'menu' }, items.filter(Boolean).map(([label, fn, danger, ic]) =>
+    h('button', { type: 'button', class: 'menu-item' + (danger ? ' danger' : ''), onclick: () => { close(); fn(); } },
+      ic ? icon(ic) : null, label)));
+  close = openSheet(title, list);
+}
+
+export function ring(pct, size = 56, stroke = 6, label) {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
+  svg.setAttribute('width', size);
+  svg.setAttribute('height', size);
+  svg.setAttribute('class', 'ring');
+  svg.innerHTML = `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${stroke}" class="ring-bg" fill="none"/>` +
+    `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${stroke}" class="ring-fg" fill="none" stroke-linecap="round" ` +
+    `stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - Math.max(0, Math.min(1, pct)))}" transform="rotate(-90 ${size / 2} ${size / 2})"/>`;
+  return h('div', { class: 'ring-wrap', style: `width:${size}px;height:${size}px` }, svg,
+    h('span', { class: 'ring-label', text: label ?? Math.round(pct * 100) + '%' }));
+}
+
+/* ---------- dates ---------- */
+const pad = (n) => String(n).padStart(2, '0');
+export const isoDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const parseDate = (s) => { if (!s) return null; const [y, m, d] = s.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
+export const todayStr = () => isoDate(new Date());
+export const addDays = (s, n) => { const d = parseDate(s); d.setDate(d.getDate() + n); return isoDate(d); };
+export const daysBetween = (a, b) => Math.round((parseDate(b) - parseDate(a)) / 86400000);
+export const fmtDay = (s, o = { weekday: 'short', month: 'short', day: 'numeric' }) => parseDate(s).toLocaleDateString(undefined, o);
+export function fmtRange(a, b) {
+  if (!a) return '';
+  const A = parseDate(a);
+  if (!b || b === a) return A.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  const B = parseDate(b);
+  const sameYear = A.getFullYear() === B.getFullYear();
+  const sameMonth = sameYear && A.getMonth() === B.getMonth();
+  const left = A.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
+  const right = sameMonth ? B.getDate() : B.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return `${left} – ${right}, ${B.getFullYear()}`;
+}
+export function fmtTime(t) {
+  if (!t) return '';
+  const [hh, mm] = t.split(':').map(Number);
+  const d = new Date(); d.setHours(hh, mm, 0, 0);
+  return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+export function fmtWhen(dt) {
+  if (!dt) return '';
+  const [d, t] = dt.split('T');
+  const diff = daysBetween(todayStr(), d);
+  const day = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : fmtDay(d);
+  return t ? `${day} · ${fmtTime(t)}` : day;
+}
+export function countdown(trip) {
+  if (!trip.startDate) return null;
+  const t = todayStr();
+  const end = trip.endDate || trip.startDate;
+  const until = daysBetween(t, trip.startDate);
+  if (until > 1) return { kind: 'upcoming', big: String(until), small: 'days to go' };
+  if (until === 1) return { kind: 'upcoming', big: '1', small: 'day to go' };
+  if (t <= end) {
+    const n = daysBetween(trip.startDate, t) + 1;
+    const total = daysBetween(trip.startDate, end) + 1;
+    return until === 0 ? { kind: 'now', big: 'Today', small: 'trip starts' } : { kind: 'now', big: 'Day ' + n, small: `of ${total}` };
+  }
+  return { kind: 'past', big: 'Done', small: 'trip complete' };
+}
+
+/* ---------- layout bits ---------- */
+export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+export function bar(title, { back, actions = [], sub } = {}) {
+  return h('div', { class: 'bar' },
+    back ? h('a', { class: 'icon-btn back', href: back, 'aria-label': 'Back' }, icon('back')) : null,
+    h('div', { class: 'bar-title' }, h('h1', { text: title }), sub ? h('span', { class: 'bar-sub', text: sub }) : null),
+    h('div', { class: 'top-actions' }, actions));
+}
+export const fab = (label, onclick) => h('button', { class: 'fab', type: 'button', 'aria-label': label, onclick }, icon('plus'));
