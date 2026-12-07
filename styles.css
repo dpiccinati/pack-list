@@ -457,3 +457,7 @@ body.has-tabs .fab { bottom: calc(var(--tabs-h) + var(--safe-b) + 16px); }
 .review-hint { display: flex; align-items: center; gap: 4px; margin: 4px 16px 0; flex-wrap: wrap; }
 .review-hint .ic { width: 15px; height: 15px; color: var(--danger); }
 .toast-action { margin-left: 10px; background: none; border: 0; color: #f3c98b; font: inherit; font-weight: 800; text-decoration: underline; cursor: pointer; padding: 0; }
+.login .add-line input { flex: 1; min-width: 0; }
+.login .add-line .btn { width: auto; flex: none; }
+.segmented.full { display: flex; margin-bottom: 14px; }
+.segmented.full button { flex: 1; }

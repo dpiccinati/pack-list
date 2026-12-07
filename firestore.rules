@@ -1,21 +1,90 @@
 rules_version = '2';
 
-// Only the email addresses listed below can read or change your lists.
-// Replace the two example addresses with the ones you and Regan sign in with
-// (lowercase), then paste this whole file into Firestore > Rules and Publish.
+// Pack List security rules: family groups + shared trips.
+//
+// - Each family's Library, templates and settings live under households/{id}
+//   and only that family's members can read or change them.
+// - Trips live under trips/{id}. A trip lists the families that can see it in
+//   its "households" field. Another family joins only with an invite code.
+// - Your original family data (households/family) can only be claimed by the
+//   two emails below. Replace them with the ones you and Regan sign in with
+//   (lowercase), then paste this whole file into Firestore > Rules and Publish.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isFamily() {
-      return request.auth != null
-        && request.auth.token.email != null
+    function signedIn() { return request.auth != null; }
+    function hasProfile() { return exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function myHid() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.householdId; }
+    function inFamily(h) { return signedIn() && hasProfile() && myHid() == h; }
+    function invite(code) { return get(/databases/$(database)/documents/invites/$(code)).data; }
+    function tripDoc(t) { return get(/databases/$(database)/documents/trips/$(t)).data; }
+
+    function legacyEmail() {
+      return request.auth.token.email != null
         && request.auth.token.email.lower() in [
           'you@example.com',
           'regan@example.com'
         ];
     }
 
-    match /households/{household}/{document=**} {
-      allow read, write: if isFamily();
+    // Which family a user may belong to: one they founded, the original
+    // family (listed emails only), or one they hold a family invite code for.
+    function allowedFamily(d) {
+      return d.householdId == request.auth.uid
+        || (d.householdId == 'family' && legacyEmail())
+        || ('joinCode' in d
+            && exists(/databases/$(database)/documents/invites/$(d.joinCode))
+            && invite(d.joinCode).type == 'household'
+            && invite(d.joinCode).householdId == d.householdId);
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid && allowedFamily(request.resource.data);
+      allow update: if signedIn() && request.auth.uid == uid
+        && (request.resource.data.householdId == resource.data.householdId || allowedFamily(request.resource.data));
+    }
+
+    // The original family's two emails always keep access to it (this also
+    // keeps older copies of the app working while phones update).
+    function familyAccess(h) { return inFamily(h) || (signedIn() && h == 'family' && legacyEmail()); }
+
+    match /households/{h} {
+      allow read, create, update: if familyAccess(h);
+      match /{document=**} {
+        allow read, write: if familyAccess(h);
+      }
+    }
+
+    match /invites/{code} {
+      // Knowing the code is what grants access, so codes can be read one at a
+      // time but never listed.
+      allow get: if signedIn();
+      allow create: if signedIn() && hasProfile()
+        && request.resource.data.householdId == myHid()
+        && (request.resource.data.type == 'household'
+            || (request.resource.data.type == 'trip'
+                && myHid() in tripDoc(request.resource.data.tripId).households));
+      allow delete: if signedIn() && hasProfile() && resource.data.householdId == myHid();
+    }
+
+    match /trips/{t} {
+      allow read: if signedIn() && hasProfile() && myHid() in resource.data.households;
+      allow create: if signedIn() && hasProfile()
+        && request.resource.data.households == [myHid()]
+        && request.resource.data.owner == myHid();
+      allow update: if signedIn() && hasProfile() && (
+        // families on the trip can change anything except who owns it
+        (myHid() in resource.data.households && request.resource.data.owner == resource.data.owner)
+        // another family joining with a trip invite code: may only add itself
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['households', 'joinCode', 'familyNames'])
+            && request.resource.data.households.toSet() == resource.data.households.toSet().union([myHid()].toSet())
+            && invite(request.resource.data.joinCode).type == 'trip'
+            && invite(request.resource.data.joinCode).tripId == t));
+      allow delete: if signedIn() && hasProfile() && resource.data.owner == myHid();
+
+      match /{document=**} {
+        allow read, write: if signedIn() && hasProfile() && myHid() in tripDoc(t).households;
+      }
     }
   }
 }

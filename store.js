@@ -3,12 +3,12 @@
 //   FirebaseStore - shared, live-synced via Cloud Firestore
 // Paths are relative, e.g. 'items', 'trips/abc/entries', 'meta/settings'.
 
-import { firebaseConfig, HOUSEHOLD_ID } from './firebase-config.js';
+import { firebaseConfig } from './firebase-config.js';
 
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 
 export async function createStore() {
-  if (firebaseConfig && firebaseConfig.apiKey) return createFirebaseStore(firebaseConfig, HOUSEHOLD_ID);
+  if (firebaseConfig && firebaseConfig.apiKey) return createFirebaseStore(firebaseConfig);
   return new LocalStore();
 }
 
@@ -39,6 +39,10 @@ class LocalStore {
   }
   async setName(name) { localStorage.setItem('travel-checklist-name', name); }
   async signOut() {}
+  // Demo mode is a single family on one device; sharing needs Firebase.
+  hid = 'local';
+  async getProfile() { return { householdId: 'local' }; }
+  setHousehold() {}
 
   watch(p, cb) {
     if (!this.listeners.has(p)) this.listeners.set(p, new Set());
@@ -70,14 +74,23 @@ class LocalStore {
 }
 
 /* ---------------- Firebase store ---------------- */
-async function createFirebaseStore(cfg, household) {
+// Layout in Firestore:
+//   users/{uid}                     { householdId, name, email }
+//   households/{hid}                { name, members: { uid: name } }
+//   households/{hid}/meta|items|templates/...   private to the family
+//   trips/{tripId}                  { households: [hid...], owner: hid, ... }
+//   trips/{tripId}/entries|bookings|plans|notes|files|fileData
+//   invites/{code}                  { type: 'household'|'trip', householdId, tripId? }
+// Paths starting with trips/, invites/, users/ or households/ are absolute;
+// anything else (items, templates, meta/settings) is inside the family's own space.
+const ABS = /^(trips|invites|users|households)(\/|$)/;
+const LEGACY_SUBS = ['entries', 'bookings', 'plans', 'notes', 'files', 'fileData'];
+
+async function createFirebaseStore(cfg) {
   // Firebase SDK (v10.14.1) bundled locally in vendor/firebase.js.
-  const FB = await import('./vendor/firebase.js');
-  const { initializeApp } = FB;
-  const A = FB;
-  const F = FB;
-  const app = initializeApp(cfg);
-  const auth = A.getAuth(app);
+  const F = await import('./vendor/firebase.js');
+  const app = F.initializeApp(cfg);
+  const auth = F.getAuth(app);
   let db;
   try {
     db = F.initializeFirestore(app, {
@@ -87,13 +100,20 @@ async function createFirebaseStore(cfg, household) {
   } catch {
     db = F.getFirestore(app);
   }
-  const root = `households/${household}`;
-  const col = (p) => F.collection(db, `${root}/${p}`);
-  const ref = (p) => F.doc(db, `${root}/${p}`);
+  // Local testing only: firebase-config.js can point at the Firebase emulators.
+  if (cfg.emulator) {
+    F.connectAuthEmulator(auth, `http://${cfg.emulator}:9099`, { disableWarnings: true });
+    F.connectFirestoreEmulator(db, cfg.emulator, 8080);
+  }
+  const full = (p) => (ABS.test(p) ? p : `households/${store.hid}/${p}`);
+  const col = (p) => F.collection(db, full(p));
+  const ref = (p) => F.doc(db, full(p));
   const docs = (snap) => snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+  const withOwner = (p, d) => (p === 'trips' ? { households: [store.hid], owner: store.hid, ...d } : d);
 
   const store = {
     mode: 'firebase',
+    hid: null,
     onError: () => {},
     // Writes are not awaited: Firestore applies them locally at once and
     // syncs when online, so the app keeps working with no signal.
@@ -107,26 +127,117 @@ async function createFirebaseStore(cfg, household) {
     },
 
     onAuth(cb) {
-      return A.onAuthStateChanged(auth, (u) => cb(u ? { name: u.displayName || u.email.split('@')[0], email: u.email } : null));
+      return F.onAuthStateChanged(auth, (u) => cb(u ? { uid: u.uid, name: u.displayName || u.email.split('@')[0], email: u.email } : null));
     },
-    signIn: (email, pw) => A.signInWithEmailAndPassword(auth, email, pw),
-    resetPassword: (email) => A.sendPasswordResetEmail(auth, email),
-    signOut: () => A.signOut(auth),
-    setName: (name) => A.updateProfile(auth.currentUser, { displayName: name }),
+    signIn: (email, pw) => F.signInWithEmailAndPassword(auth, email, pw),
+    async signUp(email, pw, name) {
+      const c = await F.createUserWithEmailAndPassword(auth, email, pw);
+      if (name) await F.updateProfile(c.user, { displayName: name });
+      return c.user;
+    },
+    resetPassword: (email) => F.sendPasswordResetEmail(auth, email),
+    signOut: () => F.signOut(auth),
+    async setName(name) {
+      await F.updateProfile(auth.currentUser, { displayName: name });
+      if (store.hid) {
+        store._fire(F.updateDoc(F.doc(db, 'users', auth.currentUser.uid), { name }));
+        store._fire(F.updateDoc(F.doc(db, 'households', store.hid), { [`members.${auth.currentUser.uid}`]: name }));
+      }
+    },
 
-    watch(p, cb) { return F.onSnapshot(col(p), (s) => cb(docs(s)), (e) => store.onError(e)); },
+    // ---- family group ----
+    async getProfile() {
+      const s = await F.getDoc(F.doc(db, 'users', auth.currentUser.uid));
+      return s.exists() ? s.data() : null;
+    },
+    setHousehold(hid) { store.hid = hid; },
+    async _writeProfile(householdId, extra = {}) {
+      const u = auth.currentUser;
+      const name = u.displayName || u.email.split('@')[0];
+      await F.setDoc(F.doc(db, 'users', u.uid), { householdId, name, email: u.email, ...extra });
+      return name;
+    },
+    async createHousehold(familyName) {
+      const u = auth.currentUser;
+      const hid = u.uid; // the founder's id doubles as the family id
+      const name = await store._writeProfile(hid);
+      await F.setDoc(F.doc(db, 'households', hid), { name: familyName, members: { [u.uid]: name }, createdAt: Date.now() });
+      store.hid = hid;
+      return hid;
+    },
+    // Old single-family data lived at households/family. The rules let only the
+    // original two emails claim it.
+    async claimLegacy() {
+      const u = auth.currentUser;
+      const name = await store._writeProfile('family');
+      store.hid = 'family';
+      await F.setDoc(F.doc(db, 'households', 'family'), { name: 'Our family', members: { [u.uid]: name } }, { merge: true });
+      return 'family';
+    },
+    async joinHousehold(code, invite) {
+      const u = auth.currentUser;
+      const name = await store._writeProfile(invite.householdId, { joinCode: code });
+      store.hid = invite.householdId;
+      await F.updateDoc(F.doc(db, 'households', invite.householdId), { [`members.${u.uid}`]: name });
+    },
+    async getInvite(code) {
+      const s = await F.getDoc(F.doc(db, 'invites', code));
+      return s.exists() ? s.data() : null;
+    },
+    async createInvite(data) {
+      const code = inviteCode();
+      await F.setDoc(F.doc(db, 'invites', code), { ...data, householdId: store.hid, createdAt: Date.now(), by: auth.currentUser.displayName || '' });
+      return code;
+    },
+    async joinTrip(code, invite, familyName) {
+      await F.updateDoc(F.doc(db, 'trips', invite.tripId), {
+        households: F.arrayUnion(store.hid), joinCode: code, [`familyNames.${store.hid}`]: familyName,
+      });
+    },
+    leaveTrip(tripId) {
+      store._fire(F.updateDoc(F.doc(db, 'trips', tripId), { households: F.arrayRemove(store.hid), [`familyNames.${store.hid}`]: F.deleteField() }));
+    },
+    // One-time move of trips from households/family/trips to the shared trips/ collection.
+    async migrateLegacyTrips() {
+      const old = docs(await F.getDocs(F.collection(db, 'households/family/trips')));
+      for (const t of old) {
+        const { id, ...data } = t;
+        await F.setDoc(F.doc(db, 'trips', id), { ...data, households: ['family'], owner: 'family' });
+        for (const sub of LEGACY_SUBS) {
+          const rows = docs(await F.getDocs(F.collection(db, `households/family/trips/${id}/${sub}`)));
+          for (let i = 0; i < rows.length; i += 400) {
+            const b = F.writeBatch(db);
+            rows.slice(i, i + 400).forEach(({ id: rid, ...d }) => b.set(F.doc(db, `trips/${id}/${sub}/${rid}`), d));
+            await b.commit();
+          }
+        }
+      }
+      return old.length;
+    },
+
+    watch(p, cb) {
+      const q = p === 'trips' ? F.query(col('trips'), F.where('households', 'array-contains', store.hid)) : col(p);
+      return F.onSnapshot(q, (s) => cb(docs(s)), (e) => store.onError(e));
+    },
     watchDoc(p, cb) {
       return F.onSnapshot(ref(p), (s) => cb(s.exists() ? { ...s.data(), id: s.id } : null, { fromCache: s.metadata.fromCache }), (e) => store.onError(e));
     },
     async get(p) { return docs(await F.getDocs(col(p))); },
     async getDoc(p) { const s = await F.getDoc(ref(p)); return s.exists() ? { ...s.data(), id: s.id } : null; },
-    add(p, d) { const r = F.doc(col(p)); store._fire(F.setDoc(r, d)); return r.id; },
+    add(p, d) { const r = F.doc(col(p)); store._fire(F.setDoc(r, withOwner(p, d))); return r.id; },
     set(p, d) { store._fire(F.setDoc(ref(p), d)); },
     update(p, d) { store._fire(F.updateDoc(ref(p), d)); },
     remove(p) { store._fire(F.deleteDoc(ref(p))); },
-    addMany(p, arr) { store._batches(arr.map((d) => (b) => b.set(F.doc(col(p)), d))); },
+    addMany(p, arr) { store._batches(arr.map((d) => (b) => b.set(F.doc(col(p)), withOwner(p, d)))); },
     updateMany(p, ups) { store._batches(ups.map(({ id, data }) => (b) => b.update(ref(`${p}/${id}`), data))); },
     removeMany(p, ids) { store._batches(ids.map((id) => (b) => b.delete(ref(`${p}/${id}`)))); },
   };
   return store;
+}
+
+// 12 characters from an unambiguous alphabet: hard to guess, easy to read aloud.
+function inviteCode() {
+  const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const r = crypto.getRandomValues(new Uint8Array(12));
+  return [...r].map((x) => abc[x % abc.length]).join('');
 }

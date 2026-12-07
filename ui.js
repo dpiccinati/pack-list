@@ -2,7 +2,7 @@
 import { icon } from './icons.js';
 
 export const S = {
-  user: undefined, settings: null, items: [], templates: [], trips: [],
+  user: undefined, profile: undefined, household: null, settings: null, items: [], templates: [], trips: [],
   loaded: { items: false, trips: false, templates: false },
   t: emptyTrip(null),
   f: { person: 'All', category: 'All', status: 'all', q: '', group: 'category' },
@@ -57,13 +57,24 @@ export function toast(msg, action) {
 }
 export function friendlyError(e) {
   const code = e?.code || e?.name || '';
-  if (code.includes('permission-denied')) return 'Permission denied. Is this email listed in your Firestore rules?';
+  if (code.includes('permission-denied')) return 'You don\u2019t have access to that. If this keeps happening, sign out and back in.';
+  if (code.includes('email-already-in-use')) return 'There is already an account with that email. Sign in instead.';
+  if (code.includes('weak-password')) return 'Use a password with at least 6 characters.';
+  if (code.includes('invalid-email')) return 'That email address doesn\u2019t look right.';
   if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) return 'Email or password is incorrect.';
   if (code.includes('too-many-requests')) return 'Too many attempts. Try again in a few minutes.';
   if (code.includes('network')) return 'No connection. Changes will sync when you are back online.';
   if (code.includes('Quota')) return 'This device is out of storage for demo mode. Remove some attachments.';
   return e?.message || 'Something went wrong.';
 }
+// Share sheet on phones; copy to clipboard elsewhere.
+export async function shareLink(url, text) {
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Pack List', text, url }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+  }
+  copyText(url, 'Link copied');
+}
+export const inviteUrl = (code) => `${location.origin}${location.pathname}#/join/${code}`;
 export async function copyText(text, label = 'Copied') {
   try { await navigator.clipboard.writeText(text); toast(label); } catch { toast('Could not copy'); }
 }

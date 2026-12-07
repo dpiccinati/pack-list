@@ -109,3 +109,23 @@ Change the files, bump `VERSION` in `sw.js` (for example to `pack-list-v3`), and
 ## Cost
 
 As far as I know, Firebase's free Spark plan covers a family checklist with room to spare. Its daily limits on database reads and writes are far above what two people packing will use. GitHub Pages is free for public repositories. Check Firebase's pricing page if you ever want to confirm the current limits.
+
+## Accounts, family groups and shared trips
+
+- **Create account** on the sign-in screen, then **Start a family group**. Each
+  family has its own private Library, templates, travelers and trips.
+- **Add your partner:** Settings → your family card → **Invite to family**.
+  Text them the link. They open it, create an account, and land in your family.
+- **Share a trip with another family:** open the trip and tap the people icon
+  (top right) → **Send invite link**. When they join, they pick who from their
+  family is coming and those travelers' items come from *their* Library. Both
+  families see and edit the whole trip (checklist, plan, bookings, notes, files).
+  Nothing else of yours is visible to them.
+- Links open in Safari. If you use the home-screen app, copy the link and use
+  **Join with an invite link** at the bottom of the Trips screen.
+- The organizer can delete a shared trip; other families can **Leave this trip**
+  from the ⋯ menu.
+- Invite links don't expire. Anyone with one can join, so only send them to people you mean to.
+
+**Rules:** `firestore.rules` enforces all of this. Your original family data is
+claimed automatically by the two emails listed in the rules file.

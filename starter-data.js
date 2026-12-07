@@ -2,13 +2,7 @@
 // this file is only used the first time (or when you tap "Load starter lists").
 
 export const STARTER_SETTINGS = {
-  people: [
-    { name: 'David', kind: 'adult' },
-    { name: 'Regan', kind: 'adult' },
-    { name: 'Riggs', kind: 'kid' },
-    { name: 'Asher', kind: 'kid' },
-    { name: 'Other', kind: 'adult' },
-  ],
+  people: [], // each new family starts with just the person who created it
   categories: [
     'Before You Leave', 'Documents & Money', 'Clothing', 'Outerwear', 'Ski Gear',
     'Shelter & Sleep', 'Campsite', 'Backpacking Gear', 'Camp Kitchen', 'Food & Water',

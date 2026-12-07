@@ -1,7 +1,7 @@
 // Everything inside a single trip: overview, packing, plan, bookings, notes and files.
 import {
-  S, ctx, render, emptyTrip, h, lc, toast, copyText, people, kindOf, catIndex, personIndex, myName, initials,
-  btn, iconBtn, field, selectEl, textInput, textArea, chipRow, chipPicker, segmented, openSheet, menuSheet, ring,
+  S, ctx, render, emptyTrip, h, lc, toast, friendlyError, copyText, people, kindOf, catIndex, personIndex, myName, initials,
+  btn, iconBtn, field, selectEl, textInput, textArea, chipRow, chipPicker, segmented, openSheet, menuSheet, ring, shareLink, inviteUrl,
   todayStr, addDays, daysBetween, fmtDay, fmtRange, fmtTime, fmtWhen, countdown, uid, bar, fab,
 } from './ui.js';
 import { icon, categoryIcon, catColor, tripTheme, typeTheme, bookingType, BOOKING_TYPES, BAG_ICONS, bagIcon } from './icons.js';
@@ -10,6 +10,10 @@ import { categoriesSheet } from './categories.js';
 
 const st = () => ctx.store;
 const tp = (sub) => `trips/${S.t.id}/${sub}`;
+// Sharing helpers. Trips without an owner (demo mode) belong to you.
+const isOwner = (trip) => !trip.owner || trip.owner === st().hid;
+const isShared = (trip) => (trip.households || []).length > 1;
+const myPeople = () => people().map((p) => p.name);
 const SUBS = ['entries', 'bookings', 'plans', 'notes', 'files'];
 const TABS = [['overview', 'Overview', 'compass'], ['pack', 'Pack', 'backpack'], ['plan', 'Plan', 'calendar'], ['bookings', 'Bookings', 'ticket'], ['notes', 'Notes', 'note']];
 
@@ -95,7 +99,8 @@ export function hero(trip, big, extra) {
   const th = tripTheme(trip);
   return h('div', { class: 'hero' + (big ? ' big' : '') + (cd?.kind === 'past' ? ' past' : ''), style: `--c:${th.color}` },
     h('div', { class: 'hero-top' },
-      h('div', { class: 'badges' }, (trip.tripTypes || []).map((t) => h('span', { class: 'badge' }, icon(typeTheme(t).icon), t))),
+      h('div', { class: 'badges' }, (trip.tripTypes || []).map((t) => h('span', { class: 'badge' }, icon(typeTheme(t).icon), t)),
+        isShared(trip) ? h('span', { class: 'badge' }, icon('people'), 'Shared') : null),
       cd ? h('div', { class: 'count ' + cd.kind }, h('strong', { text: cd.big }), h('span', { text: cd.small })) : null),
     h('div', { class: 'hero-name', text: trip.name }),
     h('div', { class: 'hero-meta' },
@@ -129,7 +134,7 @@ export function tripView(id, tab) {
   return {
     key: `trip-${id}-${tab}`,
     header: () => [
-      bar(trip.name, { back: '#/trips', sub: trip.destination || '', actions: [iconBtn('more', 'Trip options', () => tripMenu(trip))] }),
+      bar(trip.name, { back: '#/trips', sub: trip.destination || '', actions: [st().mode === 'firebase' ? iconBtn('people', 'Share trip', () => shareTripSheet(trip)) : null, iconBtn('more', 'Trip options', () => tripMenu(trip))].filter(Boolean) }),
       h('nav', { class: 'trip-tabs' }, TABS.map(([k, label, ic]) =>
         h('a', { href: `#/trip/${id}/${k}`, class: 'trip-tab' + (tab === k ? ' on' : '') }, icon(ic), h('span', { text: label })))),
     ],
@@ -834,6 +839,7 @@ async function openFile(f) {
 function tripMenu(trip) {
   menuSheet(trip.name, [
     ['Edit trip details', () => editTripSheet(trip), false, 'edit'],
+    ['Share with another family', () => shareTripSheet(trip), false, 'people'],
     ['Manage bags', () => bagsSheet(trip), false, 'bag'],
     ['Manage categories', categoriesSheet, false, 'list'],
     ['Update checklist for travelers & trip types', () => syncListWithTrip(trip), false, 'books'],
@@ -842,13 +848,65 @@ function tripMenu(trip) {
       if (!confirm('Mark every packed item as not packed?')) return;
       st().updateMany(tp('entries'), S.t.entries.filter((e) => e.status === 'packed').map((e) => ({ id: e.id, data: { status: 'pack', checkedBy: null, checkedAt: null } })));
     }, false, 'list'],
-    ['Delete trip', async () => {
-      if (!confirm(`Delete “${trip.name}” with its checklist, bookings, plans, notes and files? This can’t be undone.`)) return;
+    isOwner(trip) ? ['Delete trip', async () => {
+      if (!confirm(`Delete “${trip.name}” with its checklist, bookings, plans, notes and files? This can’t be undone${isShared(trip) ? ', and it disappears for the other families too' : ''}.`)) return;
       location.hash = '#/trips';
       await removeTripDeep(trip.id);
       toast('Trip deleted');
-    }, true, 'trash'],
+    }, true, 'trash'] : ['Leave this trip', () => {
+      if (!confirm(`Leave “${trip.name}”? It disappears from your trips. Items for your family stay on the list unless you remove them first.`)) return;
+      location.hash = '#/trips';
+      st().leaveTrip(trip.id);
+      toast('You left the trip');
+    }, true, 'x'],
+  ].filter(Boolean));
+}
+
+/* ================= sharing ================= */
+export function shareTripSheet(trip) {
+  if (st().mode !== 'firebase') { toast('Sharing needs an account. See SETUP.md.'); return; }
+  const families = Object.entries(trip.familyNames || {});
+  const status = h('p', { class: 'hint' });
+  const invite = async () => {
+    status.textContent = 'Creating link…';
+    try {
+      if (!trip.familyNames?.[st().hid]) st().update(`trips/${trip.id}`, { [`familyNames.${st().hid}`]: S.household?.name || 'Your family' });
+      const code = await st().createInvite({ type: 'trip', tripId: trip.id, tripName: trip.name });
+      status.textContent = 'Anyone with this link can join the trip with their family.';
+      shareLink(inviteUrl(code), `Join our “${trip.name}” trip on Pack List`);
+    } catch (ex) { status.textContent = friendlyError(ex); }
+  };
+  openSheet('Share trip', [
+    h('p', { text: 'Invite another family to this trip. Their whole family group sees the full trip (checklist, plan, bookings, notes and files) and can edit it. Their Library and other trips stay private, and so do yours.' }),
+    families.length ? field('Families on this trip', h('div', { class: 'people' }, families.map(([hid, name]) => h('div', { class: 'person' },
+      h('span', { class: 'avatar sm', text: name.slice(0, 2).toUpperCase() }),
+      h('span', { class: 'person-name', text: name + (hid === trip.owner ? ' (organizer)' : '') + (hid === st().hid ? ' · you' : '') }))))) : null,
+    btn('Send invite link', invite, 'primary', 'link'),
+    status,
   ]);
+}
+
+// Shown right after joining someone else's trip: pick who from your family is
+// going, then their items come from your own Library.
+export function joinTripSheet(tripId) {
+  const trip = S.trips.find((t) => t.id === tripId);
+  if (!trip) return;
+  const mine = myPeople();
+  const who = chipPicker(mine, mine.length ? [S.user.name].filter((n) => mine.includes(n)) : []);
+  const save = () => {
+    const chosen = who.getValue();
+    const travelers = [...new Set([...(trip.travelers || []), ...chosen])];
+    st().update(`trips/${trip.id}`, { travelers });
+    const add = entriesFromLibrary(trip.tripTypes || [], chosen)
+      .filter((e) => e.person !== 'Shared' || !S.t.entries.some((x) => lc(x.name) === lc(e.name) && x.person === 'Shared'));
+    if (add.length) st().addMany(`trips/${trip.id}/entries`, add);
+    close();
+    toast(add.length ? `Added ${add.length} items from your Library` : 'Travelers updated');
+  };
+  const close = openSheet(`Welcome to ${trip.name}`, [
+    h('p', { text: 'Who from your family is coming? Their packing items come from your own Library. Shared items the trip already has are skipped.' }),
+    mine.length ? field('Travelers', who) : h('p', { class: 'hint', text: 'Add your family members in Settings \u2192 Travelers first.' }),
+  ], [btn('Not now', () => close()), btn('Add to the list', save, 'primary')]);
 }
 
 // Bring the checklist in line with the trip's travelers and trip types:
@@ -877,7 +935,10 @@ function syncListWithTrip(trip) {
     }
   }
   const have = new Set(entries.map((e) => lc(e.name) + '|' + e.person));
-  const add = entriesFromLibrary(trip.tripTypes || [], travelers)
+  // On a shared trip each family's items come from its own Library, so only
+  // add for travelers from your family.
+  const mineOnTrip = travelers.filter((p) => myPeople().includes(p));
+  const add = entriesFromLibrary(trip.tripTypes || [], mineOnTrip)
     .filter((e) => !handed.has(e.person) && !have.has(lc(e.name) + '|' + e.person));
   if (add.length) st().addMany(tp('entries'), add);
   const stale = entries.filter((e) => gone.includes(e.person));
@@ -926,7 +987,7 @@ export function editTripSheet(trip) {
   const start = textInput(trip.startDate, '', 'date');
   const end = textInput(trip.endDate, '', 'date');
   const types = chipPicker(S.settings.tripTypes, trip.tripTypes || [], null, (t) => typeTheme(t).icon);
-  const travelers = chipPicker(people().map((p) => p.name), trip.travelers || []);
+  const travelers = chipPicker([...new Set([...myPeople(), ...(trip.travelers || [])])], trip.travelers || []);
   const save = () => {
     const d = dest.get();
     if (end.value && start.value && end.value < start.value) { toast('The end date is before the start date.'); return; }
