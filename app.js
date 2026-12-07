@@ -235,6 +235,19 @@ function libraryItemSheet(it) {
   if (isNew) setTimeout(() => name.focus(), 250);
 }
 
+// Wipes the Library and reloads the built-in lists. Trips and templates are untouched.
+function resetLibrary() {
+  if (!confirm(`Replace all ${S.items.length} Library items with the latest starter lists (${STARTER_ITEMS.length} items)?\n\nYour own Library edits will be lost. Existing trips and templates are not changed. Tip: export a backup first.`)) return;
+  st().removeMany('items', S.items.map((i) => i.id));
+  st().addMany('items', STARTER_ITEMS);
+  const s = S.settings;
+  st().update('meta/settings', {
+    categories: [...new Set([...s.categories, ...STARTER_SETTINGS.categories])],
+    tripTypes: [...new Set([...s.tripTypes, ...STARTER_SETTINGS.tripTypes])],
+  });
+  toast(`Library reset to ${STARTER_ITEMS.length} starter items`);
+}
+
 function loadStarter() {
   const have = new Set(S.items.map((i) => lc(i.name)));
   const add = STARTER_ITEMS.filter((i) => !have.has(lc(i.name)));
@@ -338,6 +351,7 @@ function settingsView() {
         h('div', { class: 'card-head' }, h('h3', {}, icon('doc'), 'Data')),
         h('div', { class: 'stack' },
           btn('Load starter lists (adds anything missing)', loadStarter),
+          btn('Replace Library with latest starter lists', resetLibrary),
           btn('Export backup (JSON)', exportBackup),
           btn('Import backup', importBackup),
           st().mode === 'firebase' ? btn('Sign out', () => st().signOut(), 'danger') : null)),
