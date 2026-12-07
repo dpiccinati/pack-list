@@ -309,7 +309,6 @@ function packTab(trip) {
               iconBtn('plus', `Add to ${g}`, () => quickAddSheet(trip, f.group, g, g === NOBAG ? null : bags.find((b) => b.name === g)?.id || null, groups.get(g)), 'small add-here')),
             h('div', { class: 'list' }, list.map((e) => entryRow(trip, e, bagName))));
         }),
-      S.t.loaded.entries ? h('div', { class: 'list-footer' }, btn('Manage categories', categoriesSheet, 'small', 'list'), btn('Manage bags', () => bagsSheet(trip), 'small', 'bag')) : null,
       fab('Add item', () => addEntrySheet(trip)),
     ],
   };
@@ -857,22 +856,40 @@ function tripMenu(trip) {
 // that belong to people who are no longer on the trip.
 function syncListWithTrip(trip) {
   const travelers = trip.travelers || [];
-  const known = new Set(people().map((p) => p.name));
-  const have = new Set(S.t.entries.map((e) => lc(e.name) + '|' + e.person));
-  const add = entriesFromLibrary(trip.tripTypes || [], travelers).filter((e) => !have.has(lc(e.name) + '|' + e.person));
-  if (add.length) st().addMany(tp('entries'), add);
-  const stale = S.t.entries.filter((e) => e.person !== 'Shared' && known.has(e.person) && !travelers.includes(e.person));
+  const entries = S.t.entries;
+  // Anyone with items here who isn't on the trip any more (including people
+  // since removed from Settings, which the first version missed).
+  const gone = [...new Set(entries.map((e) => e.person).filter((p) => p !== 'Shared' && !travelers.includes(p)))];
+  const newcomers = travelers.filter((p) => !entries.some((e) => e.person === p));
+  let moved = 0;
   let removed = 0;
+  const handed = new Set();
+  // One person swapped for another: offer to hand the items over, which keeps
+  // any custom items and check marks instead of deleting and re-adding.
+  if (gone.length === 1 && newcomers.length === 1) {
+    const from = gone[0], to = newcomers[0];
+    const theirs = entries.filter((e) => e.person === from);
+    if (confirm(`Give ${from}'s ${theirs.length} items to ${to}?\n\nOK = reassign them to ${to}\nCancel = choose something else`)) {
+      st().updateMany(tp('entries'), theirs.map((e) => ({ id: e.id, data: { person: to } })));
+      moved = theirs.length;
+      handed.add(to);
+      gone.length = 0;
+    }
+  }
+  const have = new Set(entries.map((e) => lc(e.name) + '|' + e.person));
+  const add = entriesFromLibrary(trip.tripTypes || [], travelers)
+    .filter((e) => !handed.has(e.person) && !have.has(lc(e.name) + '|' + e.person));
+  if (add.length) st().addMany(tp('entries'), add);
+  const stale = entries.filter((e) => gone.includes(e.person));
   if (stale.length) {
-    const names = [...new Set(stale.map((e) => e.person))];
-    const who = names.join(' and ');
-    if (confirm(`${who} ${names.length > 1 ? 'are' : 'is'} no longer on this trip. Remove the ${stale.length} item${stale.length === 1 ? '' : 's'} assigned to ${names.length > 1 ? 'them' : who}?`)) {
+    const who = gone.join(' and ');
+    if (confirm(`${who} ${gone.length > 1 ? 'are' : 'is'} no longer on this trip. Remove the ${stale.length} item${stale.length === 1 ? '' : 's'} assigned to ${gone.length > 1 ? 'them' : who}?`)) {
       st().removeMany(tp('entries'), stale.map((e) => e.id));
       removed = stale.length;
     }
   }
-  const parts = [add.length ? `added ${add.length}` : '', removed ? `removed ${removed}` : ''].filter(Boolean);
-  toast(parts.length ? `Checklist updated: ${parts.join(', ')} item${add.length + removed === 1 ? '' : 's'}` : 'Checklist already matches this trip');
+  const parts = [moved ? `moved ${moved}` : '', add.length ? `added ${add.length}` : '', removed ? `removed ${removed}` : ''].filter(Boolean);
+  toast(parts.length ? `Checklist updated: ${parts.join(', ')} items` : 'Checklist already matches this trip');
 }
 
 function destinationField(initialDest, initialPlace) {
@@ -928,7 +945,12 @@ export function editTripSheet(trip) {
     field('Trip name', name), dest.el,
     h('div', { class: 'two' }, field('Start', start), field('End', end)),
     field('Trip type(s)', types), field('Travelers', travelers),
-    h('p', { class: 'hint', text: 'Adding a traveler or trip type adds their items from the Library. Removing a traveler asks before deleting their items.' }),
+    h('p', { class: 'hint', text: 'Adding a traveler or trip type adds their items from the Library. Swapping one traveler for another offers to hand over their items.' }),
+    h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'Packing list' }),
+      h('div', { class: 'btn-row' },
+        btn('Manage bags', () => bagsSheet(trip), '', 'bag'),
+        btn('Manage categories', categoriesSheet, '', 'list'),
+        btn('Update list', () => { close(); setTimeout(() => syncListWithTrip(trip), 300); }, '', 'books'))),
   ], [btn('Save', save, 'primary')]);
 }
 
