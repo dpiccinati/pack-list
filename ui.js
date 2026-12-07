@@ -39,12 +39,21 @@ export const lc = (s) => (s || '').trim().toLowerCase();
 export const byName = (a, b) => (a.name || '').localeCompare(b.name || '');
 
 let toastTimer;
-export function toast(msg) {
+export function toast(msg, action) {
   const t = $('#toast');
   t.textContent = msg;
+  if (action) {
+    const [label, fn] = action;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'toast-action';
+    b.textContent = label;
+    b.onclick = () => { t.classList.remove('show'); fn(); };
+    t.append(' ', b);
+  }
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+  toastTimer = setTimeout(() => t.classList.remove('show'), action ? 5000 : 3000);
 }
 export function friendlyError(e) {
   const code = e?.code || e?.name || '';

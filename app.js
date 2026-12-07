@@ -164,6 +164,7 @@ function libraryView() {
   const groups = new Map();
   for (const it of shown) { if (!groups.has(it.category)) groups.set(it.category, []); groups.get(it.category).push(it); }
   const names = [...groups.keys()].sort((a, b) => catIndex(a) - catIndex(b) || a.localeCompare(b));
+  const review = f.type !== 'All';
   return {
     key: 'library', tab: 'library',
     header: () => bar('Library', { actions: [iconBtn('list', 'Manage categories', categoriesSheet), btn('Add', () => libraryItemSheet(), 'primary small', 'plus')] }),
@@ -172,19 +173,37 @@ function libraryView() {
     bottom: () => [
       chipRow('Trip type', [['All', 'All types'], ...S.settings.tripTypes.map((t) => [t, t, S.items.filter((i) => match(i, 'type') && (i.tripTypes || []).includes(t)).length])], f.type, (v) => { f.type = v; }),
       chipRow('Category', [['All', 'All categories'], ...cats.map((c) => [c, c, S.items.filter((i) => match(i, 'category') && i.category === c).length])], f.category, (v) => { f.category = v; }),
+      review && shown.length ? h('p', { class: 'hint review-hint' }, 'Tap ', icon('x'), ` to take an item off the ${f.type} list. It stays on its other trip types.`) : null,
       !S.items.length && S.loaded.items ? h('div', { class: 'empty-state' }, icon('books', 'empty-ic'), h('h3', { text: 'Your library is empty' }), btn('Load starter lists', loadStarter, 'primary', 'plus')) : null,
       S.items.length && !shown.length ? h('p', { class: 'empty', text: 'Nothing matches these filters.' }) : null,
       names.map((g) => h('section', { class: 'group' },
         h('h3', { class: 'group-head' }, h('span', { class: 'cat-ic', style: `--c:${catColor(g)}` }, icon(categoryIcon(g))), h('span', { class: 'group-name', text: g }), h('span', { class: 'group-count', text: groups.get(g).length })),
         h('div', { class: 'list' }, groups.get(g).sort(byName).map((it) =>
-          h('button', { type: 'button', class: 'item lib', onclick: () => libraryItemSheet(it) },
-            h('span', { class: 'item-main' },
-              h('span', { class: 'item-name' }, it.name, it.qty ? h('span', { class: 'qty', text: it.qty }) : null),
-              h('span', { class: 'meta', text: [WHO_SHORT[it.who] || it.who, it.notes].filter(Boolean).join(' · ') })),
-            h('span', { class: 'type-dots' }, (it.tripTypes || []).map((t) => h('span', { class: 'type-dot', title: t, style: `--c:${typeTheme(t).color}` }, icon(typeTheme(t).icon))))))))),
+          h('div', { class: 'item lib' + (review ? ' review' : '') },
+            h('button', { type: 'button', class: 'lib-open', onclick: () => libraryItemSheet(it) },
+              h('span', { class: 'item-main' },
+                h('span', { class: 'item-name' }, it.name, it.qty ? h('span', { class: 'qty', text: it.qty }) : null),
+                h('span', { class: 'meta', text: [WHO_SHORT[it.who] || it.who, it.notes].filter(Boolean).join(' · ') })),
+              h('span', { class: 'type-dots' }, (it.tripTypes || []).map((t) => h('span', { class: 'type-dot', title: t, style: `--c:${typeTheme(t).color}` }, icon(typeTheme(t).icon))))),
+            review ? iconBtn('x', `Take ${it.name} off ${f.type}`, () => dropFromType(it, f.type), 'small drop') : null))))),
       fab('Add library item', () => libraryItemSheet()),
     ],
   };
+}
+
+// Review mode: one tap takes an item off a trip type, with Undo.
+function dropFromType(it, type) {
+  const before = it.tripTypes || [];
+  const after = before.filter((t) => t !== type);
+  if (!after.length) {
+    if (!confirm(`${it.name} isn't on any other trip type. Delete it from the Library?`)) return;
+    const { id, ...data } = it;
+    st().remove('items/' + id);
+    toast(`Deleted ${it.name}`, ['Undo', () => st().set('items/' + id, data)]);
+    return;
+  }
+  st().update('items/' + it.id, { tripTypes: after });
+  toast(`${it.name} is off ${type}`, ['Undo', () => st().update('items/' + it.id, { tripTypes: before })]);
 }
 
 function libraryItemSheet(it) {
