@@ -428,3 +428,12 @@ body.has-tabs .fab { bottom: calc(var(--tabs-h) + var(--safe-b) + 16px); }
   opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; max-width: 90vw; text-align: center; box-shadow: var(--shadow);
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* bag icons */
+.bag-ic-btn { border: 0; cursor: pointer; position: relative; }
+.bag-ic-btn::after { content: ""; position: absolute; right: -3px; bottom: -3px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236f6b5d' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16z'/%3E%3C/svg%3E") center / 9px no-repeat;
+  border: 1px solid var(--line); }
+.icon-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding-bottom: 8px; }
+.icon-choice { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 14px; border: 1.5px solid transparent; background: none; cursor: pointer; font-size: 12px; color: var(--muted); }
+.icon-choice.on { border-color: var(--rust); background: color-mix(in srgb, var(--rust) 8%, transparent); color: var(--text); }

@@ -54,6 +54,14 @@ const P = {
   snow: '<path d="M7 15a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 6a4.5 4.5 0 0 1 0 9z"/><path d="M8 18.5h.01M12 20h.01M16 18.5h.01M10 22h.01M14 22h.01"/>',
   storm: '<path d="M7 15a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 6a4.5 4.5 0 0 1 0 9z"/><path d="m12.5 15-2 3.5h3l-2 3.5"/>',
   fog: '<path d="M4 8h16M3 12h18M5 16h14M8 20h8"/>',
+  duffel: '<path d="M6 8h12a4 4 0 0 1 4 4v3a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4v-3a4 4 0 0 1 4-4z"/><path d="M9 8c0-2 1.3-3 3-3s3 1 3 3M6.5 8v11m11-11v11"/>',
+  cooler: '<rect x="3" y="10" width="18" height="10" rx="1.5"/><path d="M2.5 7.5h19V10h-19zM9 7.5v-2h6v2M7 14h3"/>',
+  bin: '<path d="M3.5 9h17L19 20H5z"/><path d="M2 5.5h20V9H2zM9.5 13h5"/>',
+  boot: '<path d="M7 3h6v8.5l5.5 2.5a2 2 0 0 1 1.2 1.8V19H5v-6l2-2z"/><path d="M5 19v2h14.7v-2M7 7h6"/>',
+  tote: '<path d="M5 8.5h14l-1.2 12.5H6.2z"/><path d="M9 8.5V6.5a3 3 0 0 1 6 0v2"/>',
+  laptop: '<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>',
+  camera: '<path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.5"/>',
+  dog: '<path d="M5 9 4 4l4 3h8l4-3-1 5v4a7 7 0 0 1-14 0z"/><path d="M9.5 12h.01M14.5 12h.01M11 16h2"/>',
 };
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -111,3 +119,20 @@ export const TOPO = `url("data:image/svg+xml,${encodeURIComponent(
   '<path d="M-10 210c44-16 86-2 124 10s92 14 132-8 66-24 84-18"/>' +
   '<path d="M-10 20c30 10 50 34 40 60S0 120-10 130"/>' +
   '<path d="M330 10c-30 14-44 40-30 62s34 40 30 70"/></svg>')}")`;
+
+// Icons offered for bags, and a sensible default from the bag's name.
+export const BAG_ICONS = [
+  ['duffel', 'Duffel'], ['suitcase', 'Suitcase'], ['backpack', 'Backpack'], ['tote', 'Tote'],
+  ['ski', 'Skis'], ['boot', 'Boots'], ['cooler', 'Cooler'], ['bin', 'Bin / box'],
+  ['tent', 'Camping'], ['pot', 'Kitchen'], ['food', 'Food'], ['firstaid', 'First aid'],
+  ['droplet', 'Toiletries'], ['bolt', 'Electronics'], ['laptop', 'Laptop'], ['camera', 'Camera'],
+  ['kid', 'Kid'], ['dog', 'Pet'], ['star', 'Fun'], ['bag', 'Other'],
+];
+const BAG_RULES = [
+  [/ski|board|snow/i, 'ski'], [/boot|shoe/i, 'boot'], [/cooler|\bice\b/i, 'cooler'], [/carry|suitcase|luggage|roller/i, 'suitcase'],
+  [/\bbin\b|\bbox\b|crate|\bcar\b|trunk/i, 'bin'], [/backpack|daypack|pack\b/i, 'backpack'], [/tote|purse/i, 'tote'],
+  [/kitchen|cook/i, 'pot'], [/food|snack|grocer/i, 'food'], [/toilet|dopp|bath/i, 'droplet'], [/first aid|med/i, 'firstaid'],
+  [/tech|electr|charger|cable/i, 'bolt'], [/laptop|computer/i, 'laptop'], [/camera|photo/i, 'camera'], [/tent|camp/i, 'tent'],
+  [/dog|pet/i, 'dog'], [/toy|game/i, 'star'],
+];
+export const bagIcon = (b) => (b && b.icon) || (BAG_RULES.find(([re]) => re.test(b?.name || '')) || [, 'duffel'])[1];

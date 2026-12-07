@@ -4,7 +4,7 @@ import {
   btn, iconBtn, field, selectEl, textInput, textArea, chipRow, chipPicker, segmented, openSheet, menuSheet, ring,
   todayStr, addDays, daysBetween, fmtDay, fmtRange, fmtTime, fmtWhen, countdown, uid, bar, fab,
 } from './ui.js';
-import { icon, categoryIcon, catColor, tripTheme, typeTheme, bookingType, BOOKING_TYPES } from './icons.js';
+import { icon, categoryIcon, catColor, tripTheme, typeTheme, bookingType, BOOKING_TYPES, BAG_ICONS, bagIcon } from './icons.js';
 import { getForecast, geocode, wxInfo } from './weather.js';
 
 const st = () => ctx.store;
@@ -280,7 +280,7 @@ function packTab(trip) {
 
   const groupBadge = (g) => {
     if (f.group === 'person') return h('span', { class: 'avatar sm', text: g === 'Shared' ? '★' : initials(g) });
-    if (f.group === 'bag') return h('span', { class: 'cat-ic', style: '--c:var(--rust)' }, icon('bag'));
+    if (f.group === 'bag') return h('span', { class: 'cat-ic', style: '--c:var(--rust)' }, icon(g === NOBAG ? 'x' : bagIcon(bags.find((b) => b.name === g))));
     return h('span', { class: 'cat-ic', style: `--c:${catColor(g)}` }, icon(categoryIcon(g)));
   };
 
@@ -419,7 +419,16 @@ function bulkMenu(trip, shown) {
 function chooseBag(trip, cb) {
   const bags = trip.bags || [];
   if (!bags.length) { toast('Add a bag first.'); bagsSheet(trip); return; }
-  menuSheet('Move to bag', [...bags.map((b) => [b.name, () => cb(b.id), false, 'bag']), ['No bag', () => cb(null), false, 'x']]);
+  menuSheet('Move to bag', [...bags.map((b) => [b.name, () => cb(b.id), false, bagIcon(b)]), ['No bag', () => cb(null), false, 'x']]);
+}
+
+function pickBagIcon(bag, onPick) {
+  const current = bagIcon(bag);
+  let close;
+  const grid = h('div', { class: 'icon-grid' }, BAG_ICONS.map(([k, label]) =>
+    h('button', { type: 'button', class: 'icon-choice' + (k === current ? ' on' : ''), 'aria-label': label, onclick: () => { close(); onPick(k); } },
+      h('span', { class: 'cat-ic lg', style: '--c:var(--rust)' }, icon(k)), h('span', { text: label }))));
+  close = openSheet(`Icon for ${bag.name}`, grid);
 }
 
 function bagsSheet(trip) {
@@ -429,8 +438,9 @@ function bagsSheet(trip) {
   const sugg = h('div', { class: 'chip-row wrap' });
   const draw = () => {
     list.replaceChildren(...(bags.length ? bags.map((b, i) => h('div', { class: 'bag-row' },
-      h('span', { class: 'cat-ic', style: '--c:var(--rust)' }, icon('bag')),
-      h('input', { type: 'text', value: b.name, 'aria-label': 'Bag name', onchange: (ev) => { b.name = ev.target.value.trim() || b.name; save(); } }),
+      h('button', { type: 'button', class: 'cat-ic lg bag-ic-btn', style: '--c:var(--rust)', 'aria-label': `Change icon for ${b.name}`, title: 'Change icon',
+        onclick: () => pickBagIcon(b, (ic) => { b.icon = ic; save(); draw(); }) }, icon(bagIcon(b))),
+      h('input', { type: 'text', value: b.name, 'aria-label': 'Bag name', onchange: (ev) => { b.name = ev.target.value.trim() || b.name; save(); draw(); } }),
       h('span', { class: 'muted small', text: `${S.t.entries.filter((e) => e.bagId === b.id).length} items` }),
       iconBtn('trash', 'Delete bag', () => {
         if (!confirm(`Delete “${b.name}”? Its items stay on the list without a bag.`)) return;
@@ -447,7 +457,7 @@ function bagsSheet(trip) {
   newName.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') add(); });
   draw();
   openSheet('Bags', [
-    h('p', { class: 'hint', text: 'Bags show what goes where. Set an item’s bag when you edit it, or filter the list and use ⋯ to move everything shown at once.' }),
+    h('p', { class: 'hint', text: 'Bags show what goes where. Tap a bag’s icon to change it. Set an item’s bag when you edit it, or filter the list and use ⋯ to move everything shown at once.' }),
     list, h('div', { class: 'add-line' }, newName, btn('Add', add)),
     h('span', { class: 'field-label', text: 'Quick add' }), sugg,
   ]);
@@ -876,7 +886,7 @@ function saveTemplateSheet(trip) {
   const save = () => {
     st().add('templates', {
       name: name.value.trim() || trip.name, tripTypes: trip.tripTypes || [], travelers: trip.travelers || [], createdAt: Date.now(),
-      bags: bags.map((b) => b.name),
+      bags: bags.map((b) => ({ name: b.name, icon: b.icon || '' })),
       entries: S.t.entries.map((e) => ({ name: e.name, category: e.category, person: e.person, qty: e.qty || '', notes: e.notes || '', bagName: bags.find((b) => b.id === e.bagId)?.name || '' })),
     });
     close();
@@ -915,7 +925,7 @@ export function newTripSheet(preset = {}) {
     if (!types.getValue().length) { toast('Pick at least one trip type.'); return; }
     if (!travelers.getValue().length) { toast('Pick at least one traveler.'); return; }
     const t = tpl();
-    const bags = (t?.bags || []).map((n) => ({ id: uid(), name: n }));
+    const bags = (t?.bags || []).map((n) => (typeof n === 'string' ? { id: uid(), name: n } : { id: uid(), name: n.name, icon: n.icon || '' }));
     const bagMap = Object.fromEntries(bags.map((b) => [b.name, b.id]));
     const entries = compute(bagMap);
     const d = dest.get();
