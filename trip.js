@@ -771,7 +771,7 @@ function tripMenu(trip) {
   menuSheet(trip.name, [
     ['Edit trip details', () => editTripSheet(trip), false, 'edit'],
     ['Manage bags', () => bagsSheet(trip), false, 'bag'],
-    ['Add missing items from Library', () => addMissingFromLibrary(trip), false, 'books'],
+    ['Update checklist for travelers & trip types', () => syncListWithTrip(trip), false, 'books'],
     ['Save as template', () => saveTemplateSheet(trip), false, 'layers'],
     ['Uncheck everything', () => {
       if (!confirm('Mark every packed item as not packed?')) return;
@@ -786,12 +786,27 @@ function tripMenu(trip) {
   ]);
 }
 
-function addMissingFromLibrary(trip) {
+// Bring the checklist in line with the trip's travelers and trip types:
+// add Library items for anyone or anything new, and offer to remove items
+// that belong to people who are no longer on the trip.
+function syncListWithTrip(trip) {
+  const travelers = trip.travelers || [];
+  const known = new Set(people().map((p) => p.name));
   const have = new Set(S.t.entries.map((e) => lc(e.name) + '|' + e.person));
-  const add = entriesFromLibrary(trip.tripTypes || [], trip.travelers || []).filter((e) => !have.has(lc(e.name) + '|' + e.person));
-  if (!add.length) { toast('Nothing missing. The trip already has every matching Library item.'); return; }
-  st().addMany(tp('entries'), add);
-  toast(`Added ${add.length} item${add.length === 1 ? '' : 's'}`);
+  const add = entriesFromLibrary(trip.tripTypes || [], travelers).filter((e) => !have.has(lc(e.name) + '|' + e.person));
+  if (add.length) st().addMany(tp('entries'), add);
+  const stale = S.t.entries.filter((e) => e.person !== 'Shared' && known.has(e.person) && !travelers.includes(e.person));
+  let removed = 0;
+  if (stale.length) {
+    const names = [...new Set(stale.map((e) => e.person))];
+    const who = names.join(' and ');
+    if (confirm(`${who} ${names.length > 1 ? 'are' : 'is'} no longer on this trip. Remove the ${stale.length} item${stale.length === 1 ? '' : 's'} assigned to ${names.length > 1 ? 'them' : who}?`)) {
+      st().removeMany(tp('entries'), stale.map((e) => e.id));
+      removed = stale.length;
+    }
+  }
+  const parts = [add.length ? `added ${add.length}` : '', removed ? `removed ${removed}` : ''].filter(Boolean);
+  toast(parts.length ? `Checklist updated: ${parts.join(', ')} item${add.length + removed === 1 ? '' : 's'}` : 'Checklist already matches this trip');
 }
 
 function destinationField(initialDest, initialPlace) {
@@ -832,18 +847,22 @@ export function editTripSheet(trip) {
   const save = () => {
     const d = dest.get();
     if (end.value && start.value && end.value < start.value) { toast('The end date is before the start date.'); return; }
-    st().update(`trips/${trip.id}`, {
+    const patch = {
       name: name.value.trim() || trip.name, destination: d.destination, place: d.place || null,
       startDate: start.value || '', endDate: end.value || '', tripTypes: types.getValue(), travelers: travelers.getValue(),
-    });
+    };
+    const same = (a, b) => [...(a || [])].sort().join('|') === [...(b || [])].sort().join('|');
+    const listChanged = !same(patch.travelers, trip.travelers) || !same(patch.tripTypes, trip.tripTypes);
+    st().update(`trips/${trip.id}`, patch);
     if (d.destination && !d.place) autoPlace(trip.id, d.destination);
     close();
+    if (listChanged) setTimeout(() => syncListWithTrip({ ...trip, ...patch }), 300);
   };
   const close = openSheet('Edit trip', [
     field('Trip name', name), dest.el,
     h('div', { class: 'two' }, field('Start', start), field('End', end)),
     field('Trip type(s)', types), field('Travelers', travelers),
-    h('p', { class: 'hint', text: 'Changing types or travelers doesn’t change the checklist. Use ⋯ → Add missing items from Library afterward.' }),
+    h('p', { class: 'hint', text: 'Adding a traveler or trip type adds their items from the Library. Removing a traveler asks before deleting their items.' }),
   ], [btn('Save', save, 'primary')]);
 }
 
