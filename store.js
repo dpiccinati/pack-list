@@ -146,6 +146,71 @@ async function createFirebaseStore(cfg) {
     },
     resetPassword: (email) => F.sendPasswordResetEmail(auth, email),
     signOut: () => F.signOut(auth),
+    // Deletes everything this person owns, then the sign-in itself.
+    // - Trips they own (their "Just me" trips, and the crew's trips if they're
+    //   the last member) are deleted with everything in them.
+    // - Other trips just drop their key (or the crew's, if they're the last
+    //   member), so other crews keep their shared trips.
+    // - The crew's Library, templates and settings go only with the last member.
+    async deleteAccount(password, onStep = () => {}) {
+      const u = auth.currentUser;
+      await F.reauthenticateWithCredential(u, F.EmailAuthProvider.credential(u.email, password));
+      const hid = store.hid, me = meKey();
+      const wipe = async (path) => {
+        const rows = docs(await F.getDocs(F.collection(db, path)));
+        for (let i = 0; i < rows.length; i += 400) {
+          const b = F.writeBatch(db);
+          rows.slice(i, i + 400).forEach((r) => b.delete(F.doc(db, `${path}/${r.id}`)));
+          await b.commit();
+        }
+      };
+      const hs = hid ? await F.getDoc(F.doc(db, 'households', hid)) : null;
+      const members = Object.keys((hs?.exists() && hs.data().members) || {});
+      const last = !!hid && members.every((m) => m === u.uid);
+      onStep('Removing your trips…');
+      const keys = [hid, me].filter(Boolean);
+      // The crew's travelers, so their personal items leave other crews' trips too.
+      let crewPeople = [];
+      if (last) {
+        const st = await F.getDoc(F.doc(db, 'households', hid, 'meta', 'settings')).catch(() => null);
+        crewPeople = ((st?.exists() && st.data().people) || []).map((p) => p.name);
+      }
+      const trips = docs(await F.getDocs(F.query(F.collection(db, 'trips'), F.where('households', 'array-contains-any', keys))));
+      for (const t of trips) {
+        if (t.owner === me || (last && t.owner === hid)) {
+          for (const sub of LEGACY_SUBS) await wipe(`trips/${t.id}/${sub}`);
+          await F.deleteDoc(F.doc(db, 'trips', t.id));
+        } else {
+          const drop = (last ? keys : [me]).filter((k) => (t.households || []).includes(k));
+          if (last && crewPeople.length) {
+            const mine = docs(await F.getDocs(F.collection(db, `trips/${t.id}/entries`))).filter((e) => crewPeople.includes(e.person));
+            for (let i = 0; i < mine.length; i += 400) {
+              const b = F.writeBatch(db);
+              mine.slice(i, i + 400).forEach((e) => b.delete(F.doc(db, `trips/${t.id}/entries/${e.id}`)));
+              await b.commit();
+            }
+          }
+          if (drop.length) {
+            await F.updateDoc(F.doc(db, 'trips', t.id), {
+              households: F.arrayRemove(...drop), ...Object.fromEntries(drop.map((k) => [`familyNames.${k}`, F.deleteField()])),
+            });
+          }
+        }
+      }
+      if (hid) {
+        onStep(last ? 'Removing your crew’s Library…' : 'Leaving your crew…');
+        if (last) {
+          for (const sub of ['items', 'templates', 'meta']) await wipe(`households/${hid}/${sub}`);
+          await F.deleteDoc(F.doc(db, 'households', hid));
+        } else {
+          await F.updateDoc(F.doc(db, 'households', hid), { [`members.${u.uid}`]: F.deleteField() });
+        }
+      }
+      onStep('Deleting your account…');
+      await F.deleteDoc(F.doc(db, 'users', u.uid));
+      await F.deleteUser(u);
+      return { last };
+    },
     async setName(name) {
       await F.updateProfile(auth.currentUser, { displayName: name });
       if (store.hid) {

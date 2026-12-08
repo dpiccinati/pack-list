@@ -470,6 +470,41 @@ function loadStarter() {
   toast(add.length ? `Loaded ${add.length} starter items` : 'All starter items are already in your library');
 }
 
+/* ================= delete account ================= */
+function deleteAccountSheet() {
+  const others = Object.keys(S.household?.members || {}).length > 1;
+  const typed = textInput('', 'Type DELETE');
+  const pw = textInput('', 'Your password', 'password');
+  const status = h('p', { class: 'hint' });
+  let busy = false;
+  const go = async () => {
+    if (busy) return;
+    if (typed.value.trim().toUpperCase() !== 'DELETE') { toast('Type DELETE to confirm.'); typed.focus(); return; }
+    if (!pw.value) { toast('Enter your password.'); pw.focus(); return; }
+    busy = true;
+    try {
+      await st().deleteAccount(pw.value, (t) => { status.textContent = t; });
+      close();
+      toast('Your account is deleted.');
+    } catch (e) {
+      busy = false;
+      status.textContent = '';
+      toast(e?.code === 'auth/wrong-password' || e?.code === 'auth/invalid-credential' ? 'That password isn’t right.' : friendlyError(e));
+    }
+  };
+  const close = openSheet('Delete account', [
+    h('p', { text: 'This permanently deletes your account and can’t be undone.' }),
+    h('ul', { class: 'plain-list' },
+      h('li', { text: 'Your “Just me” trips are deleted.' }),
+      others
+        ? h('li', { text: 'Your crew keeps its Library, templates and crew trips. You’re removed from the crew.' })
+        : h('li', { text: 'You’re the last one in your crew, so its Library, templates, travelers and crew trips are deleted too.' }),
+      h('li', { text: others ? 'Trips other crews shared with you stay with them.' : 'Trips other crews shared with you stay with them, minus your crew’s items.' })),
+    h('p', { class: 'hint', text: 'Want a copy first? Use Export backup in Settings → Data.' }),
+    field('To confirm, type DELETE', typed), field('Password', pw), status,
+  ], [btn('Cancel', () => close()), btn('Delete my account', go, 'danger')]);
+}
+
 /* ================= templates (a section of the Library) ================= */
 function templatesCard() {
   const tpls = [...S.templates].sort(byName);
@@ -583,7 +618,8 @@ function settingsView() {
           btn('How to install on a phone', () => installSheet(), '', 'phone'),
           btn('Export backup (JSON)', exportBackup),
           btn('Import backup', importBackup),
-          st().mode === 'firebase' ? btn('Sign out', () => st().signOut(), 'danger') : null)),
+          st().mode === 'firebase' ? btn('Sign out', () => st().signOut(), 'danger') : null,
+          st().mode === 'firebase' ? btn('Delete account', deleteAccountSheet, 'danger link', 'trash') : null)),
       h('p', { class: 'sub center', text: 'PackTogether beta · Weather by Open-Meteo' }),
     ],
   };

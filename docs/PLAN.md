@@ -303,7 +303,9 @@ Built (tests/wx-test.js, tests/features-test.js): 7a: the Weather card offers "P
 
 ## 8. Store prep
 
-### 8a. Delete account (before beta)
+### 8a. Delete account (before beta): DONE 2026-12-08
+
+Built (tests/delete-test.js, emulator): Settings → Data → Delete account asks for DELETE plus the password (reauthenticates), then deletes the person's "Just me" trips, removes them from the crew (or, for the last member, deletes the crew's trips, Library, templates, settings and the crew itself, and removes the crew's per-person items from other crews' shared trips), deletes users/{uid}, then the sign-in. Other crews' shared trips survive. Rules: users can delete their own profile; only the last member can delete a household. Also fixed a gap: households/{h}/{document=**} matched the household doc itself, so any member could delete or overwrite it; now /{sub}/{document=**} like trips. vendor/firebase.js rebuilt from firebase@10.14.1 with esbuild, adding reauthenticateWithCredential, EmailAuthProvider and deleteUser. Rules published 2026-12-08 2:41 PM via the console (live matches the repo apart from the two emails). SW v10y.
 - **Why:** I'm fairly confident Apple requires in-app account deletion for apps
   with sign-up (verify in the App Store Review Guidelines).
 - **How:** Settings → "Delete account", with a clear confirmation (type DELETE

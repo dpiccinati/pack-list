@@ -48,6 +48,8 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.uid == uid && allowedFamily(request.resource.data);
       allow update: if signedIn() && request.auth.uid == uid
         && (request.resource.data.householdId == resource.data.householdId || allowedFamily(request.resource.data));
+      // Delete account: you can delete your own profile.
+      allow delete: if signedIn() && request.auth.uid == uid;
     }
 
     // The original family's two emails always keep access to it (this also
@@ -56,7 +58,11 @@ service cloud.firestore {
 
     match /households/{h} {
       allow read, create, update: if familyAccess(h);
-      match /{document=**} {
+      // Delete account: the last member left can delete the family group.
+      allow delete: if familyAccess(h) && resource.data.members.keys().hasOnly([request.auth.uid]);
+      // Library, templates and settings. ({sub} keeps this from matching the
+      // family document itself, so only the rules above can change or delete it.)
+      match /{sub}/{document=**} {
         allow read, write: if familyAccess(h);
       }
     }

@@ -664,3 +664,6 @@ body.kid-mode .check { width: 58px; height: 58px; }
 .wx-tip .btn { flex: none; width: auto; }
 /* Games: opt-in for the Savage attitude. */
 .more-attitudes { display: block; margin-top: 6px; background: none; border: 0; padding: 4px 0; color: var(--rust); font: inherit; font-size: 14px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+/* Delete account sheet. */
+.plain-list { margin: 0 0 8px; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.btn.danger.link { color: var(--danger); }
