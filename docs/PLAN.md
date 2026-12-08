@@ -326,7 +326,7 @@ Built (tests/delete-test.js, emulator): Settings → Data → Delete account ask
 
 ### 8b. Privacy policy (before beta): DONE 2026-12-08
 
-Drafted: privacy.html (noindex, NOT linked yet). Checked the code on 2026-12-08: no analytics, trackers or ad code; outside calls are Firebase (Google), Open-Meteo (place name + coordinates only) and maps links on tap. **Waiting on David:** review the wording (including "meant to be set up by adults"), replace CONTACT_EMAIL, then remove the noindex line and link it from the login screen and Settings.
+Drafted: privacy.html (noindex, NOT linked yet). Checked the code on 2026-12-08: no analytics, trackers or ad code; outside calls are Firebase (Google), Open-Meteo (place name + coordinates only) and maps links on tap. **Deferred (David, 2026-12-08):** revisit when publishing to the App Store. Then: review the wording (including "meant to be set up by adults"), replace CONTACT_EMAIL, then remove the noindex line and link it from the login screen and Settings.
 - **How:** a plain-language `privacy.html` hosted with the app and linked from
   the login screen and Settings. Describe what the code actually does:
   - Account: email, name and password via Firebase Authentication (Google).

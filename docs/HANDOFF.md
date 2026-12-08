@@ -7,7 +7,7 @@ The plan is to beta test it, then release on the App Store.
 
 **Next up:** work through `docs/PLAN.md`. The name is decided: **PackTogether**. David chose to do **all of it before
 beta**. Tagline: "Get the whole crew packed"; App Store subtitle: "Shared
-family packing lists". Visible text says "crew", not "family" (see PLAN.md). Sections 0–7 are built (name, onboarding, packing, New trip form, navigation, polish, games, new features); 8a (Delete account) is built and its rules are published; 8b privacy.html is drafted and waits for David's review and contact email (not linked). Sections 9 (new duffel app icon) and 10 (SETUP.md) are done. Left before beta: David reviews privacy.html and gives the contact email, then link it. No gnome mascot (games only); the app icon is an illustrated green duffel in a mountain scene.
+family packing lists". Visible text says "crew", not "family" (see PLAN.md). Sections 0–7 are built (name, onboarding, packing, New trip form, navigation, polish, games, new features); 8a (Delete account) is built and its rules are published; 8b privacy.html is drafted and waits for David's review and contact email (not linked). Sections 9 (new duffel app icon) and 10 (SETUP.md) are done. The privacy policy review is deferred until the App Store submission (privacy.html stays unlinked until then). No gnome mascot (games only); the app icon is an illustrated green duffel in a mountain scene.
 Anything that needs a Mac (native wrapper, Xcode, Sign in with
 Apple) waits until after beta; David is working from a Windows laptop.
 
