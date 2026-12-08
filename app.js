@@ -1,15 +1,18 @@
 import { createStore } from './store.js';
 import { STARTER_SETTINGS, STARTER_ITEMS } from './starter-data.js';
 import {
-  S, ctx, render, $, h, lc, toast, friendlyError, catIndex, byName, shareLink, inviteUrl,
+  S, ctx, render, $, h, lc, toast, friendlyError, catIndex, byName, shareLink, inviteUrl, KINDS, isPetKind,
   btn, iconBtn, field, selectEl, textInput, chipRow, chipPicker, openSheet, menuSheet, bar, fab,
 } from './ui.js';
 import { icon, categoryIcon, catColor, typeTheme, TOPO } from './icons.js';
 import { syncTrip, tripView, tripCard, newTripSheet, joinTripSheet } from './trip.js';
 import { categoriesSheet } from './categories.js';
 
-const WHO = { each: 'Each traveler', adults: 'Adults only', kids: 'Kids only', shared: 'Shared (one for the group)' };
-const WHO_SHORT = { each: 'Each', adults: 'Adults', kids: 'Kids', shared: 'Shared' };
+const WHO = {
+  each: 'Each person', adults: 'Adults only', kids: 'Kids only', shared: 'Shared (one for the group)',
+  pets: 'Each pet', dogs: 'Each dog', cats: 'Each cat',
+};
+const WHO_SHORT = { each: 'Each', adults: 'Adults', kids: 'Kids', shared: 'Shared', pets: 'Pets', dogs: 'Dogs', cats: 'Cats' };
 const st = () => ctx.store;
 let unsubs = [];
 let settingsCreated = false;
@@ -461,7 +464,7 @@ function settingsView() {
   };
 
   const newPerson = textInput('', 'Name');
-  const newKind = selectEl([['adult', 'Adult'], ['kid', 'Kid']], 'adult');
+  const newKind = selectEl(KINDS, 'adult');
   const addPerson = () => {
     const n = newPerson.value.trim();
     if (!n || s.people.some((p) => p.name === n)) return;
@@ -491,12 +494,12 @@ function settingsView() {
           btn('Rename', () => { const n = prompt('Family name', S.household?.name || ''); if (n && n.trim()) st().update(`households/${st().hid}`, { name: n.trim() }); }, '', 'edit'))) : null,
       h('section', { class: 'card' },
         h('div', { class: 'card-head' }, h('h3', {}, icon('people'), 'Travelers')),
-        h('p', { class: 'hint', text: 'The people you pick from when you plan a trip. Kids get “Kids only” items; everyone else counts as an adult.' }),
+        h('p', { class: 'hint', text: 'The people and pets you pick from when you plan a trip. Kids get “Kids only” items and pets get pet items (dog, cat or other pet). Everyone else counts as an adult.' }),
         h('div', { class: 'people' }, s.people.map((p, i) => h('div', { class: 'person' },
-          h('span', { class: 'avatar sm', text: p.name.slice(0, 2).toUpperCase() }),
+          isPetKind(p.kind) ? h('span', { class: 'avatar sm pet' }, icon('dog')) : h('span', { class: 'avatar sm', text: p.name.slice(0, 2).toUpperCase() }),
           h('span', { class: 'person-name', text: p.name }),
           (() => {
-            const sel = selectEl([['adult', 'Adult'], ['kid', 'Kid']], p.kind);
+            const sel = selectEl(KINDS, p.kind || 'adult');
             sel.addEventListener('change', () => { const ppl = [...s.people]; ppl[i] = { ...p, kind: sel.value }; saveSettings({ people: ppl }); });
             return sel;
           })(),

@@ -77,7 +77,7 @@ export function icon(name, cls = '') {
 }
 
 const CAT_RULES = [
-  [/beach|swim|lake/i, 'sun'], [/before|leave|home/i, 'home'], [/doc|money|pass/i, 'doc'], [/outer|jacket/i, 'jacket'], [/cloth/i, 'shirt'],
+  [/\bpets?\b|\bdogs?\b|\bcats?\b/i, 'dog'], [/beach|swim|lake/i, 'sun'], [/before|leave|home/i, 'home'], [/doc|money|pass/i, 'doc'], [/outer|jacket/i, 'jacket'], [/cloth/i, 'shirt'],
   [/ski|snow/i, 'ski'], [/shelter|sleep/i, 'tent'], [/campsite|fire/i, 'fire'], [/backpack|hik/i, 'backpack'],
   [/kitchen|cook/i, 'pot'], [/food|water|snack/i, 'food'], [/toilet|bath/i, 'droplet'], [/health|aid|med/i, 'firstaid'],
   [/electr|tech/i, 'bolt'], [/kid|baby/i, 'kid'], [/car|lugg|bag/i, 'suitcase'], [/fun|game|comfort/i, 'star'],
