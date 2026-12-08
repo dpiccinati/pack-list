@@ -550,10 +550,19 @@ const check = (label, on, fn, hint) => h('label', { class: 'check-line' },
 
 function phoneOptions(trip, mode) {
   const g = load();
+  // Savage swears, so it stays hidden until someone opts in on this phone.
+  // Phones that already picked it keep it.
+  const savageOn = g.savageOn || g.tone === 'savage';
+  const tones = [['friendly', 'Friendly'], ['cheeky', 'Heckle'], ...(savageOn ? [['savage', 'Savage']] : [])];
+  const unlockSavage = () => {
+    if (!confirm('Savage swears (no slurs or sexual content). Turn it on for this phone?')) return;
+    setPref({ savageOn: true, tone: 'savage' });
+  };
   const out = [
     h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'Gnome attitude (this phone)' }),
-      segmented([['friendly', 'Friendly'], ['cheeky', 'Heckle'], ['savage', 'Savage']], g.tone, (v) => setPref({ tone: v })),
-      h('span', { class: 'hint', text: { friendly: 'Cheers you on.', cheeky: 'Teases you, kid-friendly.', savage: 'Mean, with swearing. Not for the kids’ phones.' }[g.tone] || '' })),
+      segmented(tones, g.tone, (v) => setPref({ tone: v })),
+      h('span', { class: 'hint', text: { friendly: 'Cheers you on.', cheeky: 'Teases you, kid-friendly.', savage: 'Mean, with swearing. Not for the kids’ phones.' }[g.tone] || '' }),
+      !savageOn && !g.kid ? h('button', { type: 'button', class: 'link-btn more-attitudes', onclick: unlockSavage, text: 'Show more attitudes' }) : null),
   ];
   if (mode === 'gnome') {
     out.push(h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'Gnome speed' }),

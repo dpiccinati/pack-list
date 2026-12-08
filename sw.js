@@ -1,6 +1,6 @@
 // Offline support: serves the app from cache, refreshing it in the background.
 // Bump VERSION whenever you deploy changes so phones pick them up.
-const VERSION = 'pack-list-v10v';
+const VERSION = 'pack-list-v10w';
 const SHELL = [
   './', './index.html', './styles.css', './app.js', './store.js', './starter-data.js', './ui.js', './trip.js', './icons.js', './weather.js', './categories.js', './game.js', './install.js',
   './guide.js',

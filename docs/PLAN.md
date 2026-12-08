@@ -240,7 +240,9 @@ Built: the invite card says "Joining someone’s crew?"; the Directions card is 
   screen in dark mode (`node tour.js dark` takes `light`/`dark` as an argument)
   plus empty Plan / Itinerary / Notes, and fix anything hard to read.
 
-## 6. Games
+## 6. Games: DONE 2026-12-08
+
+Built: Games shows Friendly and Heckle. "Show more attitudes" (hidden in Kid mode) asks "Savage swears (no slurs or sexual content). Turn it on for this phone?" and then adds Savage. Phones already on Savage keep it. SW v10w.
 
 - Keep all modes for now; beta testers decide.
 - **Savage attitude becomes a hidden opt-in:** in Games settings, show Friendly

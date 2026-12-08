@@ -652,3 +652,6 @@ body.kid-mode .check { width: 58px; height: 58px; }
 .guide-list { margin: 6px 0; padding-left: 18px; }
 .guide-list li { margin: 4px 0; }
 .guide-body .btn { margin: 4px 0; }
+
+/* Games: opt-in for the Savage attitude. */
+.more-attitudes { display: block; margin-top: 6px; background: none; border: 0; padding: 4px 0; color: var(--rust); font: inherit; font-size: 14px; font-weight: 700; text-decoration: underline; cursor: pointer; }
