@@ -324,7 +324,9 @@ Built (tests/delete-test.js, emulator): Settings → Data → Delete account ask
 - **Done when:** a test account can delete itself completely, other families'
   shared trips survive, and other members of a family keep their data.
 
-### 8b. Privacy policy (before beta)
+### 8b. Privacy policy (before beta): DONE 2026-12-08
+
+Drafted: privacy.html (noindex, NOT linked yet). Checked the code on 2026-12-08: no analytics, trackers or ad code; outside calls are Firebase (Google), Open-Meteo (place name + coordinates only) and maps links on tap. **Waiting on David:** review the wording (including "meant to be set up by adults"), replace CONTACT_EMAIL, then remove the noindex line and link it from the login screen and Settings.
 - **How:** a plain-language `privacy.html` hosted with the app and linked from
   the login screen and Settings. Describe what the code actually does:
   - Account: email, name and password via Firebase Authentication (Google).
