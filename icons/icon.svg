@@ -1,13 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2563eb"/>
-      <stop offset="1" stop-color="#1e3a8a"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="112" fill="url(#g)"/>
-  <path d="M40 400 L180 230 L250 310 L330 200 L472 400 Z" fill="#ffffff" fill-opacity=".18"/>
-  <path d="M300 215 L330 200 L360 240 L340 232 L322 250 Z" fill="#ffffff" fill-opacity=".5"/>
-  <circle cx="256" cy="250" r="128" fill="#ffffff"/>
-  <path d="M196 252 L240 296 L322 206" fill="none" stroke="#1d4ed8" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Simple tab icon matching the app icon: green duffel, orange straps, sky -->
+  <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#288cdc"/><stop offset="1" stop-color="#aae1fc"/></linearGradient></defs>
+  <rect width="512" height="512" rx="112" fill="url(#s)"/>
+  <path d="M192 206 C192 126 320 126 320 206" fill="none" stroke="#c9791f" stroke-width="34" stroke-linecap="round"/>
+  <rect x="70" y="190" width="372" height="210" rx="105" fill="#5f7a2a" stroke="#1f2a14" stroke-width="16"/>
+  <path d="M176 196 V398 M336 196 V398" stroke="#d98a2b" stroke-width="40"/>
+  <path d="M220 268 H300" stroke="#1f2a14" stroke-width="12" stroke-linecap="round"/>
 </svg>

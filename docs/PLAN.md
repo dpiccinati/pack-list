@@ -352,7 +352,7 @@ Apple sign-in is required only if Google (or another social) sign-in is offered.
 
 ## 9. Brand: DONE 2026-12-08
 
-Icon concepts drafted in docs/icon-concepts/ (open index.html; preview.png): A classic rust duffel on green, B green duffel with a check mark, C cream duffel with three crew tags. **Waiting on David** to pick one; icons/ is unchanged.
+App icon DONE: David supplied an illustrated green duffel; the bag was cut out, made smaller (64% wide) and set in a painted mountain scene so it fits inside the rounded corners. icons/icon-192, icon-512 and apple-touch-icon are updated; docs/icon-concepts/app-store-1024.png is the App Store size. The browser-tab icon (icons/icon.svg) is a simple matching duffel. The earlier A/B/C drafts stay in docs/icon-concepts for reference.
 
 - **Tagline: DONE.** "Get the whole crew packed" is on the login screen (above
   the old line) and at the top of the guide. App Store subtitle: "Shared family
