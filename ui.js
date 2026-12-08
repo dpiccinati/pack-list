@@ -5,7 +5,7 @@ export const S = {
   user: undefined, settings: null, items: [], templates: [], trips: [],
   loaded: { items: false, trips: false, templates: false },
   t: emptyTrip(null),
-  f: { person: 'All', category: 'All', status: 'all', q: '', group: 'category' },
+  f: { people: [], cats: [], status: 'all', q: '', group: 'category' },
   lf: { type: 'All', category: 'All', q: '' },
 };
 export function emptyTrip(id) {
@@ -112,6 +112,20 @@ export function chipRow(label, options, current, onPick) {
     options.map(([val, text, count]) =>
       h('button', { class: 'chip' + (current === val ? ' on' : ''), type: 'button', onclick: () => { onPick(val); render(); } },
         text, count != null ? h('span', { class: 'chip-count', text: count }) : null)));
+}
+
+// Multi-select filter chips: an "all" chip first, then the chosen ones, then
+// the rest. An empty selection means everything.
+export function filterChips(label, allText, options, selected, onChange) {
+  const chosen = options.filter(([v]) => selected.includes(v));
+  const rest = options.filter(([v]) => !selected.includes(v));
+  const chip = ([val, text, count], on, fn) => h('button', { class: 'chip' + (on ? ' on' : ''), type: 'button', 'aria-pressed': String(on), onclick: () => { fn(); render(); } },
+    text, count != null ? h('span', { class: 'chip-count', text: count }) : null);
+  return h('div', { class: 'chip-row', role: 'group', 'aria-label': label },
+    chip(['', allText], !selected.length, () => onChange([])),
+    chosen.map((o) => chip(o, true, () => onChange(selected.filter((x) => x !== o[0])))),
+    chosen.length ? h('span', { class: 'chip-sep', 'aria-hidden': 'true' }) : null,
+    rest.map((o) => chip(o, false, () => onChange([...selected, o[0]]))));
 }
 
 // Multi-select chips. Buttons are created once and only their state changes,
