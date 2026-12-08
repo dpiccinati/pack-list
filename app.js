@@ -588,6 +588,11 @@ function startData() {
         }
         return;
       }
+      // "Other" was a placeholder in the first starter set; people are now
+      // added by name (in Settings or while creating a trip).
+      if (!d.otherRemoved && (d.people || []).some((p) => p.name === 'Other')) {
+        st().update('meta/settings', { people: d.people.filter((p) => p.name !== 'Other'), otherRemoved: true });
+      }
       S.settings = { ...STARTER_SETTINGS, ...d };
       render();
     }),

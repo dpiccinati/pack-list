@@ -66,6 +66,32 @@ function targetsFor(who, travelers) {
   if (who === 'shared') return ['Shared'];
   return travelers.includes(who) ? [who] : [];
 }
+// A bag can belong to one traveler ("Riggs's bag").
+export const ownedBag = (bags, person) => (bags || []).find((b) => b.owner && b.owner === person) || null;
+
+// Travelers picker with an inline "add someone new" row. New people are saved
+// to your family's travelers in Settings.
+function travelerPicker(selected, onChange, extra = []) {
+  // extra: travelers already on a shared trip from another family
+  const pick = chipPicker([...new Set([...people().map((p) => p.name), ...extra])], selected, onChange);
+  const name = textInput('', 'Add someone new');
+  const kind = segmented([['adult', 'Adult'], ['kid', 'Kid']], 'adult');
+  const add = () => {
+    const n = name.value.trim();
+    if (!n) { name.focus(); return; }
+    if (!people().some((p) => lc(p.name) === lc(n))) st().update('meta/settings', { people: [...people(), { name: n, kind: kind.getValue() }] });
+    S.settings = { ...S.settings, people: people().some((p) => lc(p.name) === lc(n)) ? people() : [...people(), { name: n, kind: kind.getValue() }] };
+    const existing = people().find((p) => lc(p.name) === lc(n));
+    pick.addOption(existing ? existing.name : n);
+    name.value = '';
+  };
+  name.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); add(); } });
+  const el = h('div', { class: 'traveler-picker' }, pick, h('div', { class: 'add-line tight' }, name, kind, btn('Add', add, '', 'plus')));
+  el.getValue = () => pick.getValue();
+  el.setValue = (v) => pick.setValue(v);
+  return el;
+}
+
 export function entry(src, person, bagId = null) {
   return {
     name: src.name, category: src.category || 'Other', person, qty: src.qty || '', notes: src.notes || '',
@@ -381,9 +407,14 @@ function entryRow(trip, e, bagName) {
     e.notes,
     isPacked && e.checkedBy ? 'packed by ' + e.checkedBy : null,
   ].filter(Boolean).join(' · ');
-  const toggle = () => st().update(path, isPacked
-    ? { status: 'pack', checkedBy: null, checkedAt: null }
-    : { status: 'packed', checkedBy: myName(), checkedAt: Date.now() });
+  const toggle = () => {
+    if (isPacked) { st().update(path, { status: 'pack', checkedBy: null, checkedAt: null }); return; }
+    const patch = { status: 'packed', checkedBy: myName(), checkedAt: Date.now() };
+    // Checked-off items for someone with their own bag go into that bag.
+    const own = !e.bagId && ownedBag(trip.bags, e.person);
+    if (own) patch.bagId = own.id;
+    st().update(path, patch);
+  };
   return h('div', { class: 'item' + (isPacked ? ' packed' : '') },
     h('button', { type: 'button', class: 'check' + (isPacked ? ' on' : ''), role: 'checkbox', 'aria-checked': String(isPacked), 'aria-label': `${e.name} for ${e.person}`, onclick: toggle },
       h('span', { class: 'box' }, isPacked ? icon('check') : null)),
@@ -499,7 +530,19 @@ function bagsSheet(trip) {
     list.replaceChildren(...(bags.length ? bags.map((b, i) => h('div', { class: 'bag-row' },
       h('button', { type: 'button', class: 'cat-ic lg bag-ic-btn', style: '--c:var(--rust)', 'aria-label': `Change icon for ${b.name}`, title: 'Change icon',
         onclick: () => pickBagIcon(b, (ic) => { b.icon = ic; save(); draw(); }) }, icon(bagIcon(b))),
-      h('input', { type: 'text', value: b.name, 'aria-label': 'Bag name', onchange: (ev) => { b.name = ev.target.value.trim() || b.name; save(); draw(); } }),
+      h('div', { class: 'bag-fields' },
+        h('input', { type: 'text', value: b.name, 'aria-label': 'Bag name', onchange: (ev) => { b.name = ev.target.value.trim() || b.name; save(); draw(); } }),
+        (() => {
+          const sel = selectEl([['', 'Not assigned to anyone'], ...(trip.travelers || []).map((p) => [p, `Belongs to ${p}`])], b.owner || '');
+          sel.setAttribute('aria-label', `Who ${b.name} belongs to`);
+          sel.addEventListener('change', () => {
+            const prev = bags.find((x) => x !== b && x.owner === sel.value);
+            if (prev && sel.value) prev.owner = '';
+            b.owner = sel.value; save(); draw();
+            if (b.owner) toast(`${b.owner}\u2019s items go into ${b.name} when checked off`);
+          });
+          return sel;
+        })()),
       h('span', { class: 'muted small', text: `${S.t.entries.filter((e) => e.bagId === b.id).length} items` }),
       iconBtn('trash', 'Delete bag', () => {
         if (!confirm(`Delete “${b.name}”? Its items stay on the list without a bag.`)) return;
@@ -509,14 +552,17 @@ function bagsSheet(trip) {
       }, 'small'))) : [h('p', { class: 'muted', text: 'No bags yet.' })]));
     const ideas = ['Carry-on', 'Ski bag', 'Boot bags', 'Car bin', 'Cooler', ...(trip.travelers || []).map((t) => `${t}'s bag`)]
       .filter((n) => !bags.some((b) => lc(b.name) === lc(n)));
-    sugg.replaceChildren(...ideas.map((n) => h('button', { type: 'button', class: 'chip', onclick: () => { bags.push({ id: uid(), name: n }); save(); draw(); } }, icon('plus'), n)));
+    sugg.replaceChildren(...ideas.map((n) => h('button', { type: 'button', class: 'chip', onclick: () => {
+      const owner = (trip.travelers || []).find((p) => lc(n) === lc(`${p}'s bag`)) || '';
+      bags.push({ id: uid(), name: n, owner, icon: owner && kindOf(owner) === 'kid' ? 'kid' : '' }); save(); draw();
+    } }, icon('plus'), n)));
   };
   const newName = textInput('', 'New bag name');
   const add = () => { const n = newName.value.trim(); if (!n) return; bags.push({ id: uid(), name: n }); save(); newName.value = ''; draw(); };
   newName.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') add(); });
   draw();
   openSheet('Bags', [
-    h('p', { class: 'hint', text: 'Bags show what goes where. Tap a bag’s icon to change it. Set an item’s bag when you edit it, or filter the list and use ⋯ to move everything shown at once.' }),
+    h('p', { class: 'hint', text: 'Bags show what goes where. Tap a bag’s icon to change it. Give a bag to a traveler and their items go into it as you check them off. You can also set an item’s bag when you edit it.' }),
     list, h('div', { class: 'add-line' }, newName, btn('Add', add)),
     h('span', { class: 'field-label', text: 'Quick add' }), sugg,
   ]);
@@ -987,7 +1033,7 @@ export function editTripSheet(trip) {
   const start = textInput(trip.startDate, '', 'date');
   const end = textInput(trip.endDate, '', 'date');
   const types = chipPicker(S.settings.tripTypes, trip.tripTypes || [], null, (t) => typeTheme(t).icon);
-  const travelers = chipPicker([...new Set([...myPeople(), ...(trip.travelers || [])])], trip.travelers || []);
+  const travelers = travelerPicker(trip.travelers || [], null, trip.travelers || []);
   const save = () => {
     const d = dest.get();
     if (end.value && start.value && end.value < start.value) { toast('The end date is before the start date.'); return; }
@@ -1025,7 +1071,7 @@ function saveTemplateSheet(trip) {
   const save = () => {
     st().add('templates', {
       name: name.value.trim() || trip.name, tripTypes: trip.tripTypes || [], travelers: trip.travelers || [], createdAt: Date.now(),
-      bags: bags.map((b) => ({ name: b.name, icon: b.icon || '' })),
+      bags: bags.map((b) => ({ name: b.name, icon: b.icon || '', owner: b.owner || '' })),
       entries: S.t.entries.map((e) => ({ name: e.name, category: e.category, person: e.person, qty: e.qty || '', notes: e.notes || '', bagName: bags.find((b) => b.id === e.bagId)?.name || '' })),
     });
     close();
@@ -1048,7 +1094,8 @@ export function newTripSheet(preset = {}) {
   const src = selectEl([['library', 'Library items for the trip types below'], ...tpls.map((t) => ['tpl:' + t.id, 'Template: ' + t.name])],
     preset.templateId ? 'tpl:' + preset.templateId : 'library');
   const types = chipPicker(set.tripTypes, preset.tripTypes || [], () => upd(), (t) => typeTheme(t).icon);
-  const travelers = chipPicker(set.people.map((p) => p.name), preset.travelers || set.people.filter((p) => p.name !== 'Other').map((p) => p.name), () => upd());
+  const travelers = travelerPicker(preset.travelers || set.people.map((p) => p.name), () => upd());
+  const ownBag = h('label', { class: 'check-line' }, h('input', { type: 'checkbox' }), h('span', { text: 'Give each traveler their own bag. Their items go into it when you check them off.' }));
   const tpl = () => (src.value.startsWith('tpl:') ? S.templates.find((t) => 'tpl:' + t.id === src.value) : null);
   const compute = (bagMap = {}) => (tpl() ? entriesFromTemplate(tpl(), travelers.getValue(), bagMap) : entriesFromLibrary(types.getValue(), travelers.getValue()));
   function upd() { preview.textContent = `${compute().length} items will go on the checklist. You can add or remove items afterward.`; }
@@ -1064,9 +1111,14 @@ export function newTripSheet(preset = {}) {
     if (!types.getValue().length) { toast('Pick at least one trip type.'); return; }
     if (!travelers.getValue().length) { toast('Pick at least one traveler.'); return; }
     const t = tpl();
-    const bags = (t?.bags || []).map((n) => (typeof n === 'string' ? { id: uid(), name: n } : { id: uid(), name: n.name, icon: n.icon || '' }));
+    const who = travelers.getValue();
+    const bags = (t?.bags || []).map((n) => (typeof n === 'string' ? { id: uid(), name: n } : { id: uid(), name: n.name, icon: n.icon || '', owner: n.owner || '' }));
+    for (const b of bags) if (!b.owner) { const p = who.find((x) => lc(b.name) === lc(`${x}'s bag`)); if (p) b.owner = p; }
+    if (ownBag.querySelector('input').checked) {
+      for (const p of who) if (!ownedBag(bags, p)) bags.push({ id: uid(), name: `${p}'s bag`, owner: p, icon: kindOf(p) === 'kid' ? 'kid' : '' });
+    }
     const bagMap = Object.fromEntries(bags.map((b) => [b.name, b.id]));
-    const entries = compute(bagMap);
+    const entries = compute(bagMap).map((e) => (e.bagId ? e : { ...e, bagId: ownedBag(bags, e.person)?.id || null }));
     const d = dest.get();
     const id = st().add('trips', {
       name: name.value.trim(), destination: d.destination, place: d.place || null,
@@ -1082,7 +1134,7 @@ export function newTripSheet(preset = {}) {
   const close = openSheet('New trip', [
     field('Trip name', name), dest.el,
     h('div', { class: 'two' }, field('Start', start), field('End', end)),
-    field('Trip type(s)', types), field('Travelers', travelers),
+    field('Trip type(s)', types), field('Travelers', travelers), ownBag,
     field('Build the checklist from', src), preview,
   ], [btn('Create trip', create, 'primary')]);
 }

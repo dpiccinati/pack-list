@@ -109,17 +109,28 @@ export function chipRow(label, options, current, onPick) {
         text, count != null ? h('span', { class: 'chip-count', text: count }) : null)));
 }
 
+// Multi-select chips. Buttons are created once and only their state changes,
+// so a tap never lands on a button that was just replaced (iPhone Safari can
+// drop or misroute taps when the element under the finger is rebuilt).
 export function chipPicker(options, selected, onChange, iconFor) {
   const set = new Set(selected);
   const wrap = h('div', { class: 'chip-row wrap' });
-  const draw = () => wrap.replaceChildren(...options.map((o) =>
-    h('button', {
-      type: 'button', class: 'chip' + (set.has(o) ? ' on' : ''),
-      onclick: () => { set.has(o) ? set.delete(o) : set.add(o); draw(); onChange?.(); },
-    }, iconFor ? icon(iconFor(o)) : null, o)));
-  draw();
+  const sync = () => wrap.querySelectorAll('.chip').forEach((b) => {
+    const on = set.has(b.dataset.value);
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  const addChip = (o) => {
+    wrap.append(h('button', {
+      type: 'button', class: 'chip', 'data-value': o,
+      onclick: () => { set.has(o) ? set.delete(o) : set.add(o); sync(); onChange?.(); },
+    }, iconFor ? icon(iconFor(o)) : null, o));
+  };
+  options.forEach(addChip);
+  sync();
   wrap.getValue = () => options.filter((o) => set.has(o));
-  wrap.setValue = (vals) => { set.clear(); vals.forEach((v) => set.add(v)); draw(); };
+  wrap.setValue = (vals) => { set.clear(); vals.forEach((v) => set.add(v)); sync(); };
+  wrap.addOption = (o, on = true) => { if (!options.includes(o)) { options = [...options, o]; addChip(o); } if (on) set.add(o); sync(); onChange?.(); };
   return wrap;
 }
 
