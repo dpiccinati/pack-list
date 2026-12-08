@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- B: cream background, forest duffel with a rust check mark (packed!) -->
+  <rect width="512" height="512" rx="112" fill="#f2ede2"/>
+  <path d="M190 200 C190 128 322 128 322 200" fill="none" stroke="#2f4a35" stroke-width="28" stroke-linecap="round"/>
+  <path d="M96 250 Q96 196 150 196 H362 Q416 196 416 250 V340 Q416 392 362 392 H150 Q96 392 96 340 Z" fill="#2f4a35"/>
+  <path d="M96 254 H416" stroke="#24392a" stroke-width="10"/>
+  <circle cx="256" cy="300" r="62" fill="#fffcf5"/>
+  <path d="M226 300 L248 322 L290 278" fill="none" stroke="#b5653a" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

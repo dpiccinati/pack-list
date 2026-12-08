@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- A: classic duffel on forest green, rust bag, cream details -->
+  <rect width="512" height="512" rx="112" fill="#2f4a35"/>
+  <path d="M196 196 C196 132 316 132 316 196" fill="none" stroke="#f2ede2" stroke-width="26" stroke-linecap="round"/>
+  <rect x="86" y="186" width="340" height="190" rx="95" fill="#b5653a"/>
+  <rect x="86" y="186" width="340" height="190" rx="95" fill="none" stroke="#8f4a26" stroke-width="10"/>
+  <path d="M120 256 H392" stroke="#f2ede2" stroke-width="12" stroke-linecap="round" stroke-dasharray="2 22"/>
+  <rect x="236" y="236" width="40" height="40" rx="8" fill="#f2ede2"/>
+  <path d="M160 190 V372 M352 190 V372" stroke="#8f4a26" stroke-width="18"/>
+</svg>

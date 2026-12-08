@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- C: slate-to-forest gradient, cream duffel with three colored tags (the crew) -->
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d5a73"/><stop offset="1" stop-color="#2f4a35"/></linearGradient></defs>
+  <rect width="512" height="512" rx="112" fill="url(#g)"/>
+  <path d="M200 198 C200 136 312 136 312 198" fill="none" stroke="#fffcf5" stroke-width="24" stroke-linecap="round"/>
+  <rect x="92" y="190" width="328" height="184" rx="92" fill="#fffcf5"/>
+  <path d="M130 190 V374 M382 190 V374" stroke="#e9e2d3" stroke-width="16"/>
+  <path d="M184 282 H328" stroke="#2f4a35" stroke-width="12" stroke-linecap="round"/>
+  <g stroke="#fffcf5" stroke-width="5">
+    <rect x="186" y="330" width="34" height="50" rx="8" fill="#b5653a"/>
+    <rect x="239" y="330" width="34" height="50" rx="8" fill="#d1aa54"/>
+    <rect x="292" y="330" width="34" height="50" rx="8" fill="#86a77c"/>
+  </g>
+</svg>

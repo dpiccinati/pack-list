@@ -350,7 +350,9 @@ Package with Capacitor for the App Store; Xcode is Mac-only.
 ### 8d. *After beta:* Sign in with Apple / Google
 Apple sign-in is required only if Google (or another social) sign-in is offered.
 
-## 9. Brand
+## 9. Brand: DONE 2026-12-08
+
+Icon concepts drafted in docs/icon-concepts/ (open index.html; preview.png): A classic rust duffel on green, B green duffel with a check mark, C cream duffel with three crew tags. **Waiting on David** to pick one; icons/ is unchanged.
 
 - **Tagline: DONE.** "Get the whole crew packed" is on the login screen (above
   the old line) and at the top of the guide. App Store subtitle: "Shared family
