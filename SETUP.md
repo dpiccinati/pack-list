@@ -1,131 +1,156 @@
 # PackTogether: setup guide
 
-PackTogether is a shared packing checklist that installs on your iPhone home screen. It does two things:
+PackTogether is a shared packing list and trip planner that installs on a phone's
+Home Screen (a web app, or PWA). It runs in two modes:
 
-- **Demo mode** (how it ships). Lists are saved on one device only. Use this to try the design.
-- **Shared mode.** You and Regan sign in, and both phones update live. It also works with no signal at the mountain or campsite and syncs when you're back online.
+- **Demo mode:** when `firebase-config.js` holds `null`. Everything is saved on
+  that one device. Good for trying the design.
+- **Shared mode:** people create accounts, join a crew, and every phone updates
+  live. It keeps working with no signal and syncs when you're back online.
 
-Shared mode needs a free Google Firebase project and somewhere to host the files. Plan on about 20 to 30 minutes the first time. Firebase's screens change from time to time, so a button may not be named exactly as written here.
+Shared mode needs a free Google Firebase project and somewhere to host the files
+(GitHub Pages works). Plan on 20 to 30 minutes the first time. Firebase renames
+buttons now and then, so a label may differ slightly from what's written here.
 
 ---
 
 ## 1. Create the Firebase project
 
 1. Go to https://console.firebase.google.com and sign in with a Google account.
-2. Click **Create a project** (it may say **Add project**). Name it something like `pack-list`. You can turn Google Analytics off. Click **Create**.
+2. Click **Create a project** (or **Add project**), name it (for example
+   `pack-list`), turn Google Analytics off, and click **Create**.
 
-## 2. Turn on email sign-in and create both accounts
+## 2. Turn on email sign-in
 
-1. In the left menu, open **Build → Authentication**, then click **Get started**.
-2. Under **Sign-in method**, choose **Email/Password**, switch it on and click **Save**.
-3. Open the **Users** tab and click **Add user**. Add yourself (email and password), then add Regan the same way.
+1. Open **Build → Authentication** and click **Get started**.
+2. Under **Sign-in method**, switch on **Email/Password** and click **Save**.
 
-The app only lets you sign in. It doesn't let anyone create a new account, so these two users are the only accounts.
+People create their own accounts in the app, so you don't add users here.
 
-## 3. Create the database and lock it to your family
+## 3. Create the database and publish the rules
 
-1. In the left menu, open **Build → Firestore Database** and click **Create database**.
-2. Pick a location near you, such as `us-central` or `us-east`. You can't change this later.
-3. Choose **Start in production mode** and click **Create**.
-4. Open the **Rules** tab. Delete what's there and paste in the contents of `firestore.rules` from this folder.
-5. Replace `you@example.com` and `regan@example.com` with your two sign-in emails, in lowercase. Click **Publish**.
+1. Open **Build → Firestore Database** → **Create database**. Pick a location
+   near you (it can't be changed later) and **Start in production mode**.
+2. Open the **Rules** tab, delete what's there and paste in all of
+   `firestore.rules` from this folder.
+3. Two placeholder emails, `you@example.com` and `regan@example.com`, may claim
+   the original crew's data (`households/family`, from before crews existed).
+   Replace them with the two sign-in emails that should own that data, in
+   lowercase. On a brand-new project you can leave them as they are.
+4. Click **Publish**.
+
+**Important:** the real emails live only in the Firebase console. The repo is
+public, so keep the placeholders in `firestore.rules`. Whenever the rules
+change, paste the new file into the console, put the two emails back in, and
+publish **before** pushing app code that depends on the change.
 
 ## 4. Connect the app to Firebase
 
-1. Click the gear icon next to **Project Overview**, then **Project settings**.
-2. Under **Your apps**, click the web icon `</>`. Give it a nickname such as `pack-list-web` and click **Register app**. Leave Firebase Hosting unchecked here.
-3. Firebase shows a block of code containing `const firebaseConfig = { ... }`. Copy only the part between the braces, braces included.
-4. Open `firebase-config.js` in this folder and replace `null` with what you copied, so it reads:
+1. Click the gear next to **Project Overview** → **Project settings**.
+2. Under **Your apps**, click the web icon `</>`, give it a nickname and click
+   **Register app** (leave Firebase Hosting unchecked).
+3. Copy the `firebaseConfig = { ... }` object and paste it into
+   `firebase-config.js` in place of `null`.
 
-```js
-export const firebaseConfig = {
-  apiKey: "AIza...",
-  authDomain: "pack-list-xxxx.firebaseapp.com",
-  projectId: "pack-list-xxxx",
-  storageBucket: "pack-list-xxxx.appspot.com",
-  messagingSenderId: "...",
-  appId: "..."
-};
-```
+This config isn't a secret; it's normal for it to be visible in a web page.
+Sign-in plus the security rules are what protect the data.
 
-This config isn't a password. It's normal for it to be visible on the web page. What protects your data is the sign-in plus the rules from step 3.
+## 5. Put the app online (GitHub Pages)
 
-## 5. Put the app online
+1. Push this folder to a GitHub repository.
+2. In the repository, open **Settings → Pages**, choose the `main` branch and
+   `/ (root)`, and save. The site appears at
+   `https://YOUR-USERNAME.github.io/REPO-NAME/` after a minute or two.
+3. In Firebase, open **Authentication → Settings → Authorized domains** and add
+   `YOUR-USERNAME.github.io`.
 
-The app must be served over `https://` before an iPhone will install it. Pick one of these options.
+## 6. Install it on a phone
 
-### Option A: GitHub Pages (no terminal needed)
-1. Create a free account at https://github.com.
-2. Click **New repository**, name it `pack-list`, set it to **Public** and click **Create**.
-3. Click **uploading an existing file**. Drag in everything in this folder, including the `icons` folder, then click **Commit changes**.
-4. Go to **Settings → Pages**. Under **Branch**, choose `main` and `/ (root)`, then click **Save**.
-5. After a minute or two, the site is live at `https://YOUR-USERNAME.github.io/pack-list/`.
+- **iPhone:** open the site in Safari → **Share** → **Add to Home Screen**.
+- **Android:** open it in Chrome → menu → **Install app** (or **Add to Home screen**).
 
-### Option B: Firebase Hosting (uses the Mac's Terminal)
-1. Install Node.js from https://nodejs.org (the LTS version).
-2. In Terminal, run `npm install -g firebase-tools`, then `firebase login`.
-3. `cd` into this folder, then run `firebase use --add` and pick your project.
-4. Run `firebase deploy --only hosting`. It prints your address, something like `https://pack-list-xxxx.web.app`.
-
-After either option, go back to **Authentication → Settings → Authorized domains** in Firebase and add your site's domain, such as `your-username.github.io`. Email sign-in may work without this step, but adding it avoids problems later.
-
-## 6. Install it on both iPhones
-
-1. Open your site's address in **Safari**. Other browsers on iPhone may not offer this option.
-2. Tap the **Share** button, then **Add to Home Screen**, then **Add**.
-3. Open **PackTogether** from the home screen and sign in. Enter your name the first time so packed items show who packed them.
-4. On the first phone, go to **Trips** and tap **Load starter lists**. Do this on one phone only.
+The app has a built-in guide for this too: Settings → **How to install on a phone**.
 
 ---
 
-## Everyday use
+## Crews, invites and shared trips
 
-- **New trip.** Pick the trip types and who's going. The list builds itself from the Library. Items set to "Each traveler" get one copy per person, and "Shared" items get one for the group.
-- **Check off an item.** Tap the circle. It records who packed it.
-- **Open or edit an item.** Tap its name to change the person, quantity, notes or status, or to delete it.
-- **To buy.** Set an item's status to To buy and it works like a grocery list. Tap the yellow "To buy" tag once you've bought it.
-- **Filter.** Use the chip rows to filter by person, category or status. Switch between grouping by category and grouping by person.
-- **⋯ menu on a trip.** Save the trip as a template, add Library items that are missing, uncheck everything, or delete the trip.
-- **Library.** Your master list. Edits here affect future trips only, never existing ones.
-- **Settings.** Add or remove people, categories and trip types. You can also export a backup or import one, which is how you'd move demo-mode data into shared mode.
+- **Create account:** a new person gets their own crew automatically, picks who
+  travels with them, and gets the starter Library (123 items).
+- **Invite to crew:** Settings → your crew card → **Invite to crew**. The
+  person opens the link, creates an account and joins your crew. A crew shares
+  one Library, templates, travelers and trips.
+- **Share one trip with another crew:** open the trip → people icon →
+  **Send invite link**. When they join, they choose which of their travelers are
+  coming, and those travelers' items come from *their* Library. Both crews see
+  and edit the whole trip; nothing else is shared.
+- **Just me trips** are visible only to the person who made them, until they
+  invite someone.
+- If a link opens in the browser instead of the installed app, copy it and use
+  **Got an invite? Paste the link** at the bottom of the Trips screen.
+- Invite links don't expire; anyone with one can join. Send them only to
+  people you mean to.
+- The trip's owner can delete it; others can **Leave this trip** from the ⋯ menu.
+- **Delete account:** Settings → Data → **Delete account** (type DELETE and
+  re-enter the password). See `privacy.html` for exactly what it removes.
 
-## Trip details: bookings, plans, notes and files
+## What's in a trip
 
-Each trip has five tabs:
-- **Overview:** countdown, weather, packing progress for each person, what's next and pinned notes.
-- **Pack:** the checklist. Group it by category, person or bag. The bag button sets up bags, and ⋯ moves every item currently shown into a bag in one step.
-- **Plan:** a day-by-day timeline. Booking times show up there automatically.
-- **Bookings:** flights, lodging, cars, lift tickets, lessons and restaurants. Each one can hold a confirmation number, address, phone, website, notes and attachments.
-- **Notes:** door codes, Wi-Fi details and other key info, plus a Files section.
+- **Overview:** countdown, weather (with packing tips for rain, cold, heat and
+  snow), packing progress, what's next and pinned notes.
+- **Pack:** the checklist. Opens on your own list; the Filter button searches
+  and filters by category or status and groups by category, person or bag.
+- **Itinerary:** day by day, plus reservations (flights, lodging, rentals and
+  more, with confirmations and attachments).
+- **Notes:** door codes, Wi-Fi and other details, plus files.
+- **⋯ menu:** edit, share, bags, game, Refresh list from Library, Save as
+  template, **Add to calendar** (an .ics file with two packing reminders),
+  uncheck everything, delete or leave.
 
-**Weather** comes from Open-Meteo. It needs no account or key. To get it, give the trip a destination and tap **Find** to choose the exact place. A forecast for your trip dates only appears within about 16 days of the trip.
+Weather comes from Open-Meteo (no account or key). A forecast for the trip
+dates appears about two weeks before the trip.
 
-**Attachments** are saved in Firestore along with everything else, so they don't need Firebase Storage. As far as I know, Firebase now requires the paid Blaze plan for Storage. The trade-off is a size limit: photos are shrunk automatically, and PDFs can be up to about 700 KB. For a larger PDF, attach a screenshot instead. In demo mode, attachments use the browser's small local storage, so add only a few.
+Attachments are stored in Firestore, so Firebase Storage (which needs the paid
+Blaze plan) isn't required. Photos are shrunk automatically; PDFs can be up to
+about 700 KB.
 
-## Updating the app later
+## Updating the app
 
-Change the files, bump `VERSION` in `sw.js` (for example to `pack-list-v3`), and upload or deploy again. The phones pick up the new version the next time the app opens, or the time after that.
+Change the files, bump `VERSION` in `sw.js` (for example `pack-list-v10z`), and
+push. Phones pick up the new version the next time the app opens, or the time
+after that. If the change touches `firestore.rules`, publish the rules first
+(step 3).
+
+## Tests
+
+The tests use Playwright and live in `tests/`. Run `npm install` there once.
+Start a static server for the repo on port 8124 first (any static server; the
+tests load `http://localhost:8124/`).
+
+- **Demo-mode tests** (no Firebase needed): `pack-test`, `guide-test`,
+  `install-test`, `addr-test`, `backup-test`, `caticon-test`, `family-test`,
+  `fix-test-b`, `gnome-test`, `wx-test`, `features-test`. Run each with
+  `node <name>.js` from `tests/`.
+- **Emulator tests** (accounts, crews, sharing, rules): `share-test`,
+  `justme-test`, `delete-test` and `tour.js` (screenshots; `node tour.js dark`
+  for dark mode). They need Java and the Firebase emulator:
+
+  ```
+  cd tests/emulator
+  node prepare-rules.js        # copies firestore.rules with test emails
+  npx firebase-tools@13 emulators:start --only auth,firestore --project demo-pack
+  ```
+
+  Then, in another terminal, run `node emulator/seed.js` from `tests/` before
+  **each** emulator test, and run the test with `node <name>.js`.
+
+`vendor/firebase.js` is the Firebase 10.14.1 SDK bundled with esbuild (app,
+auth and firestore, only the functions the app imports). To add a function,
+rebuild it with the export added.
 
 ## Cost
 
-As far as I know, Firebase's free Spark plan covers a family checklist with room to spare. Its daily limits on database reads and writes are far above what two people packing will use. GitHub Pages is free for public repositories. Check Firebase's pricing page if you ever want to confirm the current limits.
-
-## Accounts, family groups and shared trips
-
-- **Create account** on the sign-in screen, then **Start a family group**. Each
-  family has its own private Library, templates, travelers and trips.
-- **Add your partner:** Settings → your family card → **Invite to family**.
-  Text them the link. They open it, create an account, and land in your family.
-- **Share a trip with another family:** open the trip and tap the people icon
-  (top right) → **Send invite link**. When they join, they pick who from their
-  family is coming and those travelers' items come from *their* Library. Both
-  families see and edit the whole trip (checklist, plan, bookings, notes, files).
-  Nothing else of yours is visible to them.
-- Links open in Safari. If you use the home-screen app, copy the link and use
-  **Join with an invite link** at the bottom of the Trips screen.
-- The organizer can delete a shared trip; other families can **Leave this trip**
-  from the ⋯ menu.
-- Invite links don't expire. Anyone with one can join, so only send them to people you mean to.
-
-**Rules:** `firestore.rules` enforces all of this. Your original family data is
-claimed automatically by the two emails listed in the rules file.
+As far as I know, Firebase's free Spark plan comfortably covers a few families,
+and GitHub Pages is free for public repositories. Check Firebase's pricing page
+for current limits. Open-Meteo's free tier is for non-commercial use; an App
+Store release would need their commercial plan or another weather provider.

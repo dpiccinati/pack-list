@@ -365,7 +365,9 @@ Icon concepts drafted in docs/icon-concepts/ (open index.html; preview.png): A c
   only. App icon: draft a couple of **duffel bag** concepts for David to pick
   from. Don't replace `icons/` without his OK.
 
-## 10. Housekeeping
+## 10. Housekeeping: DONE 2026-12-08
+
+SETUP.md rewritten: crews and invites, rules publishing (emails only in the console), GitHub Pages, install steps, what's in a trip, tests and the emulator, the Firebase bundle.
 
 - Update `SETUP.md`: it says the app can't create accounts and describes the
   old two-person setup. Rewrite for family groups, invites, rules publishing
