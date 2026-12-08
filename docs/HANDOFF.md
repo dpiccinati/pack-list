@@ -1,0 +1,77 @@
+# Handoff: read this first
+
+Pack List is a family packing-list web app (PWA). It's live at
+https://dpiccinati.github.io/pack-list/ from the `main` branch of
+`dpiccinati/pack-list`. Data lives in the Firebase project `pack-list-f2dfe`.
+The plan is to beta test it, then release on the App Store.
+
+**Next up:** work through `docs/PLAN.md`. David chose to do **all of it before
+beta**. Start with the name brainstorm (round 1 was asked but not answered:
+gnome puns / family / outdoorsy / plain), narrowed together with
+AskUserQuestion. Anything that needs a Mac (native wrapper, Xcode, Sign in with
+Apple) waits until after beta; David is working from a Windows laptop.
+
+## Working with David
+
+- Be honest about uncertainty; never invent sources, numbers or features.
+- When a brief is unclear, ask with AskUserQuestion rather than guessing.
+- Don't over-explain. Walk through setup one step at a time.
+- **Privacy:** the repo is public. Never commit real emails, Firebase admin
+  details or family members' details. The two real sign-in emails exist only in
+  the Firebase console rules (the repo has `you@example.com` / `regan@example.com`).
+
+## How the app is built
+
+Vanilla JavaScript ES modules, no build step. Edit a file, reload the page.
+
+| File | What's in it |
+|---|---|
+| `index.html`, `styles.css` | Shell and all styles (light + dark) |
+| `app.js` | Routing, sign-in, family setup, Trips / Library / Templates / Settings screens, invites, backup |
+| `trip.js` | Everything inside a trip: Overview, Pack, Plan, Bookings, Notes, sharing, new/edit trip sheets |
+| `ui.js` | Tiny DOM helper `h()`, sheets, chips, buttons, shared state `S` |
+| `store.js` | Data layer: `localStorage` demo mode, or Firebase (Auth + Firestore, offline cache) |
+| `game.js` | Packing gnome race, family race, kid mode, medals (sprites in `gnomes/`) |
+| `guide.js`, `install.js` | "How to use" guide; Add to Home Screen help |
+| `icons.js`, `categories.js` | SVG icons, category icon picker |
+| `weather.js` | Open-Meteo forecast and geocoding (no key) |
+| `starter-data.js` | Starter Library (200 items) and default categories / trip types |
+| `firestore.rules` | Security rules (template; published by hand in the Firebase console) |
+| `sw.js` | Service worker: caches the files in `SHELL` for offline use |
+
+### Data model (Firestore)
+
+- `users/{uid}`: `{ householdId, name, email }`
+- `households/{hid}`: the family, `{ name, members }`, with `items` (Library),
+  `templates` and `meta/settings` (people, categories, trip types) underneath.
+  The original family's id is `family`.
+- `trips/{id}`: `{ households: [...], owner, familyNames, joinCode, game, raceFinish, ... }`
+  with `entries`, `bookings`, `plans`, `notes`, `files`, `fileData` underneath.
+  `households` lists who can see the trip: family ids, or `u:<uid>` for one
+  person ("Just me" trips).
+- `invites/{code}`: family or trip invites (`personal: true` for Just-me trips).
+
+## Deploying
+
+1. Make the change and run the relevant tests (see `tests/README.md`).
+2. Bump `VERSION` in `sw.js` (e.g. `pack-list-v10p` → `pack-list-v10q`). Add any
+   new file to `SHELL`.
+3. Commit to `main` and push. GitHub Pages updates in a few minutes.
+4. Phones need to close and reopen the app (sometimes twice) to pick it up.
+
+**Rules changes** are not deployed by pushing. David copies `firestore.rules`
+into Firebase console → Firestore → Rules, swaps in the two real emails and
+clicks Publish. Publish rules **before** pushing app code that depends on them.
+
+## Things that will bite you
+
+- iPhone Home Screen apps keep their own sign-in and storage, separate from
+  Safari. Download links don't work there (use the share sheet).
+- Invite links open in the browser, not the installed app; `install.js` then
+  walks people through installing.
+- In Firestore rules, `{document=**}` also matches zero segments, so a
+  sub-collection rule must be written `match /{sub}/{document=**}` or it covers
+  the parent document too.
+- The Firebase emulator's rules hot reload was unreliable: restart it after
+  rule changes.
+- `SETUP.md` is out of date (it says the app can't create accounts; it can).

@@ -1,0 +1,53 @@
+const { chromium, devices } = require('playwright');
+require('fs').mkdirSync(require('path').join(__dirname, 'out', 'tour'), { recursive: true });
+const D = require('path').join(__dirname, 'out', 'tour') + require('path').sep;
+const CFG = 'export const firebaseConfig = { apiKey: "fake-key", authDomain: "demo-pack.firebaseapp.com", projectId: "demo-pack", emulator: "127.0.0.1" }; export const HOUSEHOLD_ID = "family";';
+const U = 'http://localhost:8124/';
+const scheme = process.argv[2] || 'light';
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ ...devices['iPhone 13'], colorScheme: scheme });
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  p.on('dialog', d => d.accept());
+  await p.route('**/firebase-config.js', r => r.fulfill({ contentType: 'text/javascript', body: CFG }));
+  await p.route('**/geocoding-api.open-meteo.com/**', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ results: [{ name: 'Tahoe City', latitude: 39.17, longitude: -120.14, admin1: 'California', country_code: 'US' }] }) }));
+  const days = [...Array(7)].map((_, i) => new Date(Date.now() + (i + 10) * 864e5).toISOString().slice(0, 10));
+  await p.route('**/api.open-meteo.com/**', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ daily: { time: days, weathercode: [71, 3, 0, 73, 2, 1, 0], weather_code: [71, 3, 0, 73, 2, 1, 0], temperature_2m_max: [31, 34, 38, 29, 35, 40, 42], temperature_2m_min: [18, 20, 22, 15, 19, 24, 25], precipitation_probability_max: [80, 20, 0, 90, 10, 0, 0] } }) }));
+  const s = async (n, full = false) => { await p.waitForTimeout(500); await p.screenshot({ path: D + scheme + '-' + n + '.png', fullPage: full }); };
+  await p.goto(U); await p.waitForSelector('form.login'); await s('01-login');
+  await p.click('.segmented button:text-is("Create account")'); await s('02-signup');
+  await p.fill('input[autocomplete=given-name]', 'Alex'); await p.fill('input[type=email]', `alex-${scheme}@test.com`); await p.fill('input[type=password]', 'secret123');
+  await p.click('form button[type=submit]');
+  await p.waitForSelector('text=Start a family group', { timeout: 20000 }); await s('03-family-setup', true);
+  await p.fill('.card.login input >> nth=0', 'The Rivera family'); await p.click('text=Create family group');
+  await p.waitForSelector('text=No trips yet', { timeout: 20000 }); await s('04-trips-empty', true);
+  await p.click('.card >> text=Load starter lists'); await p.waitForTimeout(2000); await s('05-after-starter', true);
+  await p.goto(U + '#/settings'); await p.waitForTimeout(800);
+  for (const [n, k] of [['Sam', 'Adult'], ['Mia', 'Kid'], ['Rex', 'Pet']]) {
+    await p.fill('.add-person > input', n); await p.click(`.add-person-row .segmented button:text-is("${k}")`).catch(() => {}); await p.click('.add-person-row button:has-text("Add")'); await p.waitForTimeout(300);
+  }
+  await s('06-settings', true);
+  await p.goto(U + '#/trips'); await p.waitForTimeout(500);
+  await p.click('header button:has-text("New trip"), .bar button:has-text("New trip")'); await p.waitForTimeout(500); await s('07-newtrip');
+  await p.fill('.sheet input >> nth=0', 'Tahoe ski week');
+  await p.fill('.sheet input >> nth=1', 'Tahoe'); await p.waitForTimeout(800);
+  const dates = await p.locator('.sheet input[type=date]').all();
+  await dates[0].fill(days[0]); await dates[1].fill(days[4]);
+  await p.click('.sheet .chip:text-is("Ski")');
+  await p.locator('.sheet .sheet-body, .sheet').last().evaluate(el => el.scrollTop = 99999).catch(() => {}); await s('08-newtrip-bottom');
+  await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(2500); await s('09-overview', true);
+  await p.click('.trip-tab:has-text("Pack")'); await p.waitForTimeout(800); await s('10-pack'); await s('10b-pack-full', true);
+  for (let i = 0; i < 6; i++) { await p.locator('.check:not(.on)').nth(i * 2).click(); await p.waitForTimeout(150); }
+  await p.waitForTimeout(800); await s('11-pack-checked');
+  await p.click('.fab'); await p.waitForTimeout(400); await s('12-add-item'); await p.locator('.sheet [aria-label=Close]').last().click();
+  await p.click('.trip-tab:has-text("Plan")'); await p.waitForTimeout(600); await s('13-plan', true);
+  await p.click('.trip-tab:has-text("Bookings")'); await p.waitForTimeout(600); await s('14-bookings', true);
+  await p.click('.trip-tab:has-text("Notes")'); await p.waitForTimeout(600); await s('15-notes', true);
+  await p.click('[aria-label="Trip options"]'); await p.waitForTimeout(400); await s('16-trip-menu');
+  await p.locator('.sheet [aria-label=Close]').last().click().catch(() => {});
+  await p.goto(U + '#/trips'); await p.waitForTimeout(800); await s('17-trips', true);
+  await p.goto(U + '#/library'); await p.waitForTimeout(800); await s('18-library');
+  await p.goto(U + '#/templates'); await p.waitForTimeout(800); await s('19-templates');
+  console.log('errors', errs); await b.close();
+})().catch(e => { console.error('FAIL', e.message); process.exit(1); });

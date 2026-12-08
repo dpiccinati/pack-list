@@ -88,7 +88,7 @@ function targetsFor(who, travelers) {
 }
 const travelerIcon = (name) => (isPet(name) ? 'dog' : kindOf(name) === 'kid' ? 'kid' : null);
 const bagIconFor = (p) => (isPet(p) ? 'dog' : kindOf(p) === 'kid' ? 'kid' : '');
-// A bag can belong to one traveler ("Riggs's bag").
+// A bag can belong to one traveler ("Sam's bag").
 export const ownedBag = (bags, person) => (bags || []).find((b) => b.owner && b.owner === person) || null;
 
 // Travelers picker with an inline "add someone new" row. New people are saved

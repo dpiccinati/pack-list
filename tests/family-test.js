@@ -1,0 +1,68 @@
+const { chromium, devices } = require('playwright');
+require('fs').mkdirSync(require('path').join(__dirname, 'out', 'tour'), { recursive: true });
+const SS = require('path').join(__dirname, 'out', 'fr-');
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ ...devices['iPhone 13'] });
+  await ctx.addInitScript(() => { window.__opened = []; window.open = (u) => { window.__opened.push(u); return null; }; });
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  p.on('dialog', d => d.accept());
+  await p.route('**/firebase-config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'export const firebaseConfig = null; export const HOUSEHOLD_ID = "family";' }));
+  await p.route('**/geocoding-api.open-meteo.com/**', r => r.fulfill({ contentType: 'application/json', body: '{"results":[]}' }));
+  await p.route('**/api.open-meteo.com/**', r => r.fulfill({ contentType: 'application/json', body: '{}' }));
+  await p.goto('http://localhost:8124/'); await p.waitForTimeout(800);
+  await p.click('.card >> text=Load starter lists'); await p.waitForTimeout(300);
+  // New families start with no people: add the ones this test races with.
+  await p.goto('http://localhost:8124/#/settings'); await p.waitForTimeout(500);
+  for (const [n, k] of [['David', 'Adult'], ['Max', 'Kid'], ['Leo', 'Kid']]) {
+    await p.fill('.add-person > input', n); await p.click(`.add-person-row .segmented button:text-is("${k}")`); await p.click('.add-person-row button:has-text("Add")'); await p.waitForTimeout(300);
+  }
+  await p.goto('http://localhost:8124/#/trips'); await p.waitForTimeout(500);
+  await p.click('text=New trip'); await p.waitForTimeout(700);
+  await p.fill('.sheet input[placeholder="e.g. Tahoe ski week"]', 'Tahoe');
+  await p.locator('.sheet .chip:text-is("Ski")').tap();
+  await p.waitForTimeout(300); await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(900);
+  await p.click('[aria-label="Trip options"]'); await p.click('.menu-item:has-text("Game")'); await p.waitForTimeout(400);
+  await p.click('.sheet .mode-opt:has-text("Family race")'); await p.waitForTimeout(400);
+  await p.screenshot({ path: SS + '1-sheet.png' });
+  await p.click('.sheet [aria-label="Close"]'); await p.waitForTimeout(400);
+  await p.locator('text=PACK').first().click(); await p.waitForTimeout(600);
+  // claim a shared job for Max and pack it
+  const prow = p.locator('.chip-row[aria-label="Person"]');
+  await prow.locator('.chip:has-text("Shared")').click(); await p.waitForTimeout(300);
+  await p.locator('.claim').first().click(); await p.waitForTimeout(300);
+  await p.click('.menu-item:has-text("Max")'); await p.waitForTimeout(400);
+  await p.locator('.item:has(.claim.on) .check').first().click(); await p.waitForTimeout(400);
+  await p.screenshot({ path: SS + '2-claim.png' });
+  // Leo finishes everything; David packs a few
+  await prow.locator('.chip:has-text("Shared")').click(); await prow.locator('.chip:has-text("Leo")').click(); await p.waitForTimeout(300);
+  await p.click('[aria-label="Actions for shown items"]'); await p.click('text=Mark shown items packed'); await p.waitForTimeout(800);
+  await prow.locator('.chip:has-text("Leo")').click(); await prow.locator('.chip:has-text("David")').click(); await p.waitForTimeout(300);
+  for (let i = 0; i < 12; i++) { await p.locator('.check:not(.on)').first().click(); await p.waitForTimeout(120); }
+  await p.waitForTimeout(1500);
+  await p.locator('.chip-row[aria-label="Person"] .chip:has-text("Everyone")').click(); await p.waitForTimeout(300);
+  await p.evaluate(() => scrollTo(0, 0));
+  await p.screenshot({ path: SS + '3-pack.png' });
+  console.log('strip:', await p.locator('.gnome-strip').innerText());
+  await p.locator('text=OVERVIEW').first().click(); await p.waitForTimeout(600);
+  await p.locator('.gnome-card').screenshot({ path: SS + '4-board.png' });
+  console.log('board:', (await p.locator('.score-row').allInnerTexts()).map((t) => t.replace(/\n/g, ' ')));
+  // kid mode burst
+  await p.click('.gnome-card [aria-label="Game settings"]'); await p.waitForTimeout(400);
+  await p.click('.sheet .check-line:has-text("Kid mode") input'); await p.waitForTimeout(300);
+  await p.click('.sheet [aria-label="Close"]'); await p.waitForTimeout(400);
+  await p.locator('text=PACK').first().click(); await p.waitForTimeout(600);
+  await p.locator('.chip-row[aria-label="Person"] .chip:has-text("Max")').click(); await p.waitForTimeout(300);
+  await p.click('[aria-label="Actions for shown items"]'); await p.click('text=Mark shown items packed'); await p.waitForTimeout(600);
+  await p.locator('.check.on').first().click(); await p.waitForTimeout(300);
+  await p.locator('.check:not(.on)').first().click(); await p.waitForTimeout(450);
+  await p.screenshot({ path: SS + '5-kid.png' });
+  console.log('celebrate:', await p.locator('.celebrate').count(), 'burst:', await p.locator('.burst').count());
+  await p.waitForTimeout(3300);
+  await p.goto('http://localhost:8124/#/settings'); await p.waitForTimeout(800);
+  console.log('medals:', (await p.locator('.medal-row').allInnerTexts()).map((t) => t.replace(/\n/g, ' ')));
+  await p.locator('.card:has-text("Games")').first().screenshot({ path: SS + '6-settings.png' });
+  console.log('errors', errs);
+  await b.close();
+})();

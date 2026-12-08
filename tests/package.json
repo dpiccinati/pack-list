@@ -1,0 +1,8 @@
+{
+  "name": "pack-list-tests",
+  "private": true,
+  "description": "Browser tests for Pack List (Playwright). See README.md.",
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}
