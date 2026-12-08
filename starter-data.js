@@ -7,7 +7,6 @@ export const STARTER_SETTINGS = {
     { name: 'Regan', kind: 'adult' },
     { name: 'Riggs', kind: 'kid' },
     { name: 'Asher', kind: 'kid' },
-    { name: 'Other', kind: 'adult' },
   ],
   categories: [
     'Before You Leave', 'Documents & Money', 'Clothing', 'Outerwear', 'Ski Gear',
