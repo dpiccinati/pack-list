@@ -1,0 +1,86 @@
+// "How to use Pack List": a short guide for people new to the app.
+import { h, openSheet, btn, render } from './ui.js';
+import { icon } from './icons.js';
+import { installSheet } from './install.js';
+
+const b = (t) => h('b', { text: t });
+const p = (...kids) => h('p', {}, ...kids);
+const list = (...items) => h('ul', { class: 'guide-list' }, items.map((kids) => h('li', {}, ...kids)));
+
+const SECTIONS = [
+  ['books', 'The big idea', () => [
+    p('Your ', b('Library'), ' is everything your family ever packs, tagged with the kinds of trip it’s for (Ski, Backpacking…) and who needs it.'),
+    p('When you start a trip, Pack List builds the checklist from the Library for the trip types and travelers you pick. Fix the Library once and every future trip gets better.'),
+    list(
+      [b('Each traveler'), ': one per person (a toothbrush)'],
+      [b('Shared'), ': one for the group (the tent)'],
+      [b('Adults, kids or pets'), ': only for those travelers']),
+  ]],
+  ['plus', 'Start a trip', () => [
+    p('On ', b('Trips'), ', tap ', b('New trip'), '. Give it a name, dates, trip types and travelers.'),
+    list(
+      [b('Family'), ' trips show up for everyone in your family.'],
+      [b('Just me'), ' trips only show up for you. You can still invite people.'],
+      ['Tick ', b('own bag'), ' to give each traveler a bag their items go into.'],
+      ['Or build it from a ', b('Template'), ' you saved from an earlier trip.']),
+  ]],
+  ['backpack', 'Pack', () => [
+    list(
+      ['Tap the circle to check something off. Your name is saved as who packed it.'],
+      ['Use the chips to show one person or category, or several at once.'],
+      [b('To buy'), ' marks things you still need to get. Tap the pill once you have it.'],
+      ['Group the list by category, person or bag.'],
+      ['Tap ', b('+'), ' to add an item. Tick ', b('Also save to Library'), ' to have it on future trips.']),
+  ]],
+  ['calendar', 'Overview, Plan, Bookings, Notes', () => [
+    list(
+      [b('Overview'), ': countdown, weather, packing progress and what’s next.'],
+      [b('Plan'), ': the day-by-day schedule. Tap a place to open it in Maps.'],
+      [b('Bookings'), ': flights, lodging, rentals. Tap an address, phone number or email to get directions, call or write. Attach confirmations.'],
+      [b('Notes'), ': anything else. Pinned notes show on the Overview.']),
+    p('The ', b('•••'), ' menu on a trip has the rest: edit details, bags, save as template, uncheck everything.'),
+  ]],
+  ['people', 'Sharing', () => [
+    list(
+      [b('Your family'), ': Settings → ', b('Invite to family'), '. They see all your family trips, the Library and templates.'],
+      [b('Another family'), ': open a trip and tap the ', b('people icon'), ' at the top. They see that trip only, and their items come from their own Library.'],
+      [b('Just me trips'), ': only you see them. Their invite link adds just the person who opens it, not their family. Switch a trip between Family and Just me in ', b('••• → Edit trip details'), '.']),
+    p('Everyone sees changes as they happen. Without a signal, changes are saved on your phone and sync when you’re back online.'),
+  ]],
+  ['star', 'Games', () => [
+    p('Packing is more fun as a race. On a trip, tap ', b('••• → Game'), ':'),
+    list(
+      [b('Packing gnome'), ': beat the gnome before the deadline. He heckles you if you fall behind.'],
+      [b('Family race'), ': everyone races to pack their own things. Claiming and packing a shared job earns bonus points.'],
+      [b('No game'), ': just the list.']),
+    p('In ', b('Settings → Games'), ' you can change the gnome’s attitude, turn on Kid mode (stickers and sounds), or hide games on your phone.'),
+  ]],
+  ['phone', 'Get the app on your phone', () => [
+    p('Pack List works best from your Home Screen: full screen, and it works without a signal.'),
+    btn('Show me how', () => installSheet(), 'small', 'phone'),
+    p('To get an update, close the app completely and open it again (sometimes twice).'),
+  ]],
+];
+
+export function guideSheet() {
+  openSheet('How to use Pack List', [
+    h('p', { class: 'hint', text: 'Tap a topic to open it.' }),
+    h('div', { class: 'guide' }, SECTIONS.map(([ic, title, body], i) =>
+      h('details', { class: 'guide-sec', open: i === 0 },
+        h('summary', {}, h('span', { class: 'cat-ic', style: '--c:var(--moss)' }, icon(ic)), h('span', { class: 'guide-title', text: title }), icon('down', 'chev')),
+        h('div', { class: 'guide-body' }, body())))),
+  ]);
+}
+
+// One-time card on the Trips screen for people new to the app.
+const SEEN = 'pack-list-guide-dismissed';
+export function guideCard() {
+  if (localStorage.getItem(SEEN)) return null;
+  const hide = () => { localStorage.setItem(SEEN, '1'); render(); };
+  return h('section', { class: 'card install-card' },
+    h('div', { class: 'install-card-row' },
+      h('span', { class: 'cat-ic lg', style: '--c:var(--rust)' }, icon('help')),
+      h('div', { class: 'install-card-text' }, h('strong', { text: 'New to Pack List?' }), h('span', { class: 'muted', text: 'A 2-minute guide to how it all works.' })),
+      h('button', { type: 'button', class: 'icon-btn small', 'aria-label': 'Hide', onclick: hide }, icon('x'))),
+    btn('Read the guide', () => guideSheet(), 'primary small'));
+}

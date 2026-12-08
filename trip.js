@@ -9,11 +9,26 @@ import { getForecast, geocode, wxInfo } from './weather.js';
 import { categoriesSheet } from './categories.js';
 import { STARTER_ITEMS } from './starter-data.js';
 import { gnomeCard, gnomeStrip, onCheck, claimButton, gameSheet } from './game.js';
+import { inviteText } from './install.js';
 
 const st = () => ctx.store;
 const tp = (sub) => `trips/${S.t.id}/${sub}`;
 // Sharing helpers. Trips without an owner (demo mode) belong to you.
-const isOwner = (trip) => !trip.owner || trip.owner === st().hid;
+const isOwner = (trip) => !trip.owner || trip.owner === st().hid || trip.owner === st().me;
+// "Just me" trips belong to one person (owner key u:<id>) and stay hidden from the rest of their family.
+const isJustMe = (trip) => (trip.owner || '').startsWith('u:');
+const scopeBadge = (trip) => (isJustMe(trip) ? h('span', { class: 'badge' }, icon('lock'), trip.owner === st().me ? 'Just me' : 'Private') : null);
+// Family / Just me switch for the new-trip and edit sheets (accounts only).
+function scopePicker(value, onChange) {
+  if (st().mode !== 'firebase') return null;
+  const hint = h('p', { class: 'hint' });
+  const say = (v) => { hint.textContent = v === 'me' ? 'Only you see this trip. You can still invite people to it.' : 'Everyone in your family sees this trip.'; };
+  const seg = segmented([['family', 'Family'], ['me', 'Just me']], value, (v) => { say(v); onChange?.(v); });
+  say(value);
+  const el = field('Who sees this trip', h('div', {}, seg, hint));
+  el.getValue = () => seg.getValue();
+  return el;
+}
 const isShared = (trip) => (trip.households || []).length > 1;
 const myPeople = () => people().map((p) => p.name);
 const SUBS = ['entries', 'bookings', 'plans', 'notes', 'files'];
@@ -155,7 +170,7 @@ export function hero(trip, big, extra) {
   return h('div', { class: 'hero' + (big ? ' big' : '') + (cd?.kind === 'past' ? ' past' : ''), style: `--c:${th.color}` },
     h('div', { class: 'hero-top' },
       h('div', { class: 'badges' }, (trip.tripTypes || []).map((t) => h('span', { class: 'badge' }, icon(typeTheme(t).icon), t)),
-        isShared(trip) ? h('span', { class: 'badge' }, icon('people'), 'Shared') : null),
+        scopeBadge(trip), isShared(trip) ? h('span', { class: 'badge' }, icon('people'), 'Shared') : null),
       cd ? h('div', { class: 'count ' + cd.kind }, h('strong', { text: cd.big }), h('span', { text: cd.small })) : null),
     h('div', { class: 'hero-name', text: trip.name }),
     h('div', { class: 'hero-meta' },
@@ -172,7 +187,7 @@ function slimHero(trip) {
   const th = tripTheme(trip);
   return h('div', { class: 'hero slim' + (cd?.kind === 'past' ? ' past' : ''), style: `--c:${th.color}` },
     h('div', { class: 'slim-main' },
-      h('div', { class: 'badges' }, (trip.tripTypes || []).map((t) => h('span', { class: 'badge' }, icon(typeTheme(t).icon), t))),
+      h('div', { class: 'badges' }, (trip.tripTypes || []).map((t) => h('span', { class: 'badge' }, icon(typeTheme(t).icon), t)), scopeBadge(trip)),
       h('div', { class: 'hero-meta' },
         trip.startDate ? h('span', {}, icon('calendar'), fmtRange(trip.startDate, trip.endDate)) : h('span', {}, icon('calendar'), 'No dates yet'),
         trip.destination ? h('span', {}, icon('pin'), trip.destination) : null),
@@ -989,7 +1004,7 @@ async function openFile(f) {
 function tripMenu(trip) {
   menuSheet(trip.name, [
     ['Edit trip details', () => editTripSheet(trip), false, 'edit'],
-    ['Share with another family', () => shareTripSheet(trip), false, 'people'],
+    [isJustMe(trip) ? 'Invite people' : 'Share with another family', () => shareTripSheet(trip), false, 'people'],
     ['Manage bags', () => bagsSheet(trip), false, 'bag'],
     ['Manage categories', categoriesSheet, false, 'list'],
     ['Game', () => gameSheet(trip), false, 'star'],
@@ -1017,21 +1032,25 @@ function tripMenu(trip) {
 export function shareTripSheet(trip) {
   if (st().mode !== 'firebase') { toast('Sharing needs an account. See SETUP.md.'); return; }
   const families = Object.entries(trip.familyNames || {});
+  const solo = isJustMe(trip);
   const status = h('p', { class: 'hint' });
   const invite = async () => {
     status.textContent = 'Creating link…';
     try {
-      if (!trip.familyNames?.[st().hid]) st().update(`trips/${trip.id}`, { [`familyNames.${st().hid}`]: S.household?.name || 'Your family' });
-      const code = await st().createInvite({ type: 'trip', tripId: trip.id, tripName: trip.name });
-      status.textContent = 'Anyone with this link can join the trip with their family.';
-      shareLink(inviteUrl(code), `Join our “${trip.name}” trip on Pack List`);
+      const myKey = (trip.households || []).includes(st().hid) ? st().hid : st().me;
+      if (!trip.familyNames?.[myKey]) st().update(`trips/${trip.id}`, { [`familyNames.${myKey}`]: myKey === st().me ? S.user.name : S.household?.name || 'Your family' });
+      const code = await st().createInvite({ type: 'trip', tripId: trip.id, tripName: trip.name, personal: solo });
+      status.textContent = solo ? 'Only the person who opens this link joins. Their family doesn’t see the trip.' : 'Anyone with this link can join the trip with their family.';
+      shareLink(inviteUrl(code), inviteText(`Join ${solo ? 'my' : 'our'} “${trip.name}” trip on Pack List`));
     } catch (ex) { status.textContent = friendlyError(ex); }
   };
-  openSheet('Share trip', [
-    h('p', { text: 'Invite another family to this trip. Their whole family group sees the full trip (checklist, plan, bookings, notes and files) and can edit it. Their Library and other trips stay private, and so do yours.' }),
-    families.length ? field('Families on this trip', h('div', { class: 'people' }, families.map(([hid, name]) => h('div', { class: 'person' },
+  openSheet(solo ? 'Invite people' : 'Share trip', [
+    h('p', { text: solo
+      ? 'This is a “Just me” trip. Invite anyone, from your family or not: only the people who open the link join, and they see the full trip (checklist, plan, bookings, notes and files) and can edit it. Everyone else’s Library and other trips stay private.'
+      : 'Invite another family to this trip. Their whole family group sees the full trip (checklist, plan, bookings, notes and files) and can edit it. Their Library and other trips stay private, and so do yours.' }),
+    families.length ? field(solo ? 'On this trip' : 'Families on this trip', h('div', { class: 'people' }, families.map(([hid, name]) => h('div', { class: 'person' },
       h('span', { class: 'avatar sm', text: name.slice(0, 2).toUpperCase() }),
-      h('span', { class: 'person-name', text: name + (hid === trip.owner ? ' (organizer)' : '') + (hid === st().hid ? ' · you' : '') }))))) : null,
+      h('span', { class: 'person-name', text: name + (hid === trip.owner ? ' (organizer)' : '') + (hid === st().hid || hid === st().me ? ' · you' : '') }))))) : null,
     btn('Send invite link', invite, 'primary', 'link'),
     status,
   ]);
@@ -1143,8 +1162,14 @@ export function editTripSheet(trip) {
   const end = textInput(trip.endDate, '', 'date');
   const types = chipPicker(S.settings.tripTypes, trip.tripTypes || [], null, (t) => typeTheme(t).icon);
   const travelers = travelerPicker(trip.travelers || [], null, trip.travelers || []);
+  const scope = isOwner(trip) ? scopePicker(isJustMe(trip) ? 'me' : 'family') : null;
   const save = () => {
     const d = dest.get();
+    if (scope && (scope.getValue() === 'me') !== isJustMe(trip)) {
+      const me = scope.getValue() === 'me';
+      if (me && !confirm('Make this a “Just me” trip? The rest of your family will no longer see it.')) return;
+      st().setTripScope(trip, me, me ? S.user.name : S.household?.name || 'Your family');
+    }
     if (end.value && start.value && end.value < start.value) { toast('The end date is before the start date.'); return; }
     const patch = {
       name: name.value.trim() || trip.name, destination: d.destination, place: d.place || null,
@@ -1162,7 +1187,7 @@ export function editTripSheet(trip) {
     field('Trip name', name), dest.el,
     field('Address', address, 'Tap it on the trip’s Overview for directions.'), field('Address name (optional)', addressLabel),
     h('div', { class: 'two' }, field('Start', start), field('End', end)),
-    field('Trip type(s)', types), field('Travelers', travelers),
+    field('Trip type(s)', types), field('Travelers', travelers), scope,
     h('p', { class: 'hint', text: 'Adding a traveler or trip type adds their items from the Library. Swapping one traveler for another offers to hand over their items.' }),
     h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'Packing list' }),
       h('div', { class: 'btn-row' },
@@ -1207,6 +1232,11 @@ export function newTripSheet(preset = {}) {
     preset.templateId ? 'tpl:' + preset.templateId : 'library');
   const types = chipPicker(set.tripTypes, preset.tripTypes || [], () => upd(), (t) => typeTheme(t).icon);
   const travelers = travelerPicker(preset.travelers || set.people.map((p) => p.name), () => upd());
+  const scope = scopePicker(preset.justMe ? 'me' : 'family', (v) => {
+    // A "Just me" trip usually means just you are packing.
+    if (v === 'me' && myPeople().includes(S.user.name)) travelers.setValue([S.user.name]);
+    upd();
+  });
   const ownBag = h('label', { class: 'check-line' }, h('input', { type: 'checkbox' }), h('span', { text: 'Give each traveler their own bag. Their items go into it when you check them off.' }));
   const tpl = () => (src.value.startsWith('tpl:') ? S.templates.find((t) => 'tpl:' + t.id === src.value) : null);
   const compute = (bagMap = {}) => (tpl() ? entriesFromTemplate(tpl(), travelers.getValue(), bagMap) : entriesFromLibrary(types.getValue(), travelers.getValue()));
@@ -1238,6 +1268,7 @@ export function newTripSheet(preset = {}) {
       startDate: start.value || '', endDate: end.value || start.value || '',
       tripTypes: types.getValue(), travelers: travelers.getValue(), bags,
       stats: { total: entries.length, packed: 0 }, createdAt: Date.now(),
+      ...(scope?.getValue() === 'me' ? { justMe: true, familyNames: { [st().me]: S.user.name } } : {}),
     });
     st().addMany(`trips/${id}/entries`, entries);
     if (!t) savePetItems(who);
@@ -1246,7 +1277,7 @@ export function newTripSheet(preset = {}) {
     location.hash = '#/trip/' + id;
   };
   const close = openSheet('New trip', [
-    field('Trip name', name), dest.el,
+    field('Trip name', name), scope, dest.el,
     field('Address', address, 'The rental, campsite or trailhead. Tap it later for directions.'),
     h('div', { class: 'two' }, field('Start', start), field('End', end)),
     field('Trip type(s)', types), field('Travelers', travelers), ownBag,

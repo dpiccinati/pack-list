@@ -109,11 +109,20 @@ async function createFirebaseStore(cfg) {
   const col = (p) => F.collection(db, full(p));
   const ref = (p) => F.doc(db, full(p));
   const docs = (snap) => snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-  const withOwner = (p, d) => (p === 'trips' ? { households: [store.hid], owner: store.hid, ...d } : d);
+  // A trip is either the family's (key = family id) or one person's own
+  // ("Just me", key = u:<their id>), which the rest of the family can't see.
+  const meKey = () => (auth.currentUser ? 'u:' + auth.currentUser.uid : null);
+  const withOwner = (p, d) => {
+    if (p !== 'trips') return d;
+    const { justMe, ...rest } = d;
+    const k = justMe ? meKey() : store.hid;
+    return { households: [k], owner: k, ...rest };
+  };
 
   const store = {
     mode: 'firebase',
     hid: null,
+    get me() { return meKey(); },
     onError: () => {},
     // Writes are not awaited: Firestore applies them locally at once and
     // syncs when online, so the app keeps working with no signal.
@@ -189,13 +198,29 @@ async function createFirebaseStore(cfg) {
       await F.setDoc(F.doc(db, 'invites', code), { ...data, householdId: store.hid, createdAt: Date.now(), by: auth.currentUser.displayName || '' });
       return code;
     },
-    async joinTrip(code, invite, familyName) {
+    // Invites to a "Just me" trip add only the person who opens them;
+    // invites to a family trip add their whole family.
+    async joinTrip(code, invite, label, asMe = false) {
+      const k = asMe ? meKey() : store.hid;
       await F.updateDoc(F.doc(db, 'trips', invite.tripId), {
-        households: F.arrayUnion(store.hid), joinCode: code, [`familyNames.${store.hid}`]: familyName,
+        households: F.arrayUnion(k), joinCode: code, [`familyNames.${k}`]: label,
       });
     },
     leaveTrip(tripId) {
-      store._fire(F.updateDoc(F.doc(db, 'trips', tripId), { households: F.arrayRemove(store.hid), [`familyNames.${store.hid}`]: F.deleteField() }));
+      const me = meKey();
+      store._fire(F.updateDoc(F.doc(db, 'trips', tripId), {
+        households: F.arrayRemove(store.hid, me), [`familyNames.${store.hid}`]: F.deleteField(), [`familyNames.${me}`]: F.deleteField(),
+      }));
+    },
+    // Switch a trip between the family's and "Just me".
+    setTripScope(trip, justMe, label) {
+      const from = justMe ? store.hid : meKey();
+      const to = justMe ? meKey() : store.hid;
+      const households = [...new Set([...(trip.households || []).filter((x) => x !== from), to])];
+      store._fire(F.updateDoc(F.doc(db, 'trips', trip.id), {
+        households, owner: trip.owner === from || !trip.owner ? to : trip.owner,
+        [`familyNames.${to}`]: label, [`familyNames.${from}`]: F.deleteField(),
+      }));
     },
     // One-time move of trips from households/family/trips to the shared trips/ collection.
     async migrateLegacyTrips() {
@@ -216,8 +241,14 @@ async function createFirebaseStore(cfg) {
     },
 
     watch(p, cb) {
-      const q = p === 'trips' ? F.query(col('trips'), F.where('households', 'array-contains', store.hid)) : col(p);
-      return F.onSnapshot(q, (s) => cb(docs(s)), (e) => store.onError(e));
+      if (p !== 'trips') return F.onSnapshot(col(p), (s) => cb(docs(s)), (e) => store.onError(e));
+      // Family trips plus your own "Just me" trips. Rules older than "Just me"
+      // refuse that query; then fall back to family trips only.
+      let off = F.onSnapshot(F.query(col('trips'), F.where('households', 'array-contains-any', [store.hid, meKey()])), (s) => cb(docs(s)), (e) => {
+        if (e.code !== 'permission-denied') { store.onError(e); return; }
+        off = F.onSnapshot(F.query(col('trips'), F.where('households', 'array-contains', store.hid)), (s) => cb(docs(s)), (e2) => store.onError(e2));
+      });
+      return () => off();
     },
     watchDoc(p, cb) {
       return F.onSnapshot(ref(p), (s) => cb(s.exists() ? { ...s.data(), id: s.id } : null, { fromCache: s.metadata.fromCache }), (e) => store.onError(e));

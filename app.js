@@ -8,6 +8,8 @@ import { icon, categoryIcon, catColor, typeTheme, TOPO, setCategoryIcons } from 
 import { syncTrip, tripView, tripCard, newTripSheet, joinTripSheet } from './trip.js';
 import { categoriesSheet } from './categories.js';
 import { gameSettingsCard } from './game.js';
+import { installCard, installSheet, afterJoinInstall, inviteText, isStandalone } from './install.js';
+import { guideSheet, guideCard } from './guide.js';
 
 const WHO = {
   each: 'Each person', adults: 'Adults only', kids: 'Kids only', shared: 'Shared (one for the group)',
@@ -144,6 +146,7 @@ function loginView() {
         err,
         h('button', { class: 'btn primary', type: 'submit' }, signup ? 'Create account' : 'Sign in'),
         signup ? null : h('button', { class: 'btn link', type: 'button', onclick: reset }, 'Forgot password?')),
+      isStandalone() ? null : h('button', { class: 'btn link install-link', type: 'button', onclick: () => installSheet() }, icon('phone'), 'How to add Pack List to your phone'),
     ],
   };
 }
@@ -200,7 +203,7 @@ async function resolveProfile() {
     }
     if (invite?.type === 'household' && profile?.householdId !== invite.householdId) {
       const ok = !profile || confirm('Join this family group? You’ll switch from your current family’s Library and trips to theirs.');
-      if (ok) { await st().joinHousehold(pending, invite); profile = { householdId: invite.householdId }; toast('You joined the family'); }
+      if (ok) { await st().joinHousehold(pending, invite); profile = { householdId: invite.householdId }; toast('You joined the family'); afterJoinInstall(); }
       localStorage.removeItem('pendingInvite');
     }
     if (!profile) {
@@ -247,8 +250,9 @@ async function acceptInvite(code) {
       return;
     }
     if (S.trips.some((t) => t.id === invite.tripId)) { location.hash = `#/trip/${invite.tripId}/pack`; return; }
-    await st().joinTrip(code, invite, S.household?.name || `${S.user.name}’s family`);
+    await st().joinTrip(code, invite, invite.personal ? S.user.name : S.household?.name || `${S.user.name}’s family`, !!invite.personal);
     toast('You joined the trip');
+    afterJoinInstall();
     location.hash = `#/trip/${invite.tripId}/pack`;
     setTimeout(() => joinTripSheet(invite.tripId), 900);
   } catch (ex) { toast(friendlyError(ex)); }
@@ -273,7 +277,7 @@ function pasteInviteSheet() {
 export function familyInvite() {
   if (st().mode !== 'firebase') { toast('Sharing needs an account. See SETUP.md.'); return; }
   st().createInvite({ type: 'household' })
-    .then((code) => shareLink(inviteUrl(code), `Join our family on Pack List`))
+    .then((code) => shareLink(inviteUrl(code), inviteText('Join our family on Pack List')))
     .catch((ex) => toast(friendlyError(ex)));
 }
 
@@ -287,8 +291,10 @@ function tripsView() {
   const hello = S.user?.name && S.user.name !== 'Me' ? `Hi, ${S.user.name}` : 'Your trips';
   return {
     key: 'trips', tab: 'trips',
-    header: () => bar('Trips', { actions: [btn('New trip', () => newTripSheet(), 'primary small', 'plus')] }),
+    header: () => bar('Trips', { actions: [iconBtn('help', 'How to use Pack List', guideSheet), btn('New trip', () => newTripSheet(), 'primary small', 'plus')] }),
     top: () => [
+      // In a phone's browser, getting the app comes first; the guide after.
+      installCard() || guideCard(),
       h('div', { class: 'page-intro' }, h('span', { class: 'eyebrow', text: hello }),
         h('p', { text: upcoming.length ? `${upcoming.length} trip${upcoming.length > 1 ? 's' : ''} on the calendar.` : 'Where to next?' })),
       st().mode === 'local' ? h('div', { class: 'banner' }, icon('compass'), h('span', { text: 'Demo mode: lists are saved on this device only. See SETUP.md to turn on accounts and sharing.' })) : null,
@@ -475,7 +481,7 @@ function settingsView() {
 
   return {
     key: 'settings', tab: 'settings',
-    header: () => bar('Settings'),
+    header: () => bar('Settings', { actions: [iconBtn('help', 'How to use Pack List', guideSheet)] }),
     top: () => [
       h('section', { class: 'card' },
         h('div', { class: 'card-head' }, h('h3', {}, icon('people'), 'You')),
@@ -517,6 +523,8 @@ function settingsView() {
         h('div', { class: 'stack' },
           btn('Load starter lists (adds anything missing)', loadStarter),
           btn('Replace Library with latest starter lists', resetLibrary),
+          btn('How to use Pack List', () => guideSheet(), '', 'help'),
+          btn('How to install on a phone', () => installSheet(), '', 'phone'),
           btn('Export backup (JSON)', exportBackup),
           btn('Import backup', importBackup),
           st().mode === 'firebase' ? btn('Sign out', () => st().signOut(), 'danger') : null)),

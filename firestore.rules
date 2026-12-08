@@ -4,8 +4,10 @@ rules_version = '2';
 //
 // - Each family's Library, templates and settings live under households/{id}
 //   and only that family's members can read or change them.
-// - Trips live under trips/{id}. A trip lists the families that can see it in
-//   its "households" field. Another family joins only with an invite code.
+// - Trips live under trips/{id}. A trip lists who can see it in its
+//   "households" field: family ids, and "u:<user id>" for one person. A
+//   "Just me" trip starts with only its creator's u: key, so the rest of the
+//   family doesn't see it. Others join only with an invite code.
 // - Your original family data (households/family) can only be claimed by the
 //   two emails below. Replace them with the ones you and Regan sign in with
 //   (lowercase), then paste this whole file into Firestore > Rules and Publish.
@@ -17,6 +19,10 @@ service cloud.firestore {
     function inFamily(h) { return signedIn() && hasProfile() && myHid() == h; }
     function invite(code) { return get(/databases/$(database)/documents/invites/$(code)).data; }
     function tripDoc(t) { return get(/databases/$(database)/documents/trips/$(t)).data; }
+    function meKey() { return 'u:' + request.auth.uid; }
+    // Every key that gives this person access to a trip.
+    function myKeys() { return [myHid(), meKey()]; }
+    function onTrip(d) { return signedIn() && hasProfile() && d.households.hasAny(myKeys()); }
 
     function legacyEmail() {
       return request.auth.token.email != null
@@ -63,27 +69,34 @@ service cloud.firestore {
         && request.resource.data.householdId == myHid()
         && (request.resource.data.type == 'household'
             || (request.resource.data.type == 'trip'
-                && myHid() in tripDoc(request.resource.data.tripId).households));
+                && tripDoc(request.resource.data.tripId).households.hasAny(myKeys())));
       allow delete: if signedIn() && hasProfile() && resource.data.householdId == myHid();
     }
 
     match /trips/{t} {
-      allow read: if signedIn() && hasProfile() && myHid() in resource.data.households;
-      allow create: if signedIn() && hasProfile()
-        && request.resource.data.households == [myHid()]
-        && request.resource.data.owner == myHid();
-      allow update: if signedIn() && hasProfile() && (
-        // families on the trip can change anything except who owns it
-        (myHid() in resource.data.households && request.resource.data.owner == resource.data.owner)
-        // another family joining with a trip invite code: may only add itself
+      allow read: if onTrip(resource.data);
+      allow create: if signedIn() && hasProfile() && (
+        (request.resource.data.households == [myHid()] && request.resource.data.owner == myHid())
+        || (request.resource.data.households == [meKey()] && request.resource.data.owner == meKey()));
+      allow update: if signedIn() && hasProfile()
+        // nobody can push the owner off their own trip
+        && request.resource.data.owner in request.resource.data.households && (
+        // people on the trip can change anything except who owns it...
+        (onTrip(resource.data) && (request.resource.data.owner == resource.data.owner
+          // ...and the owner may switch it between "Family" and "Just me"
+          || (resource.data.owner in myKeys() && request.resource.data.owner in myKeys())))
+        // joining with a trip invite code: may only add your family or yourself
         || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['households', 'joinCode', 'familyNames'])
-            && request.resource.data.households.toSet() == resource.data.households.toSet().union([myHid()].toSet())
+            && (request.resource.data.households.toSet() == resource.data.households.toSet().union([myHid()].toSet())
+                || request.resource.data.households.toSet() == resource.data.households.toSet().union([meKey()].toSet()))
             && invite(request.resource.data.joinCode).type == 'trip'
             && invite(request.resource.data.joinCode).tripId == t));
-      allow delete: if signedIn() && hasProfile() && resource.data.owner == myHid();
+      allow delete: if signedIn() && hasProfile() && resource.data.owner in myKeys();
 
-      match /{document=**} {
-        allow read, write: if signedIn() && hasProfile() && myHid() in tripDoc(t).households;
+      // The checklist, plan, bookings, notes and files. ({sub} makes sure this
+      // never matches the trip document itself.)
+      match /{sub}/{document=**} {
+        allow read, write: if onTrip(tripDoc(t));
       }
     }
   }

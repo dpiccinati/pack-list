@@ -361,7 +361,8 @@ function scoreRow(trip, r) {
 // On shared trips, one family against the other (average score per family).
 function teams(list, trip) {
   const hh = trip.households || [];
-  if (hh.length < 2) return null;
+  // Family vs family only; a trip with individuals on it is one big race.
+  if (hh.length < 2 || hh.some((x) => x.startsWith('u:'))) return null;
   const mine = new Set(people().map((p) => p.name));
   const myHid = ctx.store?.hid;
   const others = hh.filter((x) => x !== myHid);
