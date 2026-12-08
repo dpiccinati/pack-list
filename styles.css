@@ -590,3 +590,4 @@ body.kid-mode .item { min-height: 64px; }
 @keyframes fadein { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .burst span, .celebrate-box { animation: none; } }
 body.kid-mode .check { width: 58px; height: 58px; }
+.team-race + .score-row { border-top: 0; }
