@@ -7,6 +7,7 @@ import {
 import { icon, categoryIcon, catColor, tripTheme, typeTheme, bookingType, BOOKING_TYPES, BAG_ICONS, bagIcon } from './icons.js';
 import { getForecast, geocode, wxInfo } from './weather.js';
 import { categoriesSheet } from './categories.js';
+import { STARTER_ITEMS } from './starter-data.js';
 
 const st = () => ctx.store;
 const tp = (sub) => `trips/${S.t.id}/${sub}`;
@@ -103,10 +104,32 @@ export function entry(src, person, bagId = null) {
     status: 'pack', checkedBy: null, checkedAt: null, bagId,
   };
 }
+// Pet items are built in. If a pet is on the trip but the Library has no
+// pet items yet (it was loaded before pets existed), use the starter ones.
+const PET_WHO = ['pets', 'dogs', 'cats'];
+function missingPetItems(travelers) {
+  if (!travelers.some(isPet) || S.items.some((i) => PET_WHO.includes(i.who))) return [];
+  return STARTER_ITEMS.filter((i) => PET_WHO.includes(i.who));
+}
+// Saves those starter pet items to the Library so they can be edited there.
+export function savePetItems(travelers) {
+  const add = missingPetItems(travelers);
+  if (!add.length) return;
+  st().addMany('items', add);
+  const cats = S.settings.categories || [];
+  if (!cats.includes('Pets')) {
+    const i = cats.indexOf('Car & Luggage');
+    const next = [...cats];
+    next.splice(i < 0 ? next.length : i, 0, 'Pets');
+    st().update('meta/settings', { categories: next });
+  }
+  toast(`Added ${add.length} pet items to your Library`);
+}
+
 export function entriesFromLibrary(tripTypes, travelers) {
   const out = [];
   const seen = new Set();
-  for (const it of S.items) {
+  for (const it of [...S.items, ...missingPetItems(travelers)]) {
     if (!(it.tripTypes || []).some((t) => tripTypes.includes(t))) continue;
     for (const p of targetsFor(it.who, travelers)) {
       const key = lc(it.name) + '|' + p;
@@ -304,7 +327,7 @@ function packTab(trip) {
   const packed = all.filter((e) => e.status === 'packed').length;
   const toBuy = all.filter((e) => e.status === 'buy').length;
 
-  const personOpts = [...new Set(all.map((e) => e.person))].sort((a, b) => personIndex(a) - personIndex(b) || a.localeCompare(b));
+  const personOpts = [...new Set([...all.map((e) => e.person), ...(trip.travelers || [])])].sort((a, b) => personIndex(a) - personIndex(b) || a.localeCompare(b));
   const catOpts = [...new Set(all.map((e) => e.category))].sort((a, b) => catIndex(a) - catIndex(b) || a.localeCompare(b));
 
   const NOBAG = 'No bag yet';
@@ -951,6 +974,7 @@ export function joinTripSheet(tripId) {
     const add = entriesFromLibrary(trip.tripTypes || [], chosen)
       .filter((e) => e.person !== 'Shared' || !S.t.entries.some((x) => lc(x.name) === lc(e.name) && x.person === 'Shared'));
     if (add.length) st().addMany(`trips/${trip.id}/entries`, add);
+    savePetItems(chosen);
     close();
     toast(add.length ? `Added ${add.length} items from your Library` : 'Travelers updated');
   };
@@ -992,6 +1016,7 @@ function syncListWithTrip(trip) {
   const add = entriesFromLibrary(trip.tripTypes || [], mineOnTrip)
     .filter((e) => !handed.has(e.person) && !have.has(lc(e.name) + '|' + e.person));
   if (add.length) st().addMany(tp('entries'), add);
+  savePetItems(travelers);
   const stale = entries.filter((e) => gone.includes(e.person));
   if (stale.length) {
     const who = gone.join(' and ');
@@ -1132,6 +1157,7 @@ export function newTripSheet(preset = {}) {
       stats: { total: entries.length, packed: 0 }, createdAt: Date.now(),
     });
     st().addMany(`trips/${id}/entries`, entries);
+    if (!t) savePetItems(who);
     if (d.destination && !d.place) autoPlace(id, d.destination);
     close();
     location.hash = '#/trip/' + id;
