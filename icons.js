@@ -64,6 +64,27 @@ const P = {
   laptop: '<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>',
   camera: '<path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.5"/>',
   dog: '<path d="M5 9 4 4l4 3h8l4-3-1 5v4a7 7 0 0 1-14 0z"/><path d="M9.5 12h.01M14.5 12h.01M11 16h2"/>',
+  fish: '<path d="M3 12c3-4.5 7-6 11-6 3 0 5 2.5 6 6-1 3.5-3 6-6 6-4 0-8-1.5-11-6z"/><path d="M3 12 1.5 8.5M3 12l-1.5 3.5M16 10.5h.01"/>',
+  bike: '<circle cx="6" cy="16" r="3.5"/><circle cx="18" cy="16" r="3.5"/><path d="M6 16 9.5 9h6L18 16M9.5 9 12 16h-6M8.5 6h2.5M14 6h2l-.5 3"/>',
+  book: '<path d="M4 4.5h6a2 2 0 0 1 2 2V20a2 2 0 0 0-2-2H4zM20 4.5h-6a2 2 0 0 0-2 2V20a2 2 0 0 1 2-2h6z"/>',
+  music: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  umbrella: '<path d="M3 12a9 9 0 0 1 18 0z"/><path d="M12 12v7a2 2 0 0 1-4 0M12 3v0"/>',
+  glasses: '<circle cx="6.5" cy="14" r="3.5"/><circle cx="17.5" cy="14" r="3.5"/><path d="M10 14c1.2-1 2.8-1 4 0M3 14l1-6h2M21 14l-1-6h-2"/>',
+  hat: '<path d="M2.5 17c3 1.5 16 1.5 19 0"/><path d="M6 16.5 7.5 8a4.5 4.5 0 0 1 9 0l1.5 8.5M6.8 12.5h10.4"/>',
+  shoe: '<path d="M3 17V7h5l2 4 8 2.5a3 3 0 0 1 3 3V17z"/><path d="M3 17v2h18v-2M10 11l-1.5 2M13 12l-1.3 2"/>',
+  heart: '<path d="M12 20s-8-4.6-8-10.5A4.5 4.5 0 0 1 12 6.6a4.5 4.5 0 0 1 8 2.9C20 15.4 12 20 12 20z"/>',
+  gift: '<rect x="3.5" y="9" width="17" height="11" rx="1"/><path d="M2.5 6h19v3h-19zM12 6v14M12 6c-1.5-3-5-3.5-5-1.2C7 6 9 6 12 6zm0 0c1.5-3 5-3.5 5-1.2C17 6 15 6 12 6z"/>',
+  ball: '<circle cx="12" cy="12" r="9"/><path d="M3.5 9.5c5 1 12 1 17 0M3.5 14.5c5-1 12-1 17 0M12 3c-3 5-3 13 0 18M12 3c3 5 3 13 0 18"/>',
+  tool: '<path d="M14.5 6.5a4 4 0 0 1 5-3.5l-2.5 2.5.5 2.5 2.5.5L22.5 6a4 4 0 0 1-5.5 4.5L8 19.5a2 2 0 0 1-3-3z"/>',
+  key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l2.5 2.5M14.5 8.5 16.5 10.5"/>',
+  wallet: '<path d="M3 7.5h16a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11v3.5"/><path d="M21 12h-4a1.5 1.5 0 0 0 0 3h4"/>',
+  flashlight: '<path d="M7 3h10v4l-3 4v10h-4V11L7 7z"/><path d="M7 7h10M12 14v2"/>',
+  rope: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+  baby: '<path d="M9 6h6M10 6V3.5h4V6M8.5 6h7l-.5 3.5V19a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2V9.5z"/><path d="M9 12h6M9 15h6"/>',
+  pill: '<rect x="2.5" y="8.5" width="19" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="m9.5 9.5 5 5"/>',
+  leaf: '<path d="M5 19c0-9 5-14 15-15-.5 10-5.5 15-14 15"/><path d="M5 19c3-4 6-7 9-9"/>',
+  paddle: '<path d="m4 20 10-10"/><path d="M14 10c0-3.5 2-6.5 5-7 .5 3-3.5 7-5 7z"/><path d="M4 20l-1.5 1.5"/>',
+  game: '<rect x="2.5" y="7" width="19" height="11" rx="5"/><path d="M7 10.5v4M5 12.5h4M15.5 11.5h.01M17.5 13.5h.01"/>',
 };
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -82,7 +103,24 @@ const CAT_RULES = [
   [/kitchen|cook/i, 'pot'], [/food|water|snack/i, 'food'], [/toilet|bath/i, 'droplet'], [/health|aid|med/i, 'firstaid'],
   [/electr|tech/i, 'bolt'], [/kid|baby/i, 'kid'], [/car|lugg|bag/i, 'suitcase'], [/fun|game|comfort/i, 'star'],
 ];
-export const categoryIcon = (c) => (CAT_RULES.find(([re]) => re.test(c || '')) || [, 'list'])[1];
+export const autoCategoryIcon = (c) => (CAT_RULES.find(([re]) => re.test(c || '')) || [, 'list'])[1];
+// Icons chosen in the Categories manager (settings.categoryIcons) win over the guess.
+let chosen = {};
+export const setCategoryIcons = (m) => { chosen = m || {}; };
+export const categoryIcon = (c) => (P[chosen[c]] ? chosen[c] : autoCategoryIcon(c));
+
+// Icons offered when picking a category's icon.
+export const CAT_ICONS = [
+  ['shirt', 'Clothes'], ['jacket', 'Outerwear'], ['hat', 'Hat'], ['shoe', 'Shoes'], ['glasses', 'Sunglasses'], ['umbrella', 'Rain'],
+  ['droplet', 'Toiletries'], ['firstaid', 'First aid'], ['pill', 'Meds'], ['heart', 'Health'], ['baby', 'Baby'], ['kid', 'Kids'],
+  ['dog', 'Pets'], ['doc', 'Documents'], ['wallet', 'Money'], ['key', 'Keys'], ['home', 'Home'], ['bolt', 'Electronics'],
+  ['laptop', 'Laptop'], ['camera', 'Camera'], ['phone', 'Phone'], ['music', 'Music'], ['book', 'Reading'], ['game', 'Games'],
+  ['star', 'Fun'], ['gift', 'Gifts'], ['ball', 'Sports'], ['bike', 'Bike'], ['fish', 'Fishing'], ['paddle', 'Paddling'],
+  ['rope', 'Climbing'], ['ski', 'Ski'], ['snow', 'Snow'], ['sun', 'Beach / sun'], ['mountain', 'Mountain'], ['backpack', 'Backpack'],
+  ['tent', 'Shelter'], ['bed', 'Sleep'], ['fire', 'Campfire'], ['flashlight', 'Lighting'], ['tool', 'Tools / repair'], ['pot', 'Kitchen'],
+  ['food', 'Food'], ['cooler', 'Cooler'], ['leaf', 'Nature'], ['map', 'Navigation'], ['car', 'Car'], ['plane', 'Flight'],
+  ['suitcase', 'Luggage'], ['duffel', 'Bags'], ['bin', 'Bin / box'], ['check', 'Checklist'], ['list', 'General'],
+];
 
 // Earthy palette used for category badges and custom trip types.
 const EARTH = ['#5b7553', '#b5653a', '#4f6d7a', '#a88332', '#7a5c74', '#3f7268', '#8c6a4f', '#6b7d3a'];
