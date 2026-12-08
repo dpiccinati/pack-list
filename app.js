@@ -4,7 +4,7 @@ import {
   S, ctx, render, $, h, lc, toast, friendlyError, catIndex, byName, KINDS, kindInput, isPetKind,
   btn, iconBtn, field, selectEl, textInput, chipRow, chipPicker, openSheet, menuSheet, bar, fab,
 } from './ui.js';
-import { icon, categoryIcon, catColor, typeTheme, TOPO } from './icons.js';
+import { icon, categoryIcon, catColor, typeTheme, TOPO, setCategoryIcons } from './icons.js';
 import { syncTrip, tripView, tripCard, newTripSheet } from './trip.js';
 import { categoriesSheet } from './categories.js';
 
@@ -434,6 +434,7 @@ function startData() {
         st().update('meta/settings', { people: d.people.filter((p) => p.name !== 'Other'), otherRemoved: true });
       }
       S.settings = { ...STARTER_SETTINGS, ...d };
+      setCategoryIcons(S.settings.categoryIcons);
       render();
     }),
     st().watch('items', (l) => { S.items = l; S.loaded.items = true; render(); }),

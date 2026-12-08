@@ -487,3 +487,7 @@ body.has-tabs .fab { bottom: calc(var(--tabs-h) + var(--safe-b) + 16px); }
 .addr-link .addr-text { flex: 1; min-width: 0; text-decoration: underline; text-underline-offset: 2px; }
 .addr-link .addr-go { color: var(--muted); }
 .booking .addr-link { margin-top: 8px; padding: 8px 10px; font-size: 14px; }
+.cat-ic-btn { border: 0; padding: 0; cursor: pointer; width: 34px; height: 34px; position: relative; }
+.cat-ic-btn::after { content: ''; position: absolute; right: -2px; bottom: -2px; width: 9px; height: 9px; border-radius: 50%; background: var(--card); box-shadow: inset 0 0 0 2px var(--c, var(--moss)); }
+.cat-add .cat-ic-btn { width: 42px; height: 42px; border-radius: 12px; }
+.icon-grid { max-height: 62vh; overflow-y: auto; }
