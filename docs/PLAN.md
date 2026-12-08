@@ -222,7 +222,9 @@ Built: no floating + on Trips or Library; Templates is a fold-out section at the
 - **Done when:** everything reachable from the old two tabs is reachable from
   Itinerary; addresses, phone and email links still work.
 
-## 5. Polish
+## 5. Polish: DONE 2026-12-08
+
+Built: the invite card says "Joining someone’s crew?"; the Directions card is hidden until there's an address; toasts sit at the top between the header's corner buttons; every screen reviewed in dark mode (tour.js dark), which looked readable. Fixed a stray "null" under the New trip Where field and in the trip Game sheet. SW v10v.
 
 - **Text:**
   - ~~The starter card says "about 150" but loads 200~~: the card is gone (1a)

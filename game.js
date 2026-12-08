@@ -576,7 +576,7 @@ export function gameSheet(trip) {
   const draw = () => {
     const live = S.trips.find((t) => t.id === trip.id) || trip;
     const mode = live.game || load().def;
-    body.replaceChildren(
+    body.replaceChildren(...[
       h('p', { class: 'hint', text: 'The game for this trip. Everyone on the trip gets the same one.' }),
       gamePicker(mode, (k) => { ctx.store.update(`trips/${trip.id}`, { game: k }); live.game = k; render(); setTimeout(draw, 0); }),
       ...(mode !== 'none' ? phoneOptions(live, mode) : []),
@@ -587,7 +587,7 @@ export function gameSheet(trip) {
       mode === 'gnome' ? h('h4', { class: 'shelf-head', text: 'Your gnome collection' }) : null,
       mode === 'gnome' ? collectionGrid() : null,
       mode === 'family' ? h('h4', { class: 'shelf-head', text: 'Crew medals' }) : null,
-      mode === 'family' ? familyMedals() : null);
+      mode === 'family' ? familyMedals() : null].filter(Boolean));
   };
   draw();
   openSheet('Game', body);

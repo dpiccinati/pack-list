@@ -249,11 +249,8 @@ function placesCard(trip) {
   const rows = [];
   if (trip.address) rows.push([trip.addressLabel || 'Trip address', trip.address]);
   for (const b of S.t.bookings) if (b.address) rows.push([b.title || bookingType(b.type).label, b.address]);
-  if (!rows.length) {
-    return h('section', { class: 'card' }, cardHead('pin', 'Directions'),
-      h('p', { class: 'muted', text: 'Add an address (the rental, campsite or trailhead) and tap it here for directions.' }),
-      btn('Add address', () => editTripSheet(trip), 'small', 'pin'));
-  }
+  // No address yet: skip the card (Edit trip and bookings can add one).
+  if (!rows.length) return null;
   return h('section', { class: 'card' }, cardHead('pin', 'Directions'),
     h('div', { class: 'addr-list' }, rows.map(([label, a]) => h('div', { class: 'addr-row' }, h('span', { class: 'field-label', text: label }), addrButton(a, label)))));
 }
@@ -1245,7 +1242,7 @@ function whereField(trip = {}) {
   const show = (choices = []) => info.replaceChildren(
     place ? h('span', { class: 'hint' }, icon('pin'), `Weather for ${place.label}`) : hint('A town sets the weather. A street address also gives directions.'),
     choices.length > 1 ? h('div', { class: 'chip-row wrap' }, choices.map((p) =>
-      h('button', { type: 'button', class: 'chip' + (place && p.lat === place.lat && p.lon === place.lon ? ' on' : ''), onclick: () => { place = p; show(choices); } }, icon('pin'), p.label))) : null);
+      h('button', { type: 'button', class: 'chip' + (place && p.lat === place.lat && p.lon === place.lon ? ' on' : ''), onclick: () => { place = p; show(choices); } }, icon('pin'), p.label))) : '');
   const search = async () => {
     const q = townOf(input.value);
     const my = ++seq;
