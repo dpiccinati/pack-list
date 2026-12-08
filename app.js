@@ -376,9 +376,28 @@ async function exportBackup() {
     trips.push({ ...t, ...sub });
   }
   const data = { exportedAt: new Date().toISOString(), version: 2, settings: S.settings, items: S.items, templates: S.templates, trips };
-  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
-  const a = h('a', { href: URL.createObjectURL(blob), download: `pack-list-backup-${new Date().toISOString().slice(0, 10)}.json` });
-  document.body.append(a); a.click(); a.remove();
+  const name = `pack-list-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  const json = JSON.stringify(data);
+  const file = new File([json], name, { type: 'application/json' });
+  // iPhone home-screen apps ignore download links, so offer the share sheet
+  // (Save to Files) from a fresh tap; fall back to a download elsewhere.
+  const download = () => {
+    const a = h('a', { href: URL.createObjectURL(file), download: name });
+    document.body.append(a); a.click(); a.remove();
+  };
+  const canShare = navigator.canShare && navigator.canShare({ files: [file] });
+  let close;
+  const save = async () => {
+    if (canShare) {
+      try { await navigator.share({ files: [file], title: name }); close(); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    download();
+    close();
+  };
+  close = openSheet('Backup ready', [
+    h('p', { text: `${trips.length} trips, ${S.items.length} Library items, ${S.templates.length} templates (${Math.max(1, Math.round(json.length / 1024))} KB).` }),
+    h('p', { class: 'hint', text: canShare ? 'Tap Save, then choose “Save to Files” (or AirDrop / email it to yourself).' : 'Tap Save to download the file.' }),
+  ], [btn('Save backup', save, 'primary', 'doc')]);
 }
 
 function importBackup() {
