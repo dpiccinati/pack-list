@@ -253,7 +253,9 @@ Built: Games shows Friendly and Heckle. "Show more attitudes" (hidden in Kid mod
   with Apple's age-rating questions), which clashes with Kid mode and family
   positioning.
 
-## 7. New features
+## 7. New features: DONE 2026-12-08
+
+Built (tests/wx-test.js, tests/features-test.js): 7a: the Weather card offers "Pack for this forecast" rows (rain ≥50%, low <32°F, high >85°F, snow) with Add N and a per-trip dismiss; items already on the list are skipped; tips only show once the forecast covers the trip dates. 7b: a reminder banner on Trips for trips leaving within 3 days (dismiss for today), and trip ••• → Add to calendar downloads an .ics with alarms at 6 pm two days before and 6 pm the night before. 7c: a Library quantity like "1 per day" becomes ×N for the trip's days (max 7); changing dates updates quantities not edited by hand. 7d: New trip's "Build the checklist from" lists past trips ("Copy list from: …"), copied unchecked for the chosen travelers. SW v10x.
 
 ### 7a. Weather suggestions
 - **How:** the forecast is already loaded for the trip (`forecastFor()`,

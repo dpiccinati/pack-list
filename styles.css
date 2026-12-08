@@ -653,5 +653,14 @@ body.kid-mode .check { width: 58px; height: 58px; }
 .guide-list li { margin: 4px 0; }
 .guide-body .btn { margin: 4px 0; }
 
+/* Packing reminders on Trips. */
+.banner.remind { align-items: center; background: color-mix(in srgb, var(--rust) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--rust) 35%, transparent); }
+.banner.remind .remind-main { flex: 1; display: flex; flex-direction: column; color: inherit; text-decoration: none; }
+/* Weather packing tips. */
+.wx-tips { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.wx-tip { display: flex; align-items: center; gap: 10px; }
+.wx-tip-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wx-tip-main strong { font-size: 15px; }
+.wx-tip .btn { flex: none; width: auto; }
 /* Games: opt-in for the Savage attitude. */
 .more-attitudes { display: block; margin-top: 6px; background: none; border: 0; padding: 4px 0; color: var(--rust); font: inherit; font-size: 14px; font-weight: 700; text-decoration: underline; cursor: pointer; }

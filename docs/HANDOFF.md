@@ -7,7 +7,7 @@ The plan is to beta test it, then release on the App Store.
 
 **Next up:** work through `docs/PLAN.md`. The name is decided: **PackTogether**. David chose to do **all of it before
 beta**. Tagline: "Get the whole crew packed"; App Store subtitle: "Shared
-family packing lists". Visible text says "crew", not "family" (see PLAN.md). Sections 0–6 are built (name, onboarding, packing, New trip form, navigation, polish, games); next is section 7 (new features). No gnome mascot (games only); app icon will be a duffel bag.
+family packing lists". Visible text says "crew", not "family" (see PLAN.md). Sections 0–7 are built (name, onboarding, packing, New trip form, navigation, polish, games, new features); next is section 8a (Delete account + rules). No gnome mascot (games only); app icon will be a duffel bag.
 Anything that needs a Mac (native wrapper, Xcode, Sign in with
 Apple) waits until after beta; David is working from a Windows laptop.
 

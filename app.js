@@ -5,7 +5,7 @@ import {
   btn, iconBtn, field, selectEl, textInput, chipRow, chipPicker, openSheet, menuSheet, bar, fab,
 } from './ui.js';
 import { icon, categoryIcon, catColor, typeTheme, TOPO, setCategoryIcons } from './icons.js';
-import { syncTrip, tripView, tripCard, newTripSheet, joinTripSheet } from './trip.js';
+import { syncTrip, tripView, tripCard, newTripSheet, joinTripSheet, reminderBanners } from './trip.js';
 import { categoriesSheet } from './categories.js';
 import { gameSettingsCard, gamesSummary } from './game.js';
 import { installCard, installSheet, afterJoinInstall, inviteText, isStandalone } from './install.js';
@@ -348,6 +348,7 @@ function tripsView() {
       installCard() || guideCard(),
       h('div', { class: 'page-intro' }, h('span', { class: 'eyebrow', text: hello }),
         h('p', { text: upcoming.length ? `${upcoming.length} trip${upcoming.length > 1 ? 's' : ''} on the calendar.` : 'Where to next?' })),
+      reminderBanners(upcoming),
       st().mode === 'local' ? h('div', { class: 'banner' }, icon('compass'), h('span', { text: 'Demo mode: lists are saved on this device only. See SETUP.md to turn on accounts and sharing.' })) : null,
       upcoming.length ? h('div', { class: 'trip-list' }, upcoming.map(tripCard)) : null,
       !S.trips.length && S.loaded.trips ? h('div', { class: 'empty-state' }, icon('tent', 'empty-ic'),
@@ -424,7 +425,7 @@ function libraryItemSheet(it) {
   const whoOpts = [...Object.entries(WHO), ...S.settings.people.map((p) => [p.name, 'Only ' + p.name])];
   if (!whoOpts.some(([v]) => v === it.who)) whoOpts.push([it.who, it.who]);
   const who = selectEl(whoOpts, it.who);
-  const qty = textInput(it.qty, 'e.g. 1 per day');
+  const qty = textInput(it.qty, 'e.g. 2, or 1 per day');
   const notes = textInput(it.notes, 'Optional');
   const types = chipPicker(S.settings.tripTypes, it.tripTypes || [], null, (t) => typeTheme(t).icon);
   const save = () => {

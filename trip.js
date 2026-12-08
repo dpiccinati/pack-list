@@ -115,10 +115,37 @@ function travelerPicker(selected, onChange, extra = []) {
 }
 
 export function entry(src, person, bagId = null) {
+  const rule = src.qtyRule || (PER_DAY.test(src.qty || '') ? src.qty : '');
   return {
     name: src.name, category: src.category || 'Other', person, qty: src.qty || '', notes: src.notes || '',
-    status: 'pack', checkedBy: null, checkedAt: null, bagId,
+    status: 'pack', checkedBy: null, checkedAt: null, bagId, ...(rule ? { qtyRule: rule } : {}),
   };
+}
+
+/* ---------- quantity by trip length ---------- */
+// A Library quantity like "1 per day" or "1 pair per day" scales with the
+// trip: 5 days -> "×5". Capped at a week's worth (laundry exists).
+const PER_DAY = /^\s*(\d+)\s*(?:\w+\s+)?per day\s*$/i;
+const MAX_DAYS = 7;
+export const tripDays = (t) => (t?.startDate ? daysBetween(t.startDate, t.endDate || t.startDate) + 1 : 0);
+export function scaledQty(rule, days) {
+  const m = PER_DAY.exec(rule || '');
+  if (!m) return null;
+  return days > 0 ? `×${+m[1] * Math.min(days, MAX_DAYS)}` : rule;
+}
+// Sets qty on new entries from their per-day rule.
+export function scaleForTrip(entries, trip) {
+  const days = tripDays(trip);
+  return entries.map((e) => (e.qtyRule ? { ...e, qty: scaledQty(e.qtyRule, days) ?? e.qty } : e));
+}
+// After the dates change: update quantities nobody has edited by hand.
+function rescaleEntries(oldTrip, newTrip) {
+  const was = tripDays(oldTrip), now = tripDays(newTrip);
+  if (was === now) return;
+  const ups = S.t.entries.filter((e) => e.qtyRule && (e.qty || '') === (scaledQty(e.qtyRule, was) ?? ''))
+    .map((e) => ({ id: e.id, data: { qty: scaledQty(e.qtyRule, now) } }))
+    .filter((u, i, a) => u.data.qty != null);
+  if (ups.length) st().updateMany(`trips/${newTrip.id}/entries`, ups);
 }
 // Pet items are built in. If a pet is on the trip but the Library has no
 // pet items yet (it was loaded before pets existed), use the starter ones.
@@ -276,10 +303,112 @@ function weatherCard(trip) {
   let note = '';
   if (!days.length) {
     days = w.days.slice(0, 7);
-    if (start && start > todayStr()) note = `Your trip-date forecast shows up about two weeks before you leave. Here's this week in ${trip.place.name}.`;
+    if (start && start > todayStr()) note = `Your trip-date forecast (and packing tips for it) shows up about two weeks before you leave. Here's this week in ${trip.place.name}.`;
   }
   return h('section', { class: 'card' }, head, note ? h('p', { class: 'hint', text: note }) : null,
-    h('div', { class: 'wx-strip' }, days.map(wxDay)));
+    h('div', { class: 'wx-strip' }, days.map(wxDay)),
+    note ? null : wxSuggestions(trip, days));
+}
+
+/* ---------- reminders ---------- */
+// In-app nudges on the Trips screen for trips leaving within 3 days.
+const REMIND_KEY = 'pack-list-reminders-dismissed';
+const remindGone = () => { try { return JSON.parse(localStorage.getItem(REMIND_KEY) || '{}'); } catch { return {}; } };
+export function reminderBanners(trips) {
+  const today = todayStr();
+  const gone = remindGone();
+  return trips.map((t) => {
+    if (!t.startDate || t.startDate < today) return null;
+    const days = daysBetween(today, t.startDate);
+    if (days > 3) return null;
+    const key = `${t.id}|${today}`;
+    if (gone[key]) return null;
+    const s = t.stats || {};
+    const left = (s.total || 0) - (s.packed || 0);
+    if (days > 0 && left <= 0) return null;
+    const title = days === 0 ? `${t.name} starts today` : days === 1 ? `Pack tonight: ${t.name} is tomorrow` : `${t.name} is in ${days} days`;
+    const sub = days === 0 ? (left > 0 ? `${left} items not packed yet. Check Before You Leave too.` : 'All packed. Check Before You Leave on the way out.')
+      : `${s.packed || 0} of ${s.total || 0} packed.`;
+    return h('div', { class: 'banner remind' }, icon('clock'),
+      h('a', { class: 'remind-main', href: `#/trip/${t.id}/pack` }, h('strong', { text: title }), h('span', { text: sub })),
+      iconBtn('x', 'Dismiss reminder', () => {
+        const all = remindGone(); for (const k of Object.keys(all)) if (!k.endsWith(today)) delete all[k];
+        all[key] = 1; localStorage.setItem(REMIND_KEY, JSON.stringify(all)); render();
+      }, 'small'));
+  }).filter(Boolean);
+}
+
+// An .ics file with the trip as an all-day event and two packing alarms.
+function addToCalendar(trip) {
+  if (!trip.startDate) { toast('Add trip dates first.'); editTripSheet(trip); return; }
+  const ymd = (s) => s.replace(/-/g, '');
+  const esc = (s) => String(s || '').replace(/[\\;,]/g, (c) => '\\' + c).replace(/\n/g, '\\n');
+  const link = location.origin + location.pathname + '#/trip/' + trip.id;
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const alarm = (trigger, text) => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(text)}`, `TRIGGER:${trigger}`, 'END:VALARM'];
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//PackTogether//EN', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+    `UID:${trip.id}@packtogether`, `DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${ymd(trip.startDate)}`, `DTEND;VALUE=DATE:${ymd(addDays(trip.endDate || trip.startDate, 1))}`,
+    `SUMMARY:${esc(trip.name)}`, trip.address || trip.destination ? `LOCATION:${esc(trip.address || trip.destination)}` : null,
+    `DESCRIPTION:${esc('Packing list: ' + link)}`, `URL:${link}`,
+    // All-day events start at midnight: -30h is 6 pm two days before, -6h is 6 pm the night before.
+    ...alarm('-PT30H', `Start packing for ${trip.name}`), ...alarm('-PT6H', `Finish packing for ${trip.name} tonight`),
+    'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n');
+  const a = h('a', { href: URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })), download: `${trip.name.replace(/[^\w -]+/g, '').trim() || 'trip'}.ics` });
+  document.body.append(a); a.click(); a.remove();
+  toast('Calendar file ready: open it to add the trip with packing reminders.');
+}
+
+/* ---------- packing tips from the forecast ---------- */
+// Thresholds David approved (tune after beta).
+const WX_TIPS = [
+  { key: 'rain', icon: 'rain', test: (d) => (d.pop ?? 0) >= 50, why: (ds) => `Rain likely (up to ${Math.max(...ds.map((d) => d.pop))}%)`,
+    items: [['Rain jacket', 'Outerwear', 'each'], ['Umbrella', 'Outerwear', 'shared']] },
+  { key: 'cold', icon: 'snow', test: (d) => d.lo < 32, why: (ds) => `Below freezing (low ${Math.min(...ds.map((d) => d.lo))}°)`,
+    items: [['Warm hat / beanie', 'Outerwear', 'each'], ['Gloves', 'Outerwear', 'each'], ['Puffy insulated jacket', 'Outerwear', 'each']] },
+  { key: 'hot', icon: 'sun', test: (d) => d.hi > 85, why: (ds) => `Hot (high ${Math.max(...ds.map((d) => d.hi))}°)`,
+    items: [['Sunscreen', 'Toiletries', 'shared'], ['Sun hat / cap', 'Clothing', 'each'], ['Water bottle', 'Food & Water', 'each']] },
+  { key: 'snow', icon: 'snow', test: (d) => d.snow > 0 || (d.code >= 71 && d.code <= 77) || d.code === 85 || d.code === 86, why: () => 'Snow in the forecast',
+    items: [['Snow boots', 'Clothing', 'each'], ['Snow chains & ice scraper', 'Car & Luggage', 'shared']] },
+];
+const WX_KEY = 'pack-list-wx-dismissed';
+const wxDismissed = (id) => { try { return JSON.parse(localStorage.getItem(WX_KEY) || '{}')[id] || []; } catch { return []; } };
+function dismissWx(id, key) {
+  let all = {}; try { all = JSON.parse(localStorage.getItem(WX_KEY) || '{}'); } catch {}
+  all[id] = [...new Set([...(all[id] || []), key])];
+  localStorage.setItem(WX_KEY, JSON.stringify(all));
+  render();
+}
+// Entries a tip would add, skipping anything already on the list.
+function wxEntries(trip, tip) {
+  const mine = humans((trip.travelers || []).filter((p) => myPeople().includes(p)));
+  const has = (name, person) => S.t.entries.some((e) => lc(e.name) === lc(name) && (e.person === person || e.person === 'Shared'));
+  const out = [];
+  for (const [name, category, who] of tip.items) {
+    const lib = S.items.find((i) => lc(i.name) === lc(name));
+    const src = { name: lib?.name || name, category: lib?.category || category };
+    const persons = who === 'shared' || !mine.length ? ['Shared'] : mine;
+    for (const p of persons) if (!has(src.name, p)) out.push(entry(src, p));
+  }
+  return out;
+}
+function wxSuggestions(trip, days) {
+  if (countdown(trip)?.kind === 'past') return null;
+  const gone = wxDismissed(trip.id);
+  const rows = WX_TIPS.map((tip) => {
+    const hits = days.filter(tip.test);
+    if (!hits.length || gone.includes(tip.key)) return null;
+    const add = wxEntries(trip, tip);
+    if (!add.length) return null;
+    const names = [...new Set(add.map((e) => e.name))];
+    return h('div', { class: 'wx-tip' },
+      h('span', { class: 'cat-ic small', style: '--c:var(--slate)' }, icon(tip.icon)),
+      h('div', { class: 'wx-tip-main' }, h('strong', { text: tip.why(hits) }), h('span', { class: 'meta', text: names.join(', ') })),
+      btn(`Add ${add.length}`, () => { st().addMany(tp('entries'), add); toast(`Added ${add.length} item${add.length === 1 ? '' : 's'} for the weather`); }, 'small primary', 'plus'),
+      iconBtn('x', 'Not needed', () => dismissWx(trip.id, tip.key), 'small'));
+  }).filter(Boolean);
+  if (!rows.length) return null;
+  return h('div', { class: 'wx-tips' }, h('span', { class: 'field-label', text: 'Pack for this forecast' }), rows);
 }
 
 function wxDay(d) {
@@ -1111,6 +1240,7 @@ function tripMenu(trip) {
     ['Game', () => gameSheet(trip), false, 'star'],
     ['Refresh list from Library', () => syncListWithTrip(trip), false, 'books'],
     ['Save as template', () => saveTemplateSheet(trip), false, 'layers'],
+    ['Add to calendar', () => addToCalendar(trip), false, 'calendar'],
     ['Uncheck everything', () => {
       if (!confirm('Mark every packed item as not packed?')) return;
       st().updateMany(tp('entries'), S.t.entries.filter((e) => e.status === 'packed').map((e) => ({ id: e.id, data: { status: 'pack', checkedBy: null, checkedAt: null } })));
@@ -1168,8 +1298,8 @@ export function joinTripSheet(tripId) {
     const chosen = who.getValue();
     const travelers = [...new Set([...(trip.travelers || []), ...chosen])];
     st().update(`trips/${trip.id}`, { travelers });
-    const add = entriesFromLibrary(trip.tripTypes || [], chosen)
-      .filter((e) => e.person !== 'Shared' || !S.t.entries.some((x) => lc(x.name) === lc(e.name) && x.person === 'Shared'));
+    const add = scaleForTrip(entriesFromLibrary(trip.tripTypes || [], chosen)
+      .filter((e) => e.person !== 'Shared' || !S.t.entries.some((x) => lc(x.name) === lc(e.name) && x.person === 'Shared')), trip);
     if (add.length) st().addMany(`trips/${trip.id}/entries`, add);
     savePetItems(chosen);
     close();
@@ -1210,8 +1340,8 @@ function syncListWithTrip(trip) {
   // On a shared trip each family's items come from its own Library, so only
   // add for travelers from your family.
   const mineOnTrip = travelers.filter((p) => myPeople().includes(p));
-  const add = entriesFromLibrary(trip.tripTypes || [], mineOnTrip)
-    .filter((e) => !handed.has(e.person) && !have.has(lc(e.name) + '|' + e.person));
+  const add = scaleForTrip(entriesFromLibrary(trip.tripTypes || [], mineOnTrip)
+    .filter((e) => !handed.has(e.person) && !have.has(lc(e.name) + '|' + e.person)), trip);
   if (add.length) st().addMany(tp('entries'), add);
   savePetItems(travelers);
   const stale = entries.filter((e) => gone.includes(e.person));
@@ -1299,6 +1429,7 @@ export function editTripSheet(trip) {
     const same = (a, b) => [...(a || [])].sort().join('|') === [...(b || [])].sort().join('|');
     const listChanged = !same(patch.travelers, trip.travelers) || !same(patch.tripTypes, trip.tripTypes);
     st().update(`trips/${trip.id}`, patch);
+    rescaleEntries(trip, { ...trip, ...patch });
     if (d.destination && !d.place) autoPlace(trip.id, d.destination);
     close();
     if (listChanged) setTimeout(() => syncListWithTrip({ ...trip, ...patch }), 300);
@@ -1328,7 +1459,7 @@ function saveTemplateSheet(trip) {
     st().add('templates', {
       name: name.value.trim() || trip.name, tripTypes: trip.tripTypes || [], travelers: trip.travelers || [], createdAt: Date.now(),
       bags: bags.map((b) => ({ name: b.name, icon: b.icon || '', owner: b.owner || '' })),
-      entries: S.t.entries.map((e) => ({ name: e.name, category: e.category, person: e.person, qty: e.qty || '', notes: e.notes || '', bagName: bags.find((b) => b.id === e.bagId)?.name || '' })),
+      entries: S.t.entries.map((e) => ({ name: e.name, category: e.category, person: e.person, qty: e.qty || '', ...(e.qtyRule ? { qtyRule: e.qtyRule } : {}), notes: e.notes || '', bagName: bags.find((b) => b.id === e.bagId)?.name || '' })),
     });
     close();
     toast('Template saved');
@@ -1347,8 +1478,16 @@ export function newTripSheet(preset = {}) {
   const end = textInput('', '', 'date');
   const preview = h('p', { class: 'hint strong' });
   const tpls = [...S.templates].sort((a, b) => a.name.localeCompare(b.name));
-  const src = selectEl([['library', 'Library items for these trip types'], ...tpls.map((t) => ['tpl:' + t.id, 'Template: ' + t.name])],
-    preset.templateId ? 'tpl:' + preset.templateId : 'library');
+  // Past trips can be copied too (newest first).
+  const today = todayStr();
+  const pastTrips = S.trips.filter((t) => t.startDate && (t.endDate || t.startDate) < today)
+    .sort((a, b) => (b.startDate || '').localeCompare(a.startDate || ''));
+  const monthYear = (d) => fmtDay(d, { month: 'short', year: 'numeric' });
+  const src = selectEl([['library', 'Library items for these trip types'], ...tpls.map((t) => ['tpl:' + t.id, 'Template: ' + t.name]),
+    ...pastTrips.map((t) => ['trip:' + t.id, `Copy list from: ${t.name} (${monthYear(t.startDate)})`])],
+    preset.templateId ? 'tpl:' + preset.templateId : preset.fromTrip ? 'trip:' + preset.fromTrip : 'library');
+  const pastEntries = {};
+  const pastTrip = () => (src.value.startsWith('trip:') ? pastTrips.find((t) => 'trip:' + t.id === src.value) : null);
   const types = chipPicker(set.tripTypes, preset.tripTypes || [], () => upd(), (t) => typeTheme(t).icon);
   const travelers = travelerPicker(preset.travelers || set.people.map((p) => p.name), () => upd());
   const scope = scopePicker(preset.justMe ? 'me' : 'family', (v) => {
@@ -1358,19 +1497,35 @@ export function newTripSheet(preset = {}) {
   });
   const ownBag = h('label', { class: 'check-line' }, h('input', { type: 'checkbox' }), h('span', { text: 'Give each traveler their own bag. Their items go into it when you check them off.' }));
   const tpl = () => (src.value.startsWith('tpl:') ? S.templates.find((t) => 'tpl:' + t.id === src.value) : null);
-  const compute = (bagMap = {}) => (tpl() ? entriesFromTemplate(tpl(), travelers.getValue(), bagMap) : entriesFromLibrary(types.getValue(), travelers.getValue()));
-  function upd() { preview.textContent = `${compute().length} items will go on the checklist. You can add or remove items afterward.`; }
-  src.addEventListener('change', () => {
-    const t = tpl();
+  const compute = (bagMap = {}) => {
+    const pt = pastTrip();
+    if (pt) return (pastEntries[pt.id] || []).filter((e) => e.person === 'Shared' || travelers.getValue().includes(e.person)).map((e) => entry(e, e.person));
+    return tpl() ? entriesFromTemplate(tpl(), travelers.getValue(), bagMap) : entriesFromLibrary(types.getValue(), travelers.getValue());
+  };
+  function upd() {
+    const pt = pastTrip();
+    preview.textContent = pt && !pastEntries[pt.id] ? 'Loading that trip’s list…'
+      : `${compute().length} items will go on the checklist${pt ? ', all unchecked' : ''}. You can add or remove items afterward.`;
+  }
+  const onSource = () => {
+    const t = tpl() || pastTrip();
     if (t) { types.setValue(t.tripTypes || []); if (t.travelers?.length) travelers.setValue(t.travelers); }
+    const pt = pastTrip();
+    if (pt && !pastEntries[pt.id]) {
+      st().get(`trips/${pt.id}/entries`).then((es) => { pastEntries[pt.id] = es; upd(); })
+        .catch((e) => { pastEntries[pt.id] = []; toast(friendlyError(e)); upd(); });
+    }
     upd();
-  });
+  };
+  src.addEventListener('change', onSource);
+  if (preset.fromTrip) setTimeout(onSource, 0);
   upd();
   start.addEventListener('change', () => { if (!end.value || end.value < start.value) end.value = start.value; });
   const create = () => {
     if (!name.value.trim()) { toast('Give the trip a name.'); name.focus(); return; }
     if (!types.getValue().length) { toast('Pick at least one trip type.'); return; }
     if (!travelers.getValue().length) { toast('Pick at least one traveler.'); return; }
+    if (pastTrip() && !pastEntries[pastTrip().id]) { toast('Still loading that trip’s list. Try again in a second.'); return; }
     const t = tpl();
     const who = travelers.getValue();
     const bags = (t?.bags || []).map((n) => (typeof n === 'string' ? { id: uid(), name: n } : { id: uid(), name: n.name, icon: n.icon || '', owner: n.owner || '' }));
@@ -1379,7 +1534,8 @@ export function newTripSheet(preset = {}) {
       for (const p of who) if (!ownedBag(bags, p)) bags.push({ id: uid(), name: `${p}'s bag`, owner: p, icon: bagIconFor(p) });
     }
     const bagMap = Object.fromEntries(bags.map((b) => [b.name, b.id]));
-    const entries = compute(bagMap).map((e) => (e.bagId ? e : { ...e, bagId: ownedBag(bags, e.person)?.id || null }));
+    const entries = scaleForTrip(compute(bagMap).map((e) => (e.bagId ? e : { ...e, bagId: ownedBag(bags, e.person)?.id || null })),
+      { startDate: start.value, endDate: end.value || start.value });
     const d = dest.get();
     const id = st().add('trips', {
       name: name.value.trim(), destination: d.destination, place: d.place || null,
