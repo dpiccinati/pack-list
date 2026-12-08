@@ -8,7 +8,7 @@ import { icon, categoryIcon, catColor, tripTheme, typeTheme, bookingType, BOOKIN
 import { getForecast, geocode, wxInfo } from './weather.js';
 import { categoriesSheet } from './categories.js';
 import { STARTER_ITEMS } from './starter-data.js';
-import { gnomeCard, gnomeStrip, onCheck } from './game.js';
+import { gnomeCard, gnomeStrip, onCheck, claimButton, gameSheet } from './game.js';
 
 const st = () => ctx.store;
 const tp = (sub) => `trips/${S.t.id}/${sub}`;
@@ -505,13 +505,13 @@ function entryRow(trip, e, bagName) {
     isPacked && e.checkedBy ? 'packed by ' + e.checkedBy : null,
   ].filter(Boolean).join(' · ');
   const toggle = () => {
-    if (isPacked) { st().update(path, { status: 'pack', checkedBy: null, checkedAt: null }); onCheck(trip, false); return; }
+    if (isPacked) { st().update(path, { status: 'pack', checkedBy: null, checkedAt: null }); onCheck(trip, false, e); return; }
     const patch = { status: 'packed', checkedBy: myName(), checkedAt: Date.now() };
     // Checked-off items for someone with their own bag go into that bag.
     const own = !e.bagId && ownedBag(trip.bags, e.person);
     if (own) patch.bagId = own.id;
     st().update(path, patch);
-    onCheck(trip, true);
+    onCheck(trip, true, e);
   };
   return h('div', { class: 'item' + (isPacked ? ' packed' : '') },
     h('button', { type: 'button', class: 'check' + (isPacked ? ' on' : ''), role: 'checkbox', 'aria-checked': String(isPacked), 'aria-label': `${e.name} for ${e.person}`, onclick: toggle },
@@ -519,6 +519,7 @@ function entryRow(trip, e, bagName) {
     h('button', { type: 'button', class: 'item-main', onclick: () => editEntrySheet(trip, e) },
       h('span', { class: 'item-name' }, e.name, e.qty ? h('span', { class: 'qty', text: e.qty }) : null),
       meta ? h('span', { class: 'meta', text: meta }) : null),
+    claimButton(trip, e),
     e.status === 'buy' ? h('button', { type: 'button', class: 'buy-pill', title: 'Mark as bought', onclick: () => st().update(path, { status: 'pack' }) }, 'To buy') : null);
 }
 
@@ -991,6 +992,7 @@ function tripMenu(trip) {
     ['Share with another family', () => shareTripSheet(trip), false, 'people'],
     ['Manage bags', () => bagsSheet(trip), false, 'bag'],
     ['Manage categories', categoriesSheet, false, 'list'],
+    ['Game', () => gameSheet(trip), false, 'star'],
     ['Update checklist for travelers & trip types', () => syncListWithTrip(trip), false, 'books'],
     ['Save as template', () => saveTemplateSheet(trip), false, 'layers'],
     ['Uncheck everything', () => {

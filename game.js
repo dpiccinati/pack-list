@@ -1,27 +1,39 @@
-// Game modes. "Packing gnome": race a gnome who packs on a schedule toward
-// your departure. Settings live on this device only, so each person can pick
-// their own mode (or none).
-import { S, h, render, toast, segmented, selectEl, openSheet, iconBtn, parseDate, fmtDay } from './ui.js';
+// Games. Each trip has a game (trip.game, shared with everyone on it):
+//  - "gnome": each phone races its own gnome who packs on a schedule.
+//  - "family": a shared scoreboard of who's most packed; the gnome announces.
+// Trips with no game picked use this phone's default. Attitude, kid mode and
+// gnome trophies are per phone.
+import { S, ctx, h, render, toast, segmented, selectEl, openSheet, menuSheet, iconBtn, parseDate, fmtDay, isPet, people, myName } from './ui.js';
 import { icon } from './icons.js';
 
 /* ================= device prefs ================= */
 const KEY = 'pack-list-game-v1';
-const DEF = { mode: 'off', level: 'normal', tone: 'cheeky', playAs: 'All', races: {}, trophies: {} };
+const DEF = { def: null, hide: false, kid: false, level: 'normal', tone: 'cheeky', playAs: 'All', races: {}, trophies: {} };
 let G = null;
 const load = () => {
   if (G) return G;
   try { G = { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { G = { ...DEF }; }
+  if (G.def == null) G.def = G.mode === 'gnome' ? 'gnome' : 'none'; // older single "mode" setting
   return G;
 };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch { /* private mode */ } };
-export const gameMode = () => load().mode;
-const setPref = (patch) => { Object.assign(load(), patch); save(); render(); };
+const applyKid = () => document.body.classList.toggle('kid-mode', !!load().kid);
+const setPref = (patch) => { Object.assign(load(), patch); save(); applyKid(); render(); };
+applyKid();
 
-export const MODES = [
-  ['off', 'Off', 'Just the list.'],
-  ['gnome', 'Packing gnome', 'Race a gnome who packs on a schedule. Beat him to add him to your collection.'],
-  ['family', 'Family race', 'Coming next: a scoreboard for who’s most packed.', true],
+export const GAMES = [
+  ['none', 'No game', 'Just the list.'],
+  ['gnome', 'Gnome race', 'Each person races their own gnome, who packs on a schedule. Beat him to add him to your collection.'],
+  ['family', 'Family race', 'A shared scoreboard for who’s most packed. The gnome announces.'],
 ];
+// The game showing on this phone for a trip.
+export function modeFor(trip) {
+  const g = load();
+  if (g.hide || !trip) return 'none';
+  const m = trip.game || g.def;
+  return m === 'gnome' || m === 'family' ? m : 'none';
+}
+export const kidMode = () => !!load().kid;
 const LEVELS = { easy: ['Lazy', 'finishes as you leave'], normal: ['Steady', 'finishes the night before'], hard: ['Speedy', 'finishes two days early'] };
 
 /* ================= outfits ================= */
@@ -179,6 +191,7 @@ function quipFor(trip, x, state) {
 }
 
 const pct = (v) => `${Math.round(v * 100)}%`;
+const DAYMS = 864e5;
 const raceBar = (label, v, cls) => h('div', { class: 'race-row ' + cls },
   h('span', { class: 'race-label', text: label }),
   h('span', { class: 'race-track' }, h('span', { class: 'race-fill', style: `width:${Math.round(v * 100)}%` })),
@@ -211,13 +224,15 @@ function settle(trip, x) {
 }
 
 export function gnomeCard(trip) {
-  if (gameMode() !== 'gnome' || !S.t.loaded.entries) return null;
+  if (!S.t.loaded.entries) return null;
+  if (modeFor(trip) === 'family') return familyCard(trip);
+  if (modeFor(trip) !== 'gnome') return null;
   const x = raceFor(trip);
   settle(trip, x);
   const state = stateOf(x);
   const youLabel = x.who === 'All' ? 'You' : x.who;
   return h('section', { class: 'card gnome-card' },
-    h('div', { class: 'card-head' }, h('h3', {}, icon('star'), 'Packing gnome'), iconBtn('gear', 'Game settings', () => gameSheet(trip), 'small')),
+    h('div', { class: 'card-head' }, h('h3', {}, icon('star'), 'Gnome race'), iconBtn('gear', 'Game settings', () => gameSheet(trip), 'small')),
     h('div', { class: 'gnome-row' },
       gnomeImg(MOOD[state], outfitFor(trip), 'lg'),
       h('div', { class: 'bubble', text: quipFor(trip, x, state) })),
@@ -227,11 +242,13 @@ export function gnomeCard(trip) {
 }
 
 export function gnomeStrip(trip) {
-  if (gameMode() !== 'gnome' || !S.t.loaded.entries) return null;
+  if (!S.t.loaded.entries) return null;
+  if (modeFor(trip) === 'family') return familyStrip(trip);
+  if (modeFor(trip) !== 'gnome') return null;
   const x = raceFor(trip);
   settle(trip, x);
   const state = stateOf(x);
-  return h('button', { type: 'button', class: 'gnome-strip', onclick: () => gameSheet(trip), 'aria-label': 'Packing gnome race' },
+  return h('button', { type: 'button', class: 'gnome-strip', onclick: () => gameSheet(trip), 'aria-label': 'Gnome race' },
     gnomeImg(MOOD[state], outfitFor(trip), 'strip'),
     h('span', { class: 'gnome-strip-side' },
       h('span', { class: 'bubble', text: quipFor(trip, x, state) }),
@@ -240,19 +257,237 @@ export function gnomeStrip(trip) {
         h('span', { class: 'mini y' }, h('b', { text: x.who === 'All' ? 'You' : x.who }), ' ', pct(x.you)))));
 }
 
-// Called right after an item is checked or unchecked.
-export function onCheck(trip, packedNow) {
-  if (gameMode() !== 'gnome') return;
-  const tone = Q[load().tone] || Q.cheeky;
+/* ================= family race ================= */
+const BONUS = 2; // points for each claimed shared job that's packed
+const MEDALS = ['🥇', '🥈', '🥉'];
+const packed = (e) => e.status === 'packed';
+
+// Everyone (not pets) with items on the trip, best first. Finishers keep
+// their finishing order; everyone else is ranked by score.
+function standings(trip) {
+  const fin = trip.raceFinish || {};
+  const names = [...new Set([...(trip.travelers || []), ...S.t.entries.map((e) => e.person)])].filter((n) => n && n !== 'Shared' && !isPet(n));
+  const list = names.map((name) => {
+    const own = S.t.entries.filter((e) => e.person === name);
+    const jobs = S.t.entries.filter((e) => e.person === 'Shared' && e.claimedBy === name);
+    const done = own.filter(packed).length;
+    const jobsDone = jobs.filter(packed).length;
+    const p = own.length ? done / own.length : 0;
+    return { name, own: own.length, done, pct: p, jobs: jobs.length, jobsDone, bonus: jobsDone * BONUS, score: p * 100 + jobsDone * BONUS, fin: fin[name] || null };
+  }).filter((r) => r.own > 0);
+  list.sort((a, b) => (a.fin && b.fin ? a.fin.at - b.fin.at : a.fin ? -1 : b.fin ? 1 : b.score - a.score || a.name.localeCompare(b.name)));
+  list.forEach((r, i) => { r.place = i + 1; });
+  return list;
+}
+
+// Record anyone who has just reached 100% (once, shared with the family).
+const pendingFinish = new Set();
+function recordFinishes(trip, list) {
+  const fresh = list.filter((r) => r.pct >= 1 && !r.fin && !pendingFinish.has(trip.id + '|' + r.name));
+  if (!fresh.length) return;
+  const raceFinish = { ...(trip.raceFinish || {}) };
+  for (const r of fresh) { raceFinish[r.name] = { at: Date.now() }; pendingFinish.add(trip.id + '|' + r.name); }
+  ctx.store.update(`trips/${trip.id}`, { raceFinish });
+}
+
+function daysEarly(trip, at) {
+  if (!trip.startDate || !at) return null;
+  const d = Math.floor((parseDate(trip.startDate).getTime() - new Date(new Date(at).toDateString()).getTime()) / DAYMS);
+  return d >= 1 ? `${d} day${d > 1 ? 's' : ''} early` : d === 0 ? 'Packed on the day' : null;
+}
+
+const AQ = {
+  cheeky: {
+    start: ['Nobody’s packed a thing. Riveting.', 'On your marks… get set… PACK!', 'I’ve seen glaciers move faster. Somebody start.'],
+    leader: ['{leader} is in the lead. Everyone else: try harder.', '{leader} is crushing it. Slow claps for the rest of you.', 'All hail {leader}, packer of things.'],
+    last: ['{last} is in last place. Somebody check on {last}.', '{last}, your bag called. It’s lonely.', 'Breaking news: {last} has discovered the couch.'],
+    close: ['{leader} and {second} are neck and neck!', 'Photo finish brewing between {leader} and {second}.'],
+    finished: ['{name} is DONE! Show-off.', '{name} finished! The rest of you, hurry up.', 'Medal for {name}! Everyone else: tick tock.'],
+    allDone: ['Everybody’s packed. I’m almost proud.', 'All packed! Now go have fun, you weirdos.'],
+    check: ['{name} packs another one!', 'Look at {name} go.', '{name} is on a roll.'],
+    claim: ['{name} claimed a shared job. Teacher’s pet.', 'Bonus points for {name}. Suck-up.'],
+  },
+  friendly: {
+    start: ['Ready, set, pack!', 'Who’ll be first to finish?'],
+    leader: ['{leader} is in the lead!', 'Great packing, {leader}!'],
+    last: ['You can catch up, {last}!', 'Go {last}, go!'],
+    close: ['{leader} and {second} are neck and neck!'],
+    finished: ['{name} is all packed! Great job!'],
+    allDone: ['Everyone’s packed! Have an amazing trip!'],
+    check: ['Nice one, {name}!', 'Go {name}!'],
+    claim: ['Thanks for helping, {name}! +2 bonus.'],
+  },
+  savage: {
+    start: ['Zero items packed. What the hell are you all doing?', 'On your marks, get set, get off your asses.'],
+    leader: ['{leader} is winning. The rest of you are embarrassing.', '{leader} is in the lead. Everyone else, get your shit together.'],
+    last: ['{last} is dead last. Holy crap, {last}.', '{last}, we’re leaving soon. Pack your damn stuff.', '{last} packs like a sloth on sedatives.'],
+    close: ['{leader} and {second} are neck and neck. Most exciting shit I’ve seen all week.'],
+    finished: ['{name} is fucking DONE. Show-off.', '{name} finished. The rest of you, move your asses.'],
+    allDone: ['Everyone’s packed. About damn time.'],
+    check: ['{name} packed something. Alert the media.', 'Hell yeah, {name}.'],
+    claim: ['{name} claimed a shared job. Suck-up. +2.'],
+  },
+};
+const tone = () => AQ[load().tone] || AQ.cheeky;
+
+function announce(trip, list) {
+  const now = Date.now();
+  const anyPacked = list.some((r) => r.done > 0 || r.jobsDone > 0);
+  const open = list.filter((r) => !r.fin);
+  const latest = list.filter((r) => r.fin).sort((a, b) => b.fin.at - a.fin.at)[0];
+  const seed = `${trip.id}|${Math.floor(now / 6e5)}|${list.reduce((n, r) => n + r.done, 0)}`;
+  let state; const v = {};
+  if (!list.length || !anyPacked) state = 'start';
+  else if (!open.length) state = 'allDone';
+  else if (latest && now - latest.fin.at < 6 * 36e5) { state = 'finished'; v.name = latest.name; }
+  else if (open.length > 1 && open[0].score >= 10 && open[0].score - open[1].score <= 5) { state = 'close'; v.leader = open[0].name; v.second = open[1].name; }
+  else { state = open.length > 1 && hash(seed) % 2 ? 'last' : 'leader'; v.leader = open[0].name; v.last = open[open.length - 1].name; }
+  const mood = { start: 'confident', allDone: 'happy', finished: 'winning', close: 'close', leader: 'happy', last: 'upset' }[state];
+  return { text: fill(pick(tone()[state], seed), v), mood };
+}
+
+function scoreRow(trip, r) {
+  const early = r.fin ? daysEarly(trip, r.fin.at) : null;
+  return h('div', { class: 'score-row' + (r.fin ? ' done' : '') },
+    h('span', { class: 'place', text: r.fin && r.place <= 3 ? MEDALS[r.place - 1] : String(r.place) }),
+    h('span', { class: 'avatar sm', text: r.name.slice(0, 2).toUpperCase() }),
+    h('span', { class: 'score-main' },
+      h('span', { class: 'score-name' }, r.name, r.fin ? h('span', { class: 'packed-badge', text: 'Packed!' }) : null),
+      h('span', { class: 'race-track' }, h('span', { class: 'race-fill', style: `width:${Math.round(r.pct * 100)}%` })),
+      early || r.jobs ? h('span', { class: 'score-sub', text: [early, r.jobs ? `${r.jobsDone}/${r.jobs} shared jobs` : null].filter(Boolean).join(' · ') }) : null),
+    h('span', { class: 'score-num' }, pct(r.pct), r.bonus ? h('span', { class: 'bonus', text: `+${r.bonus}` }) : null));
+}
+
+// On shared trips, one family against the other (average score per family).
+function teams(list, trip) {
+  const hh = trip.households || [];
+  if (hh.length < 2) return null;
+  const mine = new Set(people().map((p) => p.name));
+  const myHid = ctx.store?.hid;
+  const others = hh.filter((x) => x !== myHid);
+  const otherName = others.length === 1 ? (trip.familyNames || {})[others[0]] || 'Other family' : 'Other families';
+  const myName2 = (trip.familyNames || {})[myHid] || S.household?.name || 'Your family';
+  const avg = (rs) => (rs.length ? rs.reduce((n, r) => n + r.score, 0) / rs.length : 0);
+  const a = list.filter((r) => mine.has(r.name));
+  const b = list.filter((r) => !mine.has(r.name));
+  if (!a.length || !b.length) return null;
+  return [[myName2, avg(a)], [otherName, avg(b)]].sort((x, y) => y[1] - x[1]);
+}
+
+function scoreboard(trip, list) {
+  const t = teams(list, trip);
+  return h('div', { class: 'scoreboard' },
+    t ? h('div', { class: 'team-race' }, t.map(([name, sc], i) => h('div', { class: 'race-row ' + (i ? 'g' : 'y') },
+      h('span', { class: 'race-label', text: name }),
+      h('span', { class: 'race-track' }, h('span', { class: 'race-fill', style: `width:${Math.min(100, Math.round(sc))}%` })),
+      h('span', { class: 'race-num', text: String(Math.round(sc)) })))) : null,
+    list.length ? list.map((r) => scoreRow(trip, r)) : h('p', { class: 'muted', text: 'Add items for people on this trip to start the race.' }),
+    h('p', { class: 'hint', text: `Score: % of your own items packed, +${BONUS} for each shared job you claim and pack. Claim shared jobs on the Pack tab.` }));
+}
+
+function familyCard(trip) {
+  const list = standings(trip);
+  recordFinishes(trip, list);
+  const a = announce(trip, list);
+  return h('section', { class: 'card gnome-card' },
+    h('div', { class: 'card-head' }, h('h3', {}, icon('people'), 'Family race'), iconBtn('gear', 'Game settings', () => gameSheet(trip), 'small')),
+    h('div', { class: 'gnome-row' }, gnomeImg(a.mood, outfitFor(trip), 'lg'), h('div', { class: 'bubble', text: a.text })),
+    scoreboard(trip, list));
+}
+
+function familyStrip(trip) {
+  const list = standings(trip);
+  recordFinishes(trip, list);
+  const a = announce(trip, list);
+  return h('button', { type: 'button', class: 'gnome-strip', 'aria-label': 'Family race scoreboard',
+    onclick: () => openSheet('Family race', [h('div', { class: 'gnome-row' }, gnomeImg(a.mood, outfitFor(trip), 'lg'), h('div', { class: 'bubble', text: a.text })), scoreboard(trip, list)]) },
+    gnomeImg(a.mood, outfitFor(trip), 'strip'),
+    h('span', { class: 'gnome-strip-side' },
+      h('span', { class: 'bubble', text: a.text }),
+      h('span', { class: 'mini-race' }, list.slice(0, 3).map((r) =>
+        h('span', { class: 'mini' }, r.fin && r.place <= 3 ? MEDALS[r.place - 1] + ' ' : `${r.place}. `, h('b', { text: r.name }), ' ', pct(r.pct), r.bonus ? h('span', { class: 'bonus', text: ` +${r.bonus}` }) : null)))));
+}
+
+// "Claim" button on shared items during a family race.
+export function claimButton(trip, e) {
+  if (modeFor(trip) !== 'family' || e.person !== 'Shared') return null;
+  const path = `trips/${trip.id}/entries/${e.id}`;
+  const names = standings(trip).map((r) => r.name);
+  const pickWho = () => menuSheet('Who’s taking this job?', [
+    ...names.map((n) => [n, () => { ctx.store.update(path, { claimedBy: n }); toast(fill(pick(tone().claim, n + e.id), { name: n })); }, false, 'star']),
+    e.claimedBy ? ['Unclaim', () => ctx.store.update(path, { claimedBy: null }), true, 'x'] : null,
+  ]);
+  return h('button', { type: 'button', class: 'claim' + (e.claimedBy ? ' on' : ''), onclick: pickWho, 'aria-label': e.claimedBy ? `Claimed by ${e.claimedBy}` : 'Claim this shared job' },
+    e.claimedBy ? `★ ${e.claimedBy}` : 'Claim');
+}
+
+/* ================= kid mode: stickers, sound, celebration ================= */
+let lastTap = { x: innerWidth / 2, y: innerHeight / 2 };
+document.addEventListener('pointerdown', (ev) => { lastTap = { x: ev.clientX, y: ev.clientY }; }, true);
+const STICKERS = ['⭐', '🎉', '✨', '🌟', '🎈', '💥', '🏕️', '🦄'];
+function stickerBurst() {
+  const wrap = h('div', { class: 'burst', style: `left:${lastTap.x}px;top:${lastTap.y}px` });
+  for (let i = 0; i < 9; i++) {
+    const ang = (Math.PI * 2 * i) / 9 + Math.random() * 0.5;
+    const dist = 50 + Math.random() * 50;
+    wrap.append(h('span', { style: `--dx:${Math.cos(ang) * dist}px;--dy:${Math.sin(ang) * dist - 20}px;animation-delay:${Math.random() * 60}ms` }, STICKERS[Math.floor(Math.random() * STICKERS.length)]));
+  }
+  document.body.append(wrap);
+  setTimeout(() => wrap.remove(), 1100);
+}
+let audio;
+function chime(big) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const notes = big ? [523, 659, 784, 1047] : [660, 990];
+    notes.forEach((f, i) => {
+      const o = audio.createOscillator(); const g = audio.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      const t = audio.currentTime + i * 0.09;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+      o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.3);
+    });
+  } catch { /* no audio */ }
+}
+function celebrate(trip, name) {
+  const el = h('div', { class: 'celebrate', role: 'status', onclick: () => el.remove() },
+    h('div', { class: 'celebrate-box' }, gnomeImg('winning', outfitFor(trip), 'xl'), h('div', { class: 'celebrate-text', text: `${name} is PACKED!` }), h('div', { class: 'celebrate-sub', text: '🎉 🎉 🎉' })));
+  document.body.append(el);
+  for (let i = 0; i < 3; i++) setTimeout(() => { lastTap = { x: innerWidth * (0.25 + 0.25 * i), y: innerHeight * 0.3 }; stickerBurst(); }, i * 180);
+  chime(true);
+  setTimeout(() => el.remove(), 3200);
+}
+
+/* ================= reactions to a check-off ================= */
+export function onCheck(trip, packedNow, e) {
+  const mode = modeFor(trip);
+  if (kidMode() && packedNow) { stickerBurst(); chime(false); }
+  if (mode === 'gnome') return gnomeReact(trip, packedNow);
+  if (mode !== 'family' || !packedNow || !e) return;
+  const who = e.person === 'Shared' ? e.claimedBy : e.person;
+  setTimeout(() => {
+    if (S.t.id !== trip.id) return;
+    const r = standings(trip).find((x) => x.name === who);
+    if (r && r.pct >= 1 && e.person !== 'Shared') {
+      if (kidMode()) celebrate(trip, who);
+      toast(`Gnome: ${fill(pick(tone().finished, who + Date.now()), { name: who })}`);
+    } else if (who && Math.random() < 0.2) {
+      toast(`Gnome: ${fill(pick(tone().check, who + Date.now()), { name: who })}`);
+    }
+  }, 350);
+}
+
+function gnomeReact(trip, packedNow) {
+  const t = Q[load().tone] || Q.cheeky;
   const before = raceFor(trip).you;
   setTimeout(() => {
     if (S.t.id !== trip.id) return;
     const x = raceFor(trip);
     if (x.r.result === 'won') return;
     const seed = `${trip.id}|${Date.now()}`;
-    if (!packedNow) { if (Math.random() < 0.25) toast(`Gnome: ${pick(tone.unpack, seed)}`); return; }
+    if (!packedNow) { if (Math.random() < 0.25) toast(`Gnome: ${pick(t.unpack, seed)}`); return; }
     const m = [[0.75, 'm75'], [0.5, 'm50'], [0.25, 'm25']].find(([v]) => before < v && x.you >= v && x.you < 1);
-    if (m) { toast(`Gnome: ${pick(tone[m[1]], seed)}`); return; }
+    if (m) { toast(`Gnome: ${pick(t[m[1]], seed)}`); return; }
     if (x.you < 1 && Math.random() < 0.2) toast(`Gnome: ${quipFor(trip, { ...x, now: Date.now() + Math.random() * 1e9 }, stateOf(x))}`);
   }, 350);
 }
@@ -261,7 +496,7 @@ function victorySheet(trip, o, isNew) {
   openSheet('You beat the gnome!', [
     h('div', { class: 'victory' }, gnomeImg('sad', o, 'xl'),
       h('p', { class: 'victory-title', text: isNew ? `${OUTFITS[o].name} unlocked!` : `${OUTFITS[o].name}: win #${load().trophies[o].wins}` }),
-      h('p', { class: 'muted', text: isNew ? 'He’s yours for the collection. Find it in Settings → Game mode.' : 'Another one for the trophy shelf.' })),
+      h('p', { class: 'muted', text: isNew ? 'He’s yours for the collection. Find it in Settings → Games.' : 'Another one for the trophy shelf.' })),
     collectionGrid(),
   ]);
 }
@@ -275,60 +510,92 @@ export function collectionGrid() {
       h('span', { class: 'muted small', text: t[k] ? (t[k].wins > 1 ? `${t[k].wins} wins` : 'Won') : `Win ${o.type === 'any other' ? 'any other' : 'a ' + o.type} trip` }))));
 }
 
-/* ================= settings ================= */
-function modePicker() {
-  const g = load();
-  return h('div', { class: 'mode-pick' }, MODES.map(([k, label, desc, soon]) =>
-    h('button', { type: 'button', class: 'mode-opt' + (g.mode === k ? ' on' : '') + (soon ? ' soon' : ''), disabled: soon ? true : null,
-      onclick: () => setPref({ mode: k }) },
-      h('span', { class: 'mode-name', text: label }), h('span', { class: 'mode-desc', text: desc }))));
+// Medal table from every trip's family race (synced with the family).
+function familyMedals() {
+  const tally = {};
+  for (const trip of S.trips) {
+    const fin = Object.entries(trip.raceFinish || {}).sort((a, b) => a[1].at - b[1].at);
+    fin.forEach(([name, f], i) => {
+      const t = tally[name] = tally[name] || { name, m: [0, 0, 0], races: 0, best: null };
+      t.races++;
+      if (i < 3) t.m[i]++;
+      const d = trip.startDate ? Math.floor((parseDate(trip.startDate).getTime() - new Date(new Date(f.at).toDateString()).getTime()) / DAYMS) : null;
+      if (d != null && d >= 0 && (t.best == null || d > t.best)) t.best = d;
+    });
+  }
+  const rows = Object.values(tally).sort((a, b) => b.m[0] - a.m[0] || b.m[1] - a.m[1] || b.m[2] - a.m[2] || a.name.localeCompare(b.name));
+  if (!rows.length) return h('p', { class: 'hint', text: 'Medals show up here after a family race: 1st, 2nd and 3rd to finish packing.' });
+  return h('div', { class: 'medal-table' }, rows.map((t) => h('div', { class: 'medal-row' },
+    h('span', { class: 'avatar sm', text: t.name.slice(0, 2).toUpperCase() }),
+    h('span', { class: 'score-name', text: t.name }),
+    h('span', { class: 'medals', text: `🥇${t.m[0]} 🥈${t.m[1]} 🥉${t.m[2]}` }),
+    h('span', { class: 'muted small', text: t.best != null && t.best > 0 ? `best: ${t.best} day${t.best > 1 ? 's' : ''} early` : '' }))));
 }
 
-function gnomeOptions(trip) {
+/* ================= settings ================= */
+function gamePicker(current, onPick) {
+  return h('div', { class: 'mode-pick' }, GAMES.map(([k, label, desc]) =>
+    h('button', { type: 'button', class: 'mode-opt' + (current === k ? ' on' : ''), onclick: () => onPick(k) },
+      h('span', { class: 'mode-name', text: label }), h('span', { class: 'mode-desc', text: desc }))));
+}
+const check = (label, on, fn, hint) => h('label', { class: 'check-line' },
+  h('input', { type: 'checkbox', checked: on, onchange: (ev) => fn(ev.target.checked) }), h('span', {}, label, hint ? h('span', { class: 'hint block', text: hint }) : null));
+
+function phoneOptions(trip, mode) {
   const g = load();
   const out = [
-    h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'Gnome speed' }),
-      segmented(Object.entries(LEVELS).map(([k, [l]]) => [k, l]), g.level, (v) => setPref({ level: v })),
-      h('span', { class: 'hint', text: `${LEVELS[g.level][0]}: ${LEVELS[g.level][1]}. Changing it restarts the race.` })),
-    h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'Gnome attitude' }),
+    h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'Gnome attitude (this phone)' }),
       segmented([['friendly', 'Friendly'], ['cheeky', 'Heckle'], ['savage', 'Savage']], g.tone, (v) => setPref({ tone: v })),
       h('span', { class: 'hint', text: { friendly: 'Cheers you on.', cheeky: 'Teases you, kid-friendly.', savage: 'Mean, with swearing. Not for the kids’ phones.' }[g.tone] || '' })),
   ];
-  if (trip) {
-    const names = [...new Set([...(trip.travelers || []), ...S.t.entries.map((e) => e.person)])].filter((n) => n && n !== 'Shared');
-    const sel = selectEl([['All', 'The whole trip'], ...names.map((n) => [n, n])], names.includes(g.playAs) ? g.playAs : 'All');
-    sel.addEventListener('change', () => setPref({ playAs: sel.value }));
-    out.push(h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'Racing with' }), sel,
-      h('span', { class: 'hint', text: 'Pick a person to race only their items.' })));
+  if (mode === 'gnome') {
+    out.push(h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'Gnome speed' }),
+      segmented(Object.entries(LEVELS).map(([k, [l]]) => [k, l]), g.level, (v) => setPref({ level: v })),
+      h('span', { class: 'hint', text: `${LEVELS[g.level][0]}: ${LEVELS[g.level][1]}. Changing it restarts the race.` })));
+    if (trip) {
+      const names = [...new Set([...(trip.travelers || []), ...S.t.entries.map((e) => e.person)])].filter((n) => n && n !== 'Shared');
+      const sel = selectEl([['All', 'The whole trip'], ...names.map((n) => [n, n])], names.includes(g.playAs) ? g.playAs : 'All');
+      sel.addEventListener('change', () => setPref({ playAs: sel.value }));
+      out.push(h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'Racing with' }), sel,
+        h('span', { class: 'hint', text: 'Pick a person to race only their items.' })));
+    }
   }
+  out.push(check('Kid mode', g.kid, (v) => setPref({ kid: v }), 'Big check boxes, stickers and a sound for every item, and a celebration at 100%.'));
   return out;
 }
 
 export function gameSheet(trip) {
   const body = h('div', { class: 'stack' });
   const draw = () => {
-    const g = load();
-    body.replaceChildren(modePicker(), ...(g.mode === 'gnome' ? gnomeOptions(trip) : []),
-      trip && g.mode === 'gnome' ? h('button', { type: 'button', class: 'btn small', onclick: () => {
+    const live = S.trips.find((t) => t.id === trip.id) || trip;
+    const mode = live.game || load().def;
+    body.replaceChildren(
+      h('p', { class: 'hint', text: 'The game for this trip. Everyone on the trip gets the same one.' }),
+      gamePicker(mode, (k) => { ctx.store.update(`trips/${trip.id}`, { game: k }); live.game = k; render(); setTimeout(draw, 0); }),
+      ...(mode !== 'none' ? phoneOptions(live, mode) : []),
+      mode === 'gnome' ? h('button', { type: 'button', class: 'btn small', onclick: () => {
         if (!confirm('Restart the race? The gnome starts from your current progress.')) return;
         delete load().races[trip.id]; save(); render(); draw();
       } }, icon('back'), 'Restart this race') : null,
-      h('h4', { class: 'shelf-head', text: 'Your gnome collection' }), collectionGrid());
+      mode === 'gnome' ? h('h4', { class: 'shelf-head', text: 'Your gnome collection' }) : null,
+      mode === 'gnome' ? collectionGrid() : null,
+      mode === 'family' ? h('h4', { class: 'shelf-head', text: 'Family medals' }) : null,
+      mode === 'family' ? familyMedals() : null);
   };
   draw();
-  openSheet('Game mode', body);
-  // Redraw the sheet after a choice changes.
-  body.addEventListener('click', (e) => { if (e.target.closest('button')) setTimeout(draw, 0); });
+  openSheet('Game', body);
+  body.addEventListener('click', (ev) => { if (ev.target.closest('.segmented button')) setTimeout(draw, 0); });
   body.addEventListener('change', () => setTimeout(draw, 0));
 }
 
 export function gameSettingsCard() {
   const g = load();
   return h('section', { class: 'card' },
-    h('div', { class: 'card-head' }, h('h3', {}, icon('star'), 'Game mode')),
-    h('p', { class: 'hint', text: 'Make packing a game. This setting is just for this device.' }),
-    modePicker(),
-    ...(g.mode === 'gnome' ? gnomeOptions(null) : []),
-    h('h4', { class: 'shelf-head', text: 'Your gnome collection' }),
-    collectionGrid());
+    h('div', { class: 'card-head' }, h('h3', {}, icon('star'), 'Games')),
+    h('p', { class: 'hint', text: 'Default game for trips where nobody has picked one. Change a trip’s game from its ••• menu.' }),
+    gamePicker(g.def, (k) => setPref({ def: k })),
+    check('Hide games on this phone', g.hide, (v) => setPref({ hide: v })),
+    ...(g.hide ? [] : phoneOptions(null, g.def === 'gnome' ? 'gnome' : 'other')),
+    h('h4', { class: 'shelf-head', text: 'Family medals' }), familyMedals(),
+    h('h4', { class: 'shelf-head', text: 'Your gnome collection' }), collectionGrid());
 }
