@@ -1,6 +1,6 @@
-# Pack List: setup guide
+# PackTogether: setup guide
 
-Pack List is a shared packing checklist that installs on your iPhone home screen. It does two things:
+PackTogether is a shared packing checklist that installs on your iPhone home screen. It does two things:
 
 - **Demo mode** (how it ships). Lists are saved on one device only. Use this to try the design.
 - **Shared mode.** You and Regan sign in, and both phones update live. It also works with no signal at the mountain or campsite and syncs when you're back online.
@@ -73,7 +73,7 @@ After either option, go back to **Authentication → Settings → Authorized dom
 
 1. Open your site's address in **Safari**. Other browsers on iPhone may not offer this option.
 2. Tap the **Share** button, then **Add to Home Screen**, then **Add**.
-3. Open **Pack List** from the home screen and sign in. Enter your name the first time so packed items show who packed them.
+3. Open **PackTogether** from the home screen and sign in. Enter your name the first time so packed items show who packed them.
 4. On the first phone, go to **Trips** and tap **Load starter lists**. Do this on one phone only.
 
 ---

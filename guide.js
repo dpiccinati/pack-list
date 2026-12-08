@@ -1,4 +1,4 @@
-// "How to use Pack List": a short guide for people new to the app.
+// "How to use PackTogether": a short guide for people new to the app.
 import { h, openSheet, btn, render } from './ui.js';
 import { icon } from './icons.js';
 import { installSheet } from './install.js';
@@ -10,7 +10,7 @@ const list = (...items) => h('ul', { class: 'guide-list' }, items.map((kids) => 
 const SECTIONS = [
   ['books', 'The big idea', () => [
     p('Your ', b('Library'), ' is everything your family ever packs, tagged with the kinds of trip it’s for (Ski, Backpacking…) and who needs it.'),
-    p('When you start a trip, Pack List builds the checklist from the Library for the trip types and travelers you pick. Fix the Library once and every future trip gets better.'),
+    p('When you start a trip, PackTogether builds the checklist from the Library for the trip types and travelers you pick. Fix the Library once and every future trip gets better.'),
     list(
       [b('Each traveler'), ': one per person (a toothbrush)'],
       [b('Shared'), ': one for the group (the tent)'],
@@ -56,14 +56,15 @@ const SECTIONS = [
     p('In ', b('Settings → Games'), ' you can change the gnome’s attitude, turn on Kid mode (stickers and sounds), or hide games on your phone.'),
   ]],
   ['phone', 'Get the app on your phone', () => [
-    p('Pack List works best from your Home Screen: full screen, and it works without a signal.'),
+    p('PackTogether works best from your Home Screen: full screen, and it works without a signal.'),
     btn('Show me how', () => installSheet(), 'small', 'phone'),
     p('To get an update, close the app completely and open it again (sometimes twice).'),
   ]],
 ];
 
 export function guideSheet() {
-  openSheet('How to use Pack List', [
+  openSheet('How to use PackTogether', [
+    h('p', { class: 'guide-tagline', text: 'Get the whole crew packed.' }),
     h('p', { class: 'hint', text: 'Tap a topic to open it.' }),
     h('div', { class: 'guide' }, SECTIONS.map(([ic, title, body], i) =>
       h('details', { class: 'guide-sec', open: i === 0 },
@@ -80,7 +81,7 @@ export function guideCard() {
   return h('section', { class: 'card install-card' },
     h('div', { class: 'install-card-row' },
       h('span', { class: 'cat-ic lg', style: '--c:var(--rust)' }, icon('help')),
-      h('div', { class: 'install-card-text' }, h('strong', { text: 'New to Pack List?' }), h('span', { class: 'muted', text: 'A 2-minute guide to how it all works.' })),
+      h('div', { class: 'install-card-text' }, h('strong', { text: 'New to PackTogether?' }), h('span', { class: 'muted', text: 'A 2-minute guide to how it all works.' })),
       h('button', { type: 'button', class: 'icon-btn small', 'aria-label': 'Hide', onclick: hide }, icon('x'))),
     btn('Read the guide', () => guideSheet(), 'primary small'));
 }

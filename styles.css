@@ -1,4 +1,4 @@
-/* Pack List: outdoorsy theme. Parchment, forest, rust and slate. */
+/* PackTogether: outdoorsy theme. Parchment, forest, rust and slate. */
 :root {
   --bg: #f2ede2;
   --bg-2: #e9e2d3;
@@ -419,6 +419,8 @@ body.has-tabs .fab { bottom: calc(var(--tabs-h) + var(--safe-b) + 16px); }
 .login-hero { text-align: center; padding: 48px 20px 8px; }
 .login-hero h1 { margin: 8px 0 4px; font: 800 38px var(--head); color: var(--forest); }
 .login-hero p { margin: 0; color: var(--muted); }
+.login-hero .tagline { margin: 0 0 6px; font: 700 18px var(--head); color: var(--rust); }
+.guide-tagline { margin: 0 0 4px; font: 700 17px var(--head); color: var(--forest); }
 .login-ic { width: 64px; height: 64px; stroke-width: 1.3; color: var(--rust); }
 .login .btn { width: 100%; margin-top: 8px; }
 

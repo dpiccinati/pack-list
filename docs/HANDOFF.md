@@ -1,14 +1,14 @@
 # Handoff: read this first
 
-Pack List is a family packing-list web app (PWA). It's live at
+PackTogether is a family packing-list web app (PWA). It's live at
 https://dpiccinati.github.io/pack-list/ from the `main` branch of
 `dpiccinati/pack-list`. Data lives in the Firebase project `pack-list-f2dfe`.
 The plan is to beta test it, then release on the App Store.
 
-**Next up:** work through `docs/PLAN.md`. David chose to do **all of it before
-beta**. Start with the name brainstorm (round 1 was asked but not answered:
-gnome puns / family / outdoorsy / plain), narrowed together with
-AskUserQuestion. Anything that needs a Mac (native wrapper, Xcode, Sign in with
+**Next up:** work through `docs/PLAN.md`. The name is decided: **PackTogether**. David chose to do **all of it before
+beta**. Tagline: "Get the whole crew packed"; App Store subtitle: "Shared
+family packing lists". The app is renamed; next is the gnome mascot.
+Anything that needs a Mac (native wrapper, Xcode, Sign in with
 Apple) waits until after beta; David is working from a Windows laptop.
 
 ## Working with David

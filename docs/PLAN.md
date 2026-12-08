@@ -1,4 +1,4 @@
-# Pack List: pre-beta plan
+# PackTogether: pre-beta plan
 
 Decided with David on 2026-12-08 after a full review of the app (new-user
 walkthrough of every screen). **Everything here ships before beta**, except
@@ -18,7 +18,16 @@ How to use this file:
 
 ---
 
-## 0. Name (first)
+## 0. Name (first): DONE 2026-12-08
+
+**Decided: PackTogether.** Shortlist was All Packed, Ready Set Pack, Roampack.
+A quick web search found no app with that exact name, but Pack With Me and
+Packy both use "Pack Together" as a feature name. David still needs to run a
+formal trademark search (USPTO) before the store listing. The app is renamed
+(title, manifest, login, guide, install and invite text, share sheet, docs);
+the URL `/pack-list/`, repo and Firebase project keep their old names on purpose.
+
+Original notes:
 
 Round 1 was asked but not answered. Directions offered (with examples):
 gnome puns (Gnomad, Pack Gnome, Gnome Alone), family / together (Kit & Kin,
@@ -296,9 +305,11 @@ Apple sign-in is required only if Google (or another social) sign-in is offered.
 
 ## 9. Brand
 
-- **Family-first copy:** login tagline (today: "Shared packing lists and trip
-  plans for your family."), manifest description, guide intro and invite
-  text. Pitch: everyone's packing list in one place, nothing forgotten.
+- **Tagline: DONE.** "Get the whole crew packed" is on the login screen (above
+  the old line) and at the top of the guide. App Store subtitle: "Shared family
+  packing lists" (for search). Runner-up: "Even the kids pack" (kid mode?).
+- **Family-first copy:** still to do in the tagline's tone: manifest
+  description, guide intro and invite text. Pitch: everyone's packing list in one place, nothing forgotten.
   Draft 2–3 options and let David pick with AskUserQuestion.
 - **Gnome as mascot:** use a gnome sprite (`gnomes/`) on the login screen and
   empty states (no trips, empty Library, nothing matches filters). App icon

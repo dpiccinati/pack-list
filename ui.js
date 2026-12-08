@@ -70,7 +70,7 @@ export function friendlyError(e) {
 // Share sheet on phones; copy to clipboard elsewhere.
 export async function shareLink(url, text) {
   if (navigator.share) {
-    try { await navigator.share({ title: 'Pack List', text, url }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+    try { await navigator.share({ title: 'PackTogether', text, url }); return; } catch (e) { if (e?.name === 'AbortError') return; }
   }
   copyText(url, 'Link copied');
 }

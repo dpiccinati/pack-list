@@ -135,7 +135,8 @@ function loginView() {
   return {
     key: 'login-' + loginMode,
     top: () => [
-      h('div', { class: 'login-hero' }, icon('mountain', 'login-ic'), h('h1', { text: 'Pack List' }),
+      h('div', { class: 'login-hero' }, icon('mountain', 'login-ic'), h('h1', { text: 'PackTogether' }),
+        h('p', { class: 'tagline', text: 'Get the whole crew packed' }),
         h('p', { text: invited ? 'You’ve been invited. Sign in or create a free account to join.' : 'Shared packing lists and trip plans for your family.' })),
       h('form', { class: 'card login', onsubmit: submit },
         h('div', { class: 'segmented full' },
@@ -146,7 +147,7 @@ function loginView() {
         err,
         h('button', { class: 'btn primary', type: 'submit' }, signup ? 'Create account' : 'Sign in'),
         signup ? null : h('button', { class: 'btn link', type: 'button', onclick: reset }, 'Forgot password?')),
-      isStandalone() ? null : h('button', { class: 'btn link install-link', type: 'button', onclick: () => installSheet() }, icon('phone'), 'How to add Pack List to your phone'),
+      isStandalone() ? null : h('button', { class: 'btn link install-link', type: 'button', onclick: () => installSheet() }, icon('phone'), 'How to add PackTogether to your phone'),
     ],
   };
 }
@@ -277,7 +278,7 @@ function pasteInviteSheet() {
 export function familyInvite() {
   if (st().mode !== 'firebase') { toast('Sharing needs an account. See SETUP.md.'); return; }
   st().createInvite({ type: 'household' })
-    .then((code) => shareLink(inviteUrl(code), inviteText('Join our family on Pack List')))
+    .then((code) => shareLink(inviteUrl(code), inviteText('Join our family on PackTogether')))
     .catch((ex) => toast(friendlyError(ex)));
 }
 
@@ -291,7 +292,7 @@ function tripsView() {
   const hello = S.user?.name && S.user.name !== 'Me' ? `Hi, ${S.user.name}` : 'Your trips';
   return {
     key: 'trips', tab: 'trips',
-    header: () => bar('Trips', { actions: [iconBtn('help', 'How to use Pack List', guideSheet), btn('New trip', () => newTripSheet(), 'primary small', 'plus')] }),
+    header: () => bar('Trips', { actions: [iconBtn('help', 'How to use PackTogether', guideSheet), btn('New trip', () => newTripSheet(), 'primary small', 'plus')] }),
     top: () => [
       // In a phone's browser, getting the app comes first; the guide after.
       installCard() || guideCard(),
@@ -481,7 +482,7 @@ function settingsView() {
 
   return {
     key: 'settings', tab: 'settings',
-    header: () => bar('Settings', { actions: [iconBtn('help', 'How to use Pack List', guideSheet)] }),
+    header: () => bar('Settings', { actions: [iconBtn('help', 'How to use PackTogether', guideSheet)] }),
     top: () => [
       h('section', { class: 'card' },
         h('div', { class: 'card-head' }, h('h3', {}, icon('people'), 'You')),
@@ -523,12 +524,12 @@ function settingsView() {
         h('div', { class: 'stack' },
           btn('Load starter lists (adds anything missing)', loadStarter),
           btn('Replace Library with latest starter lists', resetLibrary),
-          btn('How to use Pack List', () => guideSheet(), '', 'help'),
+          btn('How to use PackTogether', () => guideSheet(), '', 'help'),
           btn('How to install on a phone', () => installSheet(), '', 'phone'),
           btn('Export backup (JSON)', exportBackup),
           btn('Import backup', importBackup),
           st().mode === 'firebase' ? btn('Sign out', () => st().signOut(), 'danger') : null)),
-      h('p', { class: 'sub center', text: 'Pack List beta · Weather by Open-Meteo' }),
+      h('p', { class: 'sub center', text: 'PackTogether beta · Weather by Open-Meteo' }),
     ],
   };
 }

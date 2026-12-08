@@ -1,4 +1,4 @@
-# Pack List tests
+# PackTogether tests
 
 Browser tests that drive the app on an emulated iPhone 13 (Playwright + Chromium).
 Each script prints what it saw and ends with `errors []` when nothing broke.

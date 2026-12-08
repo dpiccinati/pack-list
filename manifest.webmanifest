@@ -1,6 +1,6 @@
 {
-  "name": "Pack List",
-  "short_name": "Pack List",
+  "name": "PackTogether",
+  "short_name": "PackTogether",
   "description": "Shared family packing checklists for ski trips, backpacking, car camping and travel.",
   "start_url": "./",
   "scope": "./",

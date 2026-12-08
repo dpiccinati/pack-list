@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Pack List security rules: family groups + shared trips.
+// PackTogether security rules: family groups + shared trips.
 //
 // - Each family's Library, templates and settings live under households/{id}
 //   and only that family's members can read or change them.

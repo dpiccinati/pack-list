@@ -27,28 +27,28 @@ function iosSteps() {
     h('ol', { class: 'install-steps' },
       step(1, 'In Safari, tap the ', b('Share'), ' button (a square with an arrow pointing up). On newer iPhones it may be inside the ', b('•••'), ' menu.'),
       step(2, 'Scroll down and tap ', b('Add to Home Screen'), ', then ', b('Add'), '.'),
-      step(3, 'Open ', b('Pack List'), ' from your Home Screen and ', b('sign in again'), ' with the same email and password. (The Home Screen app keeps its own sign-in, separate from Safari.)')),
+      step(3, 'Open ', b('PackTogether'), ' from your Home Screen and ', b('sign in again'), ' with the same email and password. (The Home Screen app keeps its own sign-in, separate from Safari.)')),
   ];
 }
 
 function androidSteps() {
   return [
-    deferred ? btn('Install Pack List', async () => { const d = deferred; deferred = null; d.prompt(); await d.userChoice.catch(() => {}); render(); }, 'primary', 'plus') : null,
+    deferred ? btn('Install PackTogether', async () => { const d = deferred; deferred = null; d.prompt(); await d.userChoice.catch(() => {}); render(); }, 'primary', 'plus') : null,
     h('ol', { class: 'install-steps' },
       step(1, 'Open this page in ', b('Chrome'), '.'),
       step(2, 'Tap the ', b('⋮'), ' menu (top right), then ', b('Install app'), ' or ', b('Add to Home screen'), '.'),
-      step(3, 'Open ', b('Pack List'), ' from your Home Screen. If it asks, sign in with the same email and password.')),
+      step(3, 'Open ', b('PackTogether'), ' from your Home Screen. If it asks, sign in with the same email and password.')),
   ];
 }
 
-export function installSheet(title = 'Add Pack List to your phone', intro = null) {
+export function installSheet(title = 'Add PackTogether to your phone', intro = null) {
   let which = isAndroid() ? 'android' : 'ios';
   const body = h('div', { class: 'install-body' });
   const draw = () => body.replaceChildren(...(which === 'ios' ? iosSteps() : androidSteps()).filter(Boolean));
   draw();
   openSheet(title, [
     intro ? h('p', { text: intro }) : null,
-    h('p', { class: 'hint', text: 'Pack List works best as an app on your Home Screen: it opens full screen and works without a signal.' }),
+    h('p', { class: 'hint', text: 'PackTogether works best as an app on your Home Screen: it opens full screen and works without a signal.' }),
     segmented([['ios', 'iPhone'], ['android', 'Android']], which, (v) => { which = v; draw(); }),
     body,
   ]);
@@ -57,7 +57,7 @@ export function installSheet(title = 'Add Pack List to your phone', intro = null
 // Shown right after someone accepts an invite in the browser.
 export function afterJoinInstall() {
   if (isStandalone() || !isPhone()) return;
-  setTimeout(() => !document.querySelector('.sheet-backdrop.open') && installSheet('You’re in! Now get the app', 'You can use Pack List right here, but it’s better as an app on your Home Screen.'), 1200);
+  setTimeout(() => !document.querySelector('.sheet-backdrop.open') && installSheet('You’re in! Now get the app', 'You can use PackTogether right here, but it’s better as an app on your Home Screen.'), 1200);
 }
 
 // Card for the Trips screen when someone is using a phone's browser.
@@ -67,10 +67,10 @@ export function installCard() {
   return h('section', { class: 'card install-card' },
     h('div', { class: 'install-card-row' },
       h('span', { class: 'cat-ic lg', style: '--c:var(--moss)' }, icon('phone')),
-      h('div', { class: 'install-card-text' }, h('strong', { text: 'Get the app' }), h('span', { class: 'muted', text: 'Add Pack List to your Home Screen.' })),
+      h('div', { class: 'install-card-text' }, h('strong', { text: 'Get the app' }), h('span', { class: 'muted', text: 'Add PackTogether to your Home Screen.' })),
       h('button', { type: 'button', class: 'icon-btn small', 'aria-label': 'Hide', onclick: () => { localStorage.setItem(DISMISS, '1'); render(); } }, icon('x'))),
     btn('Show me how', () => installSheet(), 'primary small'));
 }
 
 // Text that goes along with an invite link.
-export const inviteText = (what) => `${what}\n\nOpen the link in Safari (iPhone) or Chrome (Android) and create a free account. Then add Pack List to your Home Screen; the app shows you how.`;
+export const inviteText = (what) => `${what}\n\nOpen the link in Safari (iPhone) or Chrome (Android) and create a free account. Then add PackTogether to your Home Screen; the app shows you how.`;

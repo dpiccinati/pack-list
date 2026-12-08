@@ -1041,7 +1041,7 @@ export function shareTripSheet(trip) {
       if (!trip.familyNames?.[myKey]) st().update(`trips/${trip.id}`, { [`familyNames.${myKey}`]: myKey === st().me ? S.user.name : S.household?.name || 'Your family' });
       const code = await st().createInvite({ type: 'trip', tripId: trip.id, tripName: trip.name, personal: solo });
       status.textContent = solo ? 'Only the person who opens this link joins. Their family doesn’t see the trip.' : 'Anyone with this link can join the trip with their family.';
-      shareLink(inviteUrl(code), inviteText(`Join ${solo ? 'my' : 'our'} “${trip.name}” trip on Pack List`));
+      shareLink(inviteUrl(code), inviteText(`Join ${solo ? 'my' : 'our'} “${trip.name}” trip on PackTogether`));
     } catch (ex) { status.textContent = friendlyError(ex); }
   };
   openSheet(solo ? 'Invite people' : 'Share trip', [
