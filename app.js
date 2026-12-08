@@ -7,6 +7,7 @@ import {
 import { icon, categoryIcon, catColor, typeTheme, TOPO, setCategoryIcons } from './icons.js';
 import { syncTrip, tripView, tripCard, newTripSheet } from './trip.js';
 import { categoriesSheet } from './categories.js';
+import { gameSettingsCard } from './game.js';
 
 const WHO = {
   each: 'Each person', adults: 'Adults only', kids: 'Kids only', shared: 'Shared (one for the group)',
@@ -332,6 +333,7 @@ function settingsView() {
           await st().setName(n); S.user = { ...S.user, name: n }; toast('Name saved'); render();
         })),
         h('p', { class: 'hint', text: 'Shown as “packed by” on items you check off.' })),
+      gameSettingsCard(),
       h('section', { class: 'card' },
         h('div', { class: 'card-head' }, h('h3', {}, icon('people'), 'People')),
         h('p', { class: 'hint', text: 'Kids get “Kids only” items and pets get pet items (dog, cat or other pet). Everyone else counts as an adult.' }),
