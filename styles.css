@@ -473,3 +473,12 @@ body.has-tabs .fab { bottom: calc(var(--tabs-h) + var(--safe-b) + 16px); }
 .avatar.pet { display: grid; place-items: center; background: var(--ochre); color: #fff; }
 .avatar.pet .ic { width: 15px; height: 15px; }
 .traveler-picker .add-line select { flex: none; width: auto; }
+
+/* add a person or pet */
+.add-person { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.add-person > input { border: 1.5px solid var(--line); background: var(--bg); border-radius: 12px; padding: 10px 12px; font-size: 16px; min-height: 44px; }
+.add-person-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.kind-input { display: flex; gap: 8px; align-items: center; flex: 1; min-width: 0; }
+.kind-input .segmented { flex: 1; }
+.kind-input select { flex: none; width: auto; border: 1.5px solid var(--line); background: var(--bg); border-radius: 10px; padding: 7px 8px; font-size: 15px; }
+.kind-input select[hidden] { display: none; }

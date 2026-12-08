@@ -1,7 +1,7 @@
 import { createStore } from './store.js';
 import { STARTER_SETTINGS, STARTER_ITEMS } from './starter-data.js';
 import {
-  S, ctx, render, $, h, lc, toast, friendlyError, catIndex, byName, shareLink, inviteUrl, KINDS, isPetKind,
+  S, ctx, render, $, h, lc, toast, friendlyError, catIndex, byName, shareLink, inviteUrl, KINDS, kindInput, isPetKind,
   btn, iconBtn, field, selectEl, textInput, chipRow, chipPicker, openSheet, menuSheet, bar, fab,
 } from './ui.js';
 import { icon, categoryIcon, catColor, typeTheme, TOPO } from './icons.js';
@@ -463,12 +463,12 @@ function settingsView() {
       h('div', { class: 'add-line' }, add, btn('Add', doAdd)));
   };
 
-  const newPerson = textInput('', 'Name');
-  const newKind = selectEl(KINDS, 'adult');
+  const newPerson = textInput('', 'Name of a person or pet');
+  const newKind = kindInput();
   const addPerson = () => {
     const n = newPerson.value.trim();
     if (!n || s.people.some((p) => p.name === n)) return;
-    saveSettings({ people: [...s.people, { name: n, kind: newKind.value }] });
+    saveSettings({ people: [...s.people, { name: n, kind: newKind.getValue() }] });
     newPerson.value = '';
   };
 
@@ -504,7 +504,7 @@ function settingsView() {
             return sel;
           })(),
           iconBtn('trash', 'Remove ' + p.name, () => { if (confirm(`Remove ${p.name}? Existing trip items keep the name.`)) saveSettings({ people: s.people.filter((_, j) => j !== i) }); }, 'small')))),
-        h('div', { class: 'add-line' }, newPerson, newKind, btn('Add', addPerson))),
+        h('div', { class: 'add-person' }, newPerson, h('div', { class: 'add-person-row' }, newKind, btn('Add', addPerson, '', 'plus')))),
       h('section', { class: 'card' },
         h('div', { class: 'card-head' }, h('h3', {}, icon('list'), 'Categories')),
         h('p', { class: 'hint', text: `${s.categories.length} categories. Add, rename, reorder or delete them.` }),

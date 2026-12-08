@@ -1,6 +1,6 @@
 // Everything inside a single trip: overview, packing, plan, bookings, notes and files.
 import {
-  S, ctx, render, emptyTrip, h, lc, toast, friendlyError, copyText, people, kindOf, KINDS, isPet, humans, catIndex, personIndex, myName, initials,
+  S, ctx, render, emptyTrip, h, lc, toast, friendlyError, copyText, people, kindOf, KINDS, kindInput, isPet, humans, catIndex, personIndex, myName, initials,
   btn, iconBtn, field, selectEl, textInput, textArea, chipRow, chipPicker, segmented, openSheet, menuSheet, ring, shareLink, inviteUrl,
   todayStr, addDays, daysBetween, fmtDay, fmtRange, fmtTime, fmtWhen, countdown, uid, bar, fab,
 } from './ui.js';
@@ -80,9 +80,7 @@ function travelerPicker(selected, onChange, extra = []) {
   // extra: travelers already on a shared trip from another family
   const pick = chipPicker([...new Set([...people().map((p) => p.name), ...extra])], selected, onChange, travelerIcon);
   const name = textInput('', 'Add a person or pet');
-  const kind = selectEl(KINDS, 'adult');
-  kind.getValue = () => kind.value;
-  kind.setAttribute('aria-label', 'Adult, kid or pet');
+  const kind = kindInput();
   const add = () => {
     const n = name.value.trim();
     if (!n) { name.focus(); return; }
@@ -93,7 +91,7 @@ function travelerPicker(selected, onChange, extra = []) {
     name.value = '';
   };
   name.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); add(); } });
-  const el = h('div', { class: 'traveler-picker' }, pick, h('div', { class: 'add-line tight' }, name, kind, btn('Add', add, '', 'plus')));
+  const el = h('div', { class: 'traveler-picker' }, pick, h('div', { class: 'add-person' }, name, h('div', { class: 'add-person-row' }, kind, btn('Add', add, '', 'plus'))));
   el.getValue = () => pick.getValue();
   el.setValue = (v) => pick.setValue(v);
   return el;
