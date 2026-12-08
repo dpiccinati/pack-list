@@ -1,6 +1,6 @@
 // Offline support: serves the app from cache, refreshing it in the background.
 // Bump VERSION whenever you deploy changes so phones pick them up.
-const VERSION = 'pack-list-v9j';
+const VERSION = 'pack-list-v9l';
 const SHELL = [
   './', './index.html', './styles.css', './app.js', './store.js', './starter-data.js', './ui.js', './trip.js', './icons.js', './weather.js', './categories.js', './game.js',
   './firebase-config.js', './vendor/firebase.js', './manifest.webmanifest', './icons/icon-192.png', './icons/apple-touch-icon.png', './icons/icon.svg',
