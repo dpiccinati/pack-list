@@ -76,6 +76,17 @@ export const KINDS = [['adult', 'Adult'], ['kid', 'Kid'], ['dog', 'Dog'], ['cat'
 export const isPetKind = (k) => k === 'dog' || k === 'cat' || k === 'pet';
 export const isPet = (name) => isPetKind(kindOf(name));
 export const humans = (names) => (names || []).filter((n) => !isPet(n));
+// Adult / Kid / Pet switch; picking Pet shows the kind of pet.
+// getValue() returns adult, kid, dog, cat or pet.
+export function kindInput(value = 'adult') {
+  const petType = selectEl([['dog', 'Dog'], ['cat', 'Cat'], ['pet', 'Other pet']], isPetKind(value) ? value : 'dog');
+  petType.setAttribute('aria-label', 'Kind of pet');
+  const sw = segmented([['adult', 'Adult'], ['kid', 'Kid'], ['pet', 'Pet']], isPetKind(value) ? 'pet' : value, (v) => { petType.hidden = v !== 'pet'; });
+  petType.hidden = !isPetKind(value);
+  const el = h('div', { class: 'kind-input' }, sw, petType);
+  el.getValue = () => (sw.getValue() === 'pet' ? petType.value : sw.getValue());
+  return el;
+}
 export const catIndex = (c) => { const i = (S.settings?.categories || []).indexOf(c); return i < 0 ? 999 : i; };
 export const personIndex = (p) => {
   if (p === 'Shared') return -1;
@@ -130,10 +141,11 @@ export function chipPicker(options, selected, onChange, iconFor) {
 
 export function segmented(options, value, onChange) {
   let cur = value;
-  const wrap = h('div', { class: 'segmented' });
-  const draw = () => wrap.replaceChildren(...options.map(([v, label]) =>
-    h('button', { type: 'button', class: cur === v ? 'on' : '', onclick: () => { cur = v; draw(); onChange?.(v); } }, label)));
-  draw();
+  // Buttons stay in place and only their state changes (see chipPicker).
+  const wrap = h('div', { class: 'segmented' }, options.map(([v, label]) =>
+    h('button', { type: 'button', 'data-value': v, onclick: () => { cur = v; sync(); onChange?.(v); } }, label)));
+  const sync = () => wrap.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.value === cur));
+  sync();
   wrap.getValue = () => cur;
   return wrap;
 }
