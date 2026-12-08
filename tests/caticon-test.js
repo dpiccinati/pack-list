@@ -16,7 +16,7 @@ const SS = require('path').join(__dirname, 'out', 'ci-');
   await p.click('button:has-text("Skip for now")'); await p.waitForTimeout(800);
   await p.click('text=New trip'); await p.waitForTimeout(700);
   await p.fill('.sheet input[placeholder="e.g. Tahoe ski week"]', 'Tahoe');
-  await p.fill('.sheet input[placeholder="Street, city (optional)"]', '1234 Pine Ave, Truckee, CA');
+  await p.fill('.sheet input[placeholder="Town or address, e.g. Truckee"]', '1234 Pine Ave, Truckee, CA');
   await p.locator('.sheet .chip:text-is("Ski")').tap();
   await p.waitForTimeout(300); await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(900);
   await p.click('[aria-label="Trip options"]'); await p.click('.menu-item:has-text("Manage categories")'); await p.waitForTimeout(500);

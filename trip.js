@@ -264,7 +264,7 @@ function weatherCard(trip) {
   if (!trip.place) {
     return h('section', { class: 'card' }, cardHead('sun', 'Weather'),
       h('p', { class: 'muted', text: trip.destination ? 'Pick the exact place to see the forecast.' : 'Add a destination to see the forecast.' }),
-      btn(trip.destination ? 'Find location' : 'Add destination', () => editTripSheet(trip), 'small', 'pin'));
+      btn(trip.destination ? 'Set weather location' : 'Add where you’re going', () => editTripSheet(trip), 'small', 'pin'));
   }
   const w = getForecast(trip.place, render);
   const head = cardHead('sun', 'Weather', h('span', { class: 'card-sub', text: trip.place.label }));
@@ -1205,38 +1205,57 @@ function syncListWithTrip(trip) {
   toast(parts.length ? `Checklist updated: ${parts.join(', ')} items` : 'Checklist already matches this trip');
 }
 
-function destinationField(initialDest, initialPlace) {
-  const dest = textInput(initialDest, 'e.g. Truckee');
-  let place = initialPlace || null;
-  let touched = false;
+// One "Where" field: a town sets the weather; a street address also gives
+// directions. Typing searches for the weather location on its own (pick
+// another match if the first is wrong).
+const looksLikeAddress = (s) => /\d/.test(s.split(',')[0]);
+const townOf = (s) => { const parts = s.split(',').map((x) => x.trim()).filter(Boolean); return parts.find((x) => !/\d/.test(x)) || parts[0] || ''; };
+function whereField(trip = {}) {
+  const initial = trip.address || trip.destination || '';
+  const input = textInput(initial, 'Town or address, e.g. Truckee');
+  input.autocomplete = 'off';
+  let place = trip.place || null;
+  let timer = 0, seq = 0;
   const info = h('div', { class: 'place-pick' });
-  const show = () => info.replaceChildren(place
-    ? h('span', { class: 'hint' }, icon('pin'), `Weather location: ${place.label}`)
-    : h('span', { class: 'hint', text: 'Tap Find to set the weather location.' }));
-  const find = async () => {
-    const q = dest.value.split(',')[0].trim();
-    if (!q) return;
-    info.replaceChildren(h('span', { class: 'hint', text: 'Searching…' }));
+  const hint = (text) => h('span', { class: 'hint', text });
+  const show = (choices = []) => info.replaceChildren(
+    place ? h('span', { class: 'hint' }, icon('pin'), `Weather for ${place.label}`) : hint('A town sets the weather. A street address also gives directions.'),
+    choices.length > 1 ? h('div', { class: 'chip-row wrap' }, choices.map((p) =>
+      h('button', { type: 'button', class: 'chip' + (place && p.lat === place.lat && p.lon === place.lon ? ' on' : ''), onclick: () => { place = p; show(choices); } }, icon('pin'), p.label))) : null);
+  const search = async () => {
+    const q = townOf(input.value);
+    const my = ++seq;
+    if (!q) { place = null; show(); return; }
     try {
       const r = await geocode(q);
-      if (!r.length) { info.replaceChildren(h('span', { class: 'hint', text: 'No matches. Try the nearest town name.' })); return; }
-      info.replaceChildren(h('span', { class: 'hint', text: 'Pick the right one:' }), h('div', { class: 'chip-row wrap' },
-        r.map((p) => h('button', { type: 'button', class: 'chip', onclick: () => { place = p; touched = true; show(); } }, icon('pin'), p.label))));
+      if (my !== seq) return;
+      place = r[0] || null;
+      if (!r.length) { info.replaceChildren(hint('No weather location found. Add the nearest town, e.g. “12 Pine Ave, Truckee”.')); return; }
+      show(r);
     } catch {
-      info.replaceChildren(h('span', { class: 'hint', text: 'Place search is unavailable right now.' }));
+      if (my === seq) info.replaceChildren(hint('Place search is unavailable right now. The weather will be found later.'));
     }
   };
-  dest.addEventListener('input', () => { if (!touched) place = null; });
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    place = null;
+    info.replaceChildren(hint(input.value.trim() ? 'Finding the weather location…' : ''));
+    timer = setTimeout(search, 600);
+  });
   show();
-  const el = h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'Destination' }),
-    h('div', { class: 'add-line tight' }, dest, btn('Find', find, '', 'search')), info);
-  return { el, get: () => ({ destination: dest.value.trim(), place }) };
+  const el = h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'Where' }), input, info);
+  const get = () => {
+    const v = input.value.trim();
+    if (v === initial) return { destination: trip.destination || '', address: trip.address || '', place };
+    if (looksLikeAddress(v)) return { destination: place?.name || townOf(v), address: v, place };
+    return { destination: v, address: '', place };
+  };
+  return { el, get };
 }
 
 export function editTripSheet(trip) {
   const name = textInput(trip.name);
-  const dest = destinationField(trip.destination, trip.place);
-  const address = textInput(trip.address || '', 'Street, city (rental, campsite, trailhead)');
+  const dest = whereField(trip);
   const addressLabel = textInput(trip.addressLabel || '', 'e.g. Cabin, Trailhead');
   const start = textInput(trip.startDate, '', 'date');
   const end = textInput(trip.endDate, '', 'date');
@@ -1253,7 +1272,7 @@ export function editTripSheet(trip) {
     if (end.value && start.value && end.value < start.value) { toast('The end date is before the start date.'); return; }
     const patch = {
       name: name.value.trim() || trip.name, destination: d.destination, place: d.place || null,
-      address: address.value.trim(), addressLabel: addressLabel.value.trim(),
+      address: d.address, addressLabel: addressLabel.value.trim(),
       startDate: start.value || '', endDate: end.value || '', tripTypes: types.getValue(), travelers: travelers.getValue(),
     };
     const same = (a, b) => [...(a || [])].sort().join('|') === [...(b || [])].sort().join('|');
@@ -1265,7 +1284,7 @@ export function editTripSheet(trip) {
   };
   const close = openSheet('Edit trip', [
     field('Trip name', name), dest.el,
-    field('Address', address, 'Tap it on the trip’s Overview for directions.'), field('Address name (optional)', addressLabel),
+    field('Name for the address (optional)', addressLabel, 'Shown on the Overview, e.g. Cabin.'),
     h('div', { class: 'two' }, field('Start', start), field('End', end)),
     field('Trip type(s)', types), field('Travelers', travelers), scope,
     h('p', { class: 'hint', text: 'Adding a traveler or trip type adds their items from the Library. Swapping one traveler for another offers to hand over their items.' }),
@@ -1302,13 +1321,12 @@ function saveTemplateSheet(trip) {
 export function newTripSheet(preset = {}) {
   const set = S.settings;
   const name = textInput(preset.name, 'e.g. Tahoe ski week');
-  const dest = destinationField('', null);
-  const address = textInput('', 'Street, city (optional)');
+  const dest = whereField();
   const start = textInput('', '', 'date');
   const end = textInput('', '', 'date');
   const preview = h('p', { class: 'hint strong' });
   const tpls = [...S.templates].sort((a, b) => a.name.localeCompare(b.name));
-  const src = selectEl([['library', 'Library items for the trip types below'], ...tpls.map((t) => ['tpl:' + t.id, 'Template: ' + t.name])],
+  const src = selectEl([['library', 'Library items for these trip types'], ...tpls.map((t) => ['tpl:' + t.id, 'Template: ' + t.name])],
     preset.templateId ? 'tpl:' + preset.templateId : 'library');
   const types = chipPicker(set.tripTypes, preset.tripTypes || [], () => upd(), (t) => typeTheme(t).icon);
   const travelers = travelerPicker(preset.travelers || set.people.map((p) => p.name), () => upd());
@@ -1344,7 +1362,7 @@ export function newTripSheet(preset = {}) {
     const d = dest.get();
     const id = st().add('trips', {
       name: name.value.trim(), destination: d.destination, place: d.place || null,
-      address: address.value.trim(),
+      address: d.address,
       startDate: start.value || '', endDate: end.value || start.value || '',
       tripTypes: types.getValue(), travelers: travelers.getValue(), bags,
       stats: { total: entries.length, packed: 0 }, createdAt: Date.now(),
@@ -1358,7 +1376,6 @@ export function newTripSheet(preset = {}) {
   };
   const close = openSheet('New trip', [
     field('Trip name', name), scope, dest.el,
-    field('Address', address, 'The rental, campsite or trailhead. Tap it later for directions.'),
     h('div', { class: 'two' }, field('Start', start), field('End', end)),
     field('Trip type(s)', types), field('Travelers', travelers), ownBag,
     field('Build the checklist from', src), preview,

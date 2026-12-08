@@ -162,7 +162,9 @@ New test: `tests/pack-test.js`.
 - **Done when:** a 4-person ski trip from the starter Library is noticeably
   shorter than today's 166 items; David gets the cut list.
 
-## 3. New trip form
+## 3. New trip form: DONE 2026-12-08
+
+Built: `whereField()` in `trip.js` replaces Destination + Find + Address on the New trip and Edit trip sheets. Typing searches for the weather location automatically (0.6 s after you stop typing); other matches show as chips. A street address (digits in the first part) is saved as `address` with its town as `destination`; a plain place name is saved as `destination`. Existing trips keep both fields until the Where text is edited. The checklist source now says "Library items for these trip types".
 
 David chose **just fix the confusing bits** (keep the other fields).
 
