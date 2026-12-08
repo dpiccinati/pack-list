@@ -1,54 +1,312 @@
-# Pack List: pre-beta update plan (decided 2026-12-08)
+# Pack List: pre-beta plan
 
-Everything below ships before beta, except items marked "after beta" (they need a Mac). David works from a Windows laptop.
+Decided with David on 2026-12-08 after a full review of the app (new-user
+walkthrough of every screen). **Everything here ships before beta**, except
+items marked *after beta* (they need a Mac). David works from a Windows laptop.
 
-## Onboarding
-- [ ] Auto-load starter lists on sign-up
-- [ ] Silent family group ("<Name>'s family"); "Join a family" becomes a small link
-- [ ] "Who travels with you?" step (people / kids / pets) after sign-up
+How to use this file:
+- Each item says **why**, **how** (where in the code, what to build) and
+  **done when** (what to check before ticking it off).
+- Work top to bottom unless David says otherwise. Commit and push after each
+  section, with `VERSION` bumped in `sw.js` (see `docs/HANDOFF.md`).
+- Anything marked **Ask David** is a decision that hasn't been made yet: ask with
+  AskUserQuestion instead of guessing.
+- Rules changes: David publishes them by hand. Publish **before** pushing code
+  that needs them, and give him the steps.
+- Run the tests in `tests/` after each section, and update any test the change
+  breaks on purpose. `tests/tour.js` screenshots the whole new-user path.
 
-## Packing
-- [ ] Pack tab: one row of person chips + a Filter button (search, category, status, grouping in a sheet)
-- [ ] Merge duplicate per-person rows into one row with a check chip per person
-- [ ] Pack tab opens on "My list" (signed-in person); Everyone one tap away
-- [ ] Trim starter library (~120 items, my judgment)
+---
 
-## New trip
-- [ ] Keep fields; merge Destination + Address into one location field; fix "trip types below" wording
+## 0. Name (first)
 
-## Navigation and menus
-- [ ] Remove floating + on Trips and Library (header buttons stay; "Plan a trip" only in empty state)
-- [ ] Templates out of tab bar: section in Library + "Start from template" on New trip
-- [ ] Trip ••• menu: drop duplicate Manage categories; rename "Update checklist…" → "Refresh list from Library"
-- [ ] Games settings on their own screen (Settings shows one row)
-- [ ] Merge Plan + Bookings into one "Itinerary" tab (5 tabs → 4)
+Round 1 was asked but not answered. Directions offered (with examples):
+gnome puns (Gnomad, Pack Gnome, Gnome Alone), family / together (Kit & Kin,
+Packed Together, FamPack, All Packed), outdoorsy (Trailkit, Basecamp Pack,
+Pack Out, Summit List), plain (Ready Set Pack, Nothing Forgotten, Packwise).
 
-## Polish
-- [ ] Text: "about 150" vs 200; "Joining your partner's family?" → neutral
-- [ ] Hide empty Directions card on Overview
-- [ ] Toast overlapping buttons
-- [ ] Review dark mode and empty states
+- Narrow down in rounds with AskUserQuestion, as David asked.
+- Say clearly that nothing has been checked for trademarks or App Store
+  availability; David has to verify finalists.
+- **Don't rename anything in the app until David confirms a final name.** Then
+  update `manifest.webmanifest` (name, short_name), `index.html` `<title>`,
+  the login screen, the guide, invite text in `install.js`, and docs.
 
-## Games
-- [ ] Keep all modes (beta decides)
-- [ ] Savage attitude = hidden opt-in with "Contains swearing" confirmation
+## 1. Onboarding
 
-## New features
-- [ ] Weather suggestions (rain → rain gear, freezing → warm layers; one tap adds)
-- [ ] Packing reminders (pack tonight / before you leave; limited on iPhone web app)
-- [ ] Quantity by trip length (socks, underwear…)
-- [ ] Start from last trip (copy a past trip's list)
+New users currently: create account → "Start a family group" screen → tap
+"Load starter lists" → find Settings to add people → New trip.
 
-## Store prep
-- [ ] Delete account in Settings (now)
-- [ ] Privacy policy page (now; David reviews before publishing)
-- [ ] Native wrapper (Capacitor), after beta
-- [ ] Sign in with Apple/Google, after beta
+### 1a. Auto-load starter lists
+- **How:** when a brand-new family's settings are created (`app.js`, the branch
+  that calls `st().set('meta/settings', { ...STARTER_SETTINGS, people: [...] })`),
+  also add `STARTER_ITEMS` to `items`. Only for new families, never for existing
+  ones. Remove the "Start with the starter lists?" card from Trips. Keep
+  "Load starter lists (adds anything missing)" in Settings → Data.
+- **Done when:** a new account has a full Library with no extra tap, and an
+  existing account's Library is unchanged.
 
-## Brand
-- [ ] Name brainstorm, narrowed together via AskUserQuestion (round 1 asked, not answered: gnome puns / family / outdoorsy / plain)
-- [ ] Family-first tagline and copy
-- [ ] Gnome as mascot (login, empty states, app icon concepts)
+### 1b. Silent family group
+- **How:** in `resolveProfile()` / `familySetupView()` (`app.js`): when a signed-in
+  user has no profile, no pending family invite, and isn't one of the two
+  original-family emails (the `claimLegacy()` attempt fails), create
+  "<Name>'s family" automatically with `st().createHousehold()` instead of
+  showing the setup screen. Keep joining possible: a small "Joining someone's
+  family? Paste an invite" link (Trips footer already has "Join with an invite
+  link"; make sure it can join a *family*, not only a trip). Family name stays
+  editable in Settings → Your family → Rename.
+- **Careful:** the original family's two emails must still land in the
+  `family` household (claimLegacy runs first). An invite link opened before
+  sign-up must still join that family, not create a new one.
+- **Done when:** a new user goes from Create account straight to the next step;
+  `share-test.js` and `justme-test.js` still pass (update them: they currently
+  expect the "Start a family group" screen for Kyle).
 
-## Housekeeping
-- [ ] Update SETUP.md (it says the app can't create accounts; family groups and invites changed setup)
+### 1c. "Who travels with you?" step
+- **Why:** people are needed for per-person lists, and today they're buried in
+  Settings.
+- **How:** right after a new family is created, show one screen: you (prefilled
+  with the user's name), plus "Add a person or pet" with the Adult / Kid / Pet
+  choice (reuse the add-person controls from Settings → Travelers), and a
+  "Done" / "Skip for now" button. Saves to `meta/settings.people`.
+  Not shown to people who join an existing family.
+- **Done when:** after sign-up, a new user can add their family in one place and
+  the New trip sheet shows them as travelers.
+
+## 2. Packing
+
+### 2a. Pack tab: person chips + one Filter button
+- **Why:** search, person chips, category chips, status chips, the
+  Category/Person/Bag switch and two buttons take ~45% of the screen before the
+  first item (`packTab()` in `trip.js`).
+- **How:** keep visible: the progress strip, one row of person chips
+  (Everyone / each person / Shared), and a **Filter** button (show a count badge
+  when filters are active, e.g. "Filter · 2"). Move into a Filter sheet:
+  search, categories (multi-select), status (All / To pack / To buy / Packed),
+  group by (Category / Person / Bag), Manage bags, and the bulk actions
+  ("Mark shown items packed" etc.). Keep the filter state in `S.f` as today.
+- **Done when:** the first item is visible in the top half of an iPhone 13
+  screen; every filter still works from the sheet.
+
+### 2b. Merge duplicate per-person rows
+- **Why:** grouped by category, "Lift tickets" appears once per person.
+- **How:** when grouping by category or bag and more than one person is shown,
+  render items with the same name and category as **one row** with a small
+  check chip per person (e.g. `Lift tickets  [Alex ✓] [Sam] [Mia]`). Tapping a
+  chip packs/unpacks that person's entry (entries stay separate in Firestore;
+  this is display only). The row counts as packed when all its chips are.
+  Grouped by person, or with one person selected, show normal rows.
+  Make sure the game hooks still fire per entry (`onCheck` in `game.js`), and
+  claim buttons / To-buy pills still work.
+- **Done when:** a 4-person trip shows each shared-name item once in category
+  view; packing via chips updates progress, the person bars on Overview, and
+  the race.
+
+### 2c. Pack tab opens on "My list"
+- **How:** when opening a trip's Pack tab, preselect the signed-in user's
+  traveler name in the person chips if they're a traveler on the trip
+  (match `S.user.name` to a person in `people()`); otherwise Everyone. Only on
+  first open per trip per session, so a chosen filter isn't reset while
+  switching tabs. Shared items: **Ask David** whether "My list" should also
+  include Shared items (suggest yes, since they're everyone's job).
+- **Done when:** David opening a family trip sees his items first; one tap on
+  Everyone shows all.
+
+### 2d. Trim the starter library
+- **How:** edit `starter-data.js` from 200 to roughly 120 items, using judgment
+  (David said "just trim it"). Cut niche or duplicate items and merge
+  near-duplicates; keep the essentials for each trip type, plus the
+  "Before You Leave" tasks. Report what was cut in the commit message and to
+  David afterward. Existing Libraries aren't affected (only new families and
+  "Load starter lists").
+- **Done when:** a 4-person ski trip from the starter Library is noticeably
+  shorter than today's 166 items; David gets the cut list.
+
+## 3. New trip form
+
+David chose **just fix the confusing bits** (keep the other fields).
+
+- **Merge the two location fields:** today there's Destination (+ a "Find"
+  button that sets the weather location) and a separate Address. Make one
+  "Where" field. Typing a place searches automatically (debounced geocode,
+  pick from the results) to set the weather; a street address still works for
+  directions. Check `destinationField()` and `editTripSheet()` in `trip.js` for
+  how `destination`, `place` and `address` are stored. Keep existing trips
+  working (they may have both).
+- **Fix "Library items for the trip types below"**: the trip types are *above*
+  this dropdown. Reword (e.g. "Library items for these trip types") or move
+  the dropdown above the trip types.
+- **Done when:** one location field sets both weather and directions; the
+  wording matches the layout; the Edit trip sheet matches.
+
+## 4. Navigation and menus
+
+### 4a. Remove duplicate add buttons
+- Trips: remove the floating + (`fab` in `tripsView`); keep "New trip" in the
+  header; "Plan a trip" only in the empty state.
+- Library: remove the floating +; keep "Add" in the header.
+- Keep the floating + inside a trip's tabs (it's the only add button there).
+
+### 4b. Templates out of the tab bar
+- Tab bar becomes Trips, Library, Settings.
+- Show saved templates as a section in Library (with Rename / Delete /
+  "Start a trip from this").
+- New trip already has "Build the checklist from: Template …"; keep it.
+- Update the guide (`guide.js`) and anything linking to `#/templates`
+  (make the old route redirect to Library).
+
+### 4c. Trip ••• menu
+- Remove "Manage categories" (it's also in Settings and the Edit trip sheet).
+- Rename "Update checklist for travelers & trip types" to
+  "Refresh list from Library".
+
+### 4d. Games settings on their own screen
+- Settings shows one "Games" row (with the current default, e.g. "Games · Off").
+  It opens a page or sheet with everything in today's Games card
+  (`gameSettingsCard()` in `game.js`): default game, hide on this phone,
+  attitude, Kid mode, family medals, gnome collection.
+
+### 4e. Merge Plan + Bookings into "Itinerary"
+- Trip tabs go from 5 to 4: Overview, Pack, Itinerary, Notes.
+- The Plan tab already shows bookings on its day-by-day timeline
+  (`tripEvents()` includes bookings). Itinerary = that timeline plus a
+  "Reservations" list (today's booking cards) below or as a toggle at the top.
+- The + button offers "Add booking" (with the type chips from today's empty
+  Bookings screen) or "Add plan".
+- Old links `#/trip/<id>/plan` and `#/trip/<id>/bookings` must open Itinerary.
+- Update the guide and the Overview "Full plan" link.
+- **Done when:** everything reachable from the old two tabs is reachable from
+  Itinerary; addresses, phone and email links still work.
+
+## 5. Polish
+
+- **Text:**
+  - The starter card says "about 150" but loads 200 (the card is removed by
+    1a; check any other mention matches the trimmed count).
+  - "Joining your partner's family?" → neutral, e.g. "Joining someone's family?"
+- **Hide the empty Directions card:** `placesCard()` in `trip.js` shows an
+  "Add address" card when no address exists. Hide it then (address can still
+  be added from Edit trip).
+- **Toast overlap:** the toast ("Loaded 200 starter items") covered the
+  "Plan a trip" button. Position toasts so they don't cover buttons (e.g. above
+  the tab bar with no overlap, or top of screen). `.toast` is in `styles.css`.
+- **Dark mode and empty states:** not reviewed in detail yet. Screenshot every
+  screen in dark mode (`node tour.js dark` takes `light`/`dark` as an argument)
+  plus empty Plan / Itinerary / Notes, and fix anything hard to read.
+
+## 6. Games
+
+- Keep all modes for now; beta testers decide.
+- **Savage attitude becomes a hidden opt-in:** in Games settings, show Friendly
+  and Heckle. Savage appears only after an explicit step (e.g. "Show more
+  attitudes" → confirm "Savage swears (no slurs or sexual content). Turn it
+  on?"). Existing phones that already picked Savage keep it.
+- **Why:** I believe frequent profanity raises the App Store age rating (verify
+  with Apple's age-rating questions), which clashes with Kid mode and family
+  positioning.
+
+## 7. New features
+
+### 7a. Weather suggestions
+- **How:** the forecast is already loaded for the trip (`forecastFor()`,
+  `weather.js` daily data: weather code, max/min temp, precipitation
+  probability, snowfall). On Overview (and/or the top of Pack), show
+  suggestions such as: rain chance ≥ 50% on any trip day → rain jackets /
+  umbrella; low below freezing → warm layers, gloves, hat; high above ~85°F →
+  sunscreen, sun hats, water bottles; snow → snow gear. One tap adds the items
+  (for each traveler or Shared as appropriate), skipping anything already on
+  the list. Dismissible per trip.
+- Thresholds above are suggestions: confirm with David. Forecasts only exist
+  ~7–16 days out; say so in the UI when the trip is further away.
+- **Done when:** a rainy, cold forecast produces sensible suggestions that add
+  correctly and don't duplicate existing items.
+
+### 7b. Packing reminders
+- **Limits to explain to David first:** real push notifications on iPhone need
+  the app installed to the Home Screen and a server to send them (likely
+  Firebase Cloud Messaging plus a scheduled Cloud Function, which I believe
+  needs Firebase's paid Blaze plan; verify current pricing). Some of that may
+  be easier after the native wrapper.
+- **Ask David** which to do before beta:
+  1. In-app reminders only (a banner when you open the app: "Pack tonight:
+     you leave in 2 days", "Before you leave" checklist on departure day).
+  2. "Add to calendar" for the trip (an .ics file with reminder alarms): works
+     on any phone with no server.
+  3. Real push notifications (server work, possible cost).
+- Suggest 1 + 2 before beta, 3 after.
+
+### 7c. Quantity by trip length
+- **How:** let Library items have a per-day quantity (e.g. socks: 1 per day,
+  max 7; underwear: 1 per day). When a trip is created or its dates change,
+  set the entry's `qty` from the number of days. Add the setting to the
+  Library item sheet; set it for the obvious starter items (socks, underwear,
+  shirts…).
+- **Done when:** a 5-day trip shows "Socks ×5" per person, and changing the
+  dates updates quantities that the user hasn't edited by hand.
+
+### 7d. Start from last trip
+- **How:** New trip's "Build the checklist from" gains past trips
+  ("Copy list from: Tahoe ski week (Dec 2025)"). Copies items (unchecked) for
+  the chosen travelers, like templates do (`entriesFromTemplate`).
+- **Done when:** a new trip can start from any past trip's list, unchecked.
+
+## 8. Store prep
+
+### 8a. Delete account (before beta)
+- **Why:** I'm fairly confident Apple requires in-app account deletion for apps
+  with sign-up (verify in the App Store Review Guidelines).
+- **How:** Settings → "Delete account", with a clear confirmation (type DELETE
+  or similar). Delete: the user's `users/{uid}` doc; their name from the
+  family's `members`; if they're the last member, the household and
+  everything under it (items, templates, meta); trips they own
+  (`owner` = their family when they're the last member, or their `u:` key)
+  with all sub-collections (reuse `removeTripDeep`); and remove their keys
+  from other trips' `households`. Then delete the Firebase Auth user (needs a
+  recent sign-in: ask for the password again and reauthenticate first).
+- **Rules:** `users/{uid}` currently has no delete rule, and households can't
+  be deleted. Add rules that allow a user to delete their own profile, and the
+  last member to delete their household. Test in the emulator
+  (`tests/justme-test.js` shows how to probe rules), then give David the
+  publish steps.
+- **Done when:** a test account can delete itself completely, other families'
+  shared trips survive, and other members of a family keep their data.
+
+### 8b. Privacy policy (before beta)
+- **How:** a plain-language `privacy.html` hosted with the app and linked from
+  the login screen and Settings. Describe what the code actually does:
+  - Account: email, name and password via Firebase Authentication (Google).
+  - Data: Library, trips, bookings, notes and attached files in Firestore
+    (Google), shared only with your family and people you invite to a trip.
+  - Weather: destination searches and coordinates sent to Open-Meteo.
+  - Directions open Google/Apple Maps in your browser; nothing is sent until
+    you tap.
+  - Hosting: GitHub Pages (GitHub may log IP addresses).
+  - No ads; check the code before claiming no analytics or tracking
+    (none found on 2026-12-08).
+  - How to delete your account (8a) and a contact email: **Ask David** which
+    email to list.
+- **David reviews it before it's linked.** It's not legal advice; suggest he
+  have it checked if he wants certainty.
+
+### 8c. *After beta (needs a Mac):* native wrapper
+Package with Capacitor for the App Store; Xcode is Mac-only.
+
+### 8d. *After beta:* Sign in with Apple / Google
+Apple sign-in is required only if Google (or another social) sign-in is offered.
+
+## 9. Brand
+
+- **Family-first copy:** login tagline (today: "Shared packing lists and trip
+  plans for your family."), manifest description, guide intro and invite
+  text. Pitch: everyone's packing list in one place, nothing forgotten.
+  Draft 2–3 options and let David pick with AskUserQuestion.
+- **Gnome as mascot:** use a gnome sprite (`gnomes/`) on the login screen and
+  empty states (no trips, empty Library, nothing matches filters). App icon
+  concepts with the gnome: **Ask David** whether he'll draw the icon (he made
+  the gnome art) or wants concepts first. Don't replace `icons/` without his OK.
+
+## 10. Housekeeping
+
+- Update `SETUP.md`: it says the app can't create accounts and describes the
+  old two-person setup. Rewrite for family groups, invites, rules publishing
+  and the emulator tests.
