@@ -11,13 +11,13 @@ export const STARTER_SETTINGS = {
   categories: [
     'Before You Leave', 'Documents & Money', 'Clothing', 'Outerwear', 'Ski Gear',
     'Shelter & Sleep', 'Campsite', 'Backpacking Gear', 'Camp Kitchen', 'Food & Water',
-    'Toiletries', 'Health & First Aid', 'Electronics', 'Kids', 'Car & Luggage', 'Beach Gear', 'Fun & Comfort',
+    'Toiletries', 'Health & First Aid', 'Electronics', 'Kids', 'Pets', 'Car & Luggage', 'Beach Gear', 'Fun & Comfort',
   ],
   tripTypes: ['General Travel', 'Ski', 'Backpacking', 'Car Camping', 'Beach & Lake'],
 };
 
-// who: each = one per traveler, adults / kids = one per adult / kid traveler,
-//      shared = one for the whole group
+// who: each = one per person, adults / kids = one per adult / kid,
+//      pets / dogs / cats = one per pet / dog / cat, shared = one for the whole group
 // types: G = General Travel, S = Ski, B = Backpacking (ultralight), C = Car Camping,
 //        W = Beach & Lake
 const T = { G: 'General Travel', S: 'Ski', B: 'Backpacking', C: 'Car Camping', W: 'Beach & Lake' };
@@ -201,6 +201,26 @@ const RAW = [
   ['Kids', 'Night light', 'kids', 'GC'],
   ['Kids', 'Sand toys', 'shared', 'W'],
   ['Kids', 'Life jackets', 'kids', 'W', '', 'Lakes & boats'],
+
+  ['Pets', 'Pet food', 'pets', 'GSBCW', '', 'Meals for every day + 1 extra'],
+  ['Pets', 'Treats', 'pets', 'GSBCW'],
+  ['Pets', 'Food & water bowls', 'pets', 'GSCW'],
+  ['Pets', 'Collapsible bowl', 'dogs', 'B'],
+  ['Pets', 'Medications & flea / tick prevention', 'pets', 'GSBCW'],
+  ['Pets', 'Vaccination records', 'pets', 'GSCW', '', 'Photo on your phone works'],
+  ['Pets', 'Bed or blanket', 'pets', 'GSCW'],
+  ['Pets', 'Crate / carrier', 'pets', 'GSCW'],
+  ['Pets', 'Toys', 'pets', 'GSCW'],
+  ['Pets', 'Leash, collar & ID tags', 'dogs', 'GSBCW'],
+  ['Pets', 'Poop bags', 'dogs', 'GSBCW'],
+  ['Pets', 'Towel for muddy paws', 'dogs', 'SCW'],
+  ['Pets', 'Long lead / tie-out', 'dogs', 'C'],
+  ['Pets', 'Dog first aid & paw balm', 'dogs', 'BC'],
+  ['Pets', 'Dog jacket / booties', 'dogs', 'S'],
+  ['Pets', 'Dog life jacket', 'dogs', 'W', '', 'Boats & deep water'],
+  ['Pets', 'Litter box & litter', 'cats', 'GSCW'],
+  ['Pets', 'Litter scoop & bags', 'cats', 'GSCW'],
+  ['Pets', 'Harness & leash', 'cats', 'GSCW'],
 
   ['Car & Luggage', 'Suitcase / duffel', 'each', 'GSCW'],
   ['Car & Luggage', 'Daypack', 'each', 'GSCW'],

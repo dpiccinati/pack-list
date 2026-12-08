@@ -1,6 +1,6 @@
 // Everything inside a single trip: overview, packing, plan, bookings, notes and files.
 import {
-  S, ctx, render, emptyTrip, h, lc, toast, copyText, people, kindOf, catIndex, personIndex, myName, initials,
+  S, ctx, render, emptyTrip, h, lc, toast, copyText, people, kindOf, KINDS, isPet, humans, catIndex, personIndex, myName, initials,
   btn, iconBtn, field, selectEl, textInput, textArea, chipRow, chipPicker, segmented, openSheet, menuSheet, ring,
   todayStr, addDays, daysBetween, fmtDay, fmtRange, fmtTime, fmtWhen, countdown, uid, bar, fab,
 } from './ui.js';
@@ -56,21 +56,28 @@ export async function removeTripDeep(id) {
 
 /* ================= list generation ================= */
 function targetsFor(who, travelers) {
-  if (who === 'each') return travelers;
-  if (who === 'adults') return travelers.filter((t) => kindOf(t) !== 'kid');
+  if (who === 'each') return humans(travelers);
+  if (who === 'adults') return humans(travelers).filter((t) => kindOf(t) !== 'kid');
   if (who === 'kids') return travelers.filter((t) => kindOf(t) === 'kid');
+  if (who === 'pets') return travelers.filter(isPet);
+  if (who === 'dogs') return travelers.filter((t) => kindOf(t) === 'dog');
+  if (who === 'cats') return travelers.filter((t) => kindOf(t) === 'cat');
   if (who === 'shared') return ['Shared'];
   return travelers.includes(who) ? [who] : [];
 }
+const travelerIcon = (name) => (isPet(name) ? 'dog' : kindOf(name) === 'kid' ? 'kid' : null);
+const bagIconFor = (p) => (isPet(p) ? 'dog' : kindOf(p) === 'kid' ? 'kid' : '');
 // A bag can belong to one traveler ("Riggs's bag").
 export const ownedBag = (bags, person) => (bags || []).find((b) => b.owner && b.owner === person) || null;
 
 // Travelers picker with an inline "add someone new" row. New people are saved
 // to your family's travelers in Settings.
 function travelerPicker(selected, onChange) {
-  const pick = chipPicker(people().map((p) => p.name), selected, onChange);
-  const name = textInput('', 'Add someone new');
-  const kind = segmented([['adult', 'Adult'], ['kid', 'Kid']], 'adult');
+  const pick = chipPicker(people().map((p) => p.name), selected, onChange, travelerIcon);
+  const name = textInput('', 'Add a person or pet');
+  const kind = selectEl(KINDS, 'adult');
+  kind.getValue = () => kind.value;
+  kind.setAttribute('aria-label', 'Adult, kid or pet');
   const add = () => {
     const n = name.value.trim();
     if (!n) { name.focus(); return; }
@@ -375,7 +382,7 @@ function quickAddSheet(trip, kind, label, bagId, sectionEntries) {
     if (!n) { name.focus(); return; }
     const category = kind === 'category' ? label : catSel.value;
     const who = kind === 'person' ? label : whoPick.getValue();
-    const persons = who === '__each' ? travelers : [who];
+    const persons = who === '__each' ? humans(travelers) : [who];
     st().addMany(tp('entries'), persons.map((p) => entry({ name: n, category }, p, kind === 'bag' ? bagId : null)));
     added.prepend(h('span', { class: 'qa-chip' }, icon('check'), n));
     name.value = '';
@@ -438,7 +445,7 @@ function addEntrySheet(trip) {
     const n = name.value.trim();
     if (!n) { toast('Enter an item name.'); name.focus(); return; }
     const base = { name: n, category: cat.value, qty: qty.value.trim(), notes: notes.value.trim() };
-    const persons = person.value === '__each' ? trip.travelers : [person.value];
+    const persons = person.value === '__each' ? humans(trip.travelers) : [person.value];
     st().addMany(tp('entries'), persons.map((p) => ({ ...entry(base, p, bag.value || null), status: status.getValue() })));
     if (toLib.checked) {
       const who = person.value === '__each' ? 'each' : person.value === 'Shared' ? 'shared' : person.value;
@@ -548,7 +555,7 @@ function bagsSheet(trip) {
       .filter((n) => !bags.some((b) => lc(b.name) === lc(n)));
     sugg.replaceChildren(...ideas.map((n) => h('button', { type: 'button', class: 'chip', onclick: () => {
       const owner = (trip.travelers || []).find((p) => lc(n) === lc(`${p}'s bag`)) || '';
-      bags.push({ id: uid(), name: n, owner, icon: owner && kindOf(owner) === 'kid' ? 'kid' : '' }); save(); draw();
+      bags.push({ id: uid(), name: n, owner, icon: owner ? bagIconFor(owner) : '' }); save(); draw();
     } }, icon('plus'), n)));
   };
   const newName = textInput('', 'New bag name');
@@ -1053,7 +1060,7 @@ export function newTripSheet(preset = {}) {
     const bags = (t?.bags || []).map((n) => (typeof n === 'string' ? { id: uid(), name: n } : { id: uid(), name: n.name, icon: n.icon || '', owner: n.owner || '' }));
     for (const b of bags) if (!b.owner) { const p = who.find((x) => lc(b.name) === lc(`${x}'s bag`)); if (p) b.owner = p; }
     if (ownBag.querySelector('input').checked) {
-      for (const p of who) if (!ownedBag(bags, p)) bags.push({ id: uid(), name: `${p}'s bag`, owner: p, icon: kindOf(p) === 'kid' ? 'kid' : '' });
+      for (const p of who) if (!ownedBag(bags, p)) bags.push({ id: uid(), name: `${p}'s bag`, owner: p, icon: bagIconFor(p) });
     }
     const bagMap = Object.fromEntries(bags.map((b) => [b.name, b.id]));
     const entries = compute(bagMap).map((e) => (e.bagId ? e : { ...e, bagId: ownedBag(bags, e.person)?.id || null }));

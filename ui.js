@@ -71,6 +71,11 @@ export async function copyText(text, label = 'Copied') {
 /* ---------- settings helpers ---------- */
 export const people = () => S.settings?.people || [];
 export const kindOf = (name) => people().find((p) => p.name === name)?.kind;
+// Traveler kinds: people are adult/kid; pets are dog, cat or pet (any other animal).
+export const KINDS = [['adult', 'Adult'], ['kid', 'Kid'], ['dog', 'Dog'], ['cat', 'Cat'], ['pet', 'Other pet']];
+export const isPetKind = (k) => k === 'dog' || k === 'cat' || k === 'pet';
+export const isPet = (name) => isPetKind(kindOf(name));
+export const humans = (names) => (names || []).filter((n) => !isPet(n));
 export const catIndex = (c) => { const i = (S.settings?.categories || []).indexOf(c); return i < 0 ? 999 : i; };
 export const personIndex = (p) => {
   if (p === 'Shared') return -1;
@@ -113,7 +118,7 @@ export function chipPicker(options, selected, onChange, iconFor) {
     wrap.append(h('button', {
       type: 'button', class: 'chip', 'data-value': o,
       onclick: () => { set.has(o) ? set.delete(o) : set.add(o); sync(); onChange?.(); },
-    }, iconFor ? icon(iconFor(o)) : null, o));
+    }, iconFor && iconFor(o) ? icon(iconFor(o)) : null, o));
   };
   options.forEach(addChip);
   sync();
