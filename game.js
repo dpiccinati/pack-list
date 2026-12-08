@@ -19,69 +19,30 @@ const setPref = (patch) => { Object.assign(load(), patch); save(); render(); };
 
 export const MODES = [
   ['off', 'Off', 'Just the list.'],
-  ['gnome', 'Packing gnome', 'Race a gnome who packs on a schedule. Beat him to win his outfit.'],
+  ['gnome', 'Packing gnome', 'Race a gnome who packs on a schedule. Beat him to add him to your collection.'],
   ['family', 'Family race', 'Coming next: a scoreboard for who’s most packed.', true],
 ];
 const LEVELS = { easy: ['Lazy', 'finishes as you leave'], normal: ['Steady', 'finishes the night before'], hard: ['Speedy', 'finishes two days early'] };
 
 /* ================= outfits ================= */
 export const OUTFITS = {
-  ski: { name: 'Ski Gnome', type: 'Ski' },
+  base: { name: 'Classic Gnome', type: 'any other' },
   pack: { name: 'Trail Gnome', type: 'Backpacking' },
-  camp: { name: 'Campfire Gnome', type: 'Car Camping' },
+  snow: { name: 'Snow Gnome', type: 'Ski' },
   beach: { name: 'Beach Gnome', type: 'Beach & Lake' },
-  travel: { name: 'Jet-set Gnome', type: 'General Travel' },
 };
 const outfitFor = (trip) => {
   const t = (trip.tripTypes || [])[0] || '';
-  return /ski|snow/i.test(t) ? 'ski' : /backpack|hik/i.test(t) ? 'pack' : /camp/i.test(t) ? 'camp' : /beach|lake/i.test(t) ? 'beach' : 'travel';
+  return /ski|snow|winter/i.test(t) ? 'snow' : /backpack|hik/i.test(t) ? 'pack' : /beach|lake|summer/i.test(t) ? 'beach' : 'base';
 };
 
 /* ================= the gnome ================= */
-const SKIN = '#f1c9a5';
-const INK = '#2b2622';
-const FACES = {
-  sleep: '<path d="M40 57h6M54 57h6" stroke-width="2"/><path d="M45 75h10"/><text x="70" y="40" font-size="10" font-weight="700" fill="#5b7553" stroke="none">z</text><text x="77" y="31" font-size="13" font-weight="700" fill="#5b7553" stroke="none">Z</text>',
-  smug: '<path d="M40 57.5h6M54 57.5h6" stroke-width="2.4"/><path d="M39 53h7M54 51l7 1.6"/><path d="M45 75q6 3 11-2"/>',
-  happy: '<path d="M40 58q3-4 6 0M54 58q3-4 6 0"/><path d="M44 74q6 6 12 0z" fill="#7a2e22"/>',
-  focused: '<circle cx="43" cy="57" r="2" fill="' + INK + '"/><circle cx="57" cy="57" r="2" fill="' + INK + '"/><path d="M39 52l7 2M61 52l-7 2"/><path d="M45 75h10"/>',
-  grumpy: '<circle cx="43" cy="57.5" r="2" fill="' + INK + '"/><circle cx="57" cy="57.5" r="2" fill="' + INK + '"/><path d="M38 51l8 3.5M62 51l-8 3.5" stroke-width="2.4"/><path d="M45 77q5-4 10 0"/>',
-  panic: '<circle cx="43" cy="57" r="3.6" fill="#fff"/><circle cx="57" cy="57" r="3.6" fill="#fff"/><circle cx="43" cy="57" r="1.5" fill="' + INK + '"/><circle cx="57" cy="57" r="1.5" fill="' + INK + '"/><path d="M39 51l7-1.5M61 51l-7-1.5"/><ellipse cx="50" cy="76" rx="3" ry="3.6" fill="#7a2e22"/><path d="M70 50q2 4 0 6q-2-2 0-6z" fill="#8cc4e0" stroke="none"/>',
-  sad: '<path d="M40 58q3 2 6 0M54 58q3 2 6 0"/><path d="M39 54l7-2.5M61 54l-7-2.5"/><path d="M45 77q5-4 10 0"/>',
-};
-const BACK = {
-  pack: '<rect x="19" y="76" width="62" height="32" rx="9" fill="#7a5a3a"/><rect x="25" y="69" width="50" height="9" rx="4.5" fill="#5b7553"/>',
-};
-const FRONT = {
-  ski: '<path d="M33 45q17-7 34 0" stroke="#2c3e50" stroke-width="3" fill="none"/><rect x="37.5" y="37" width="11.5" height="8.5" rx="3.5" fill="#f0a030" stroke="#2c3e50" stroke-width="2"/><rect x="51" y="37" width="11.5" height="8.5" rx="3.5" fill="#f0a030" stroke="#2c3e50" stroke-width="2"/><rect x="63" y="80" width="8" height="20" rx="2" fill="#c0462f"/><path d="M63 86h8M63 93h8" stroke="#f4f0e6" stroke-width="2.5"/>',
-  pack: '<path d="M77 66 72 117" stroke="#555" stroke-width="2.6" stroke-linecap="round"/><path d="M33 80l-3 18M67 80l3 18" stroke="#5a4029" stroke-width="3.5"/>',
-  camp: '<path d="M76 99 95 70" stroke="#8a5530" stroke-width="2.6" stroke-linecap="round"/><rect x="90.5" y="62" width="8" height="9" rx="2.5" fill="#fbf4e6" stroke="#d9c7a8" stroke-width="1.2" transform="rotate(-34 94.5 66.5)"/><path d="M14 95q4-5 8 0" stroke="#4a3528" stroke-width="2" fill="none"/><rect x="11" y="95" width="14" height="15" rx="3" fill="#f2c14e" stroke="#4a3528" stroke-width="2"/><path d="M18 99v7" stroke="#fff6d8" stroke-width="2.5" stroke-linecap="round"/>',
-  beach: '<rect x="36.5" y="53" width="12" height="8" rx="3.5" fill="#222"/><rect x="51.5" y="53" width="12" height="8" rx="3.5" fill="#222"/><path d="M48.5 56h3" stroke="#222" stroke-width="2"/><ellipse cx="50" cy="101" rx="28" ry="7.5" fill="none" stroke="#fff" stroke-width="7"/><ellipse cx="50" cy="101" rx="28" ry="7.5" fill="none" stroke="#f0743e" stroke-width="7" stroke-dasharray="10 9"/>',
-  travel: '<rect x="4" y="89" width="20" height="23" rx="3.5" fill="#b5653a"/><path d="M10 89v-4h8v4" stroke="#4a3528" stroke-width="2.2" fill="none"/><path d="M8 97h12" stroke="#8a4a28" stroke-width="2"/><circle cx="79" cy="86" r="0.1"/><path d="M66 79l12 10" stroke="#2b2622" stroke-width="2"/><rect x="73" y="86" width="12" height="9" rx="2" fill="#3a3f45"/><circle cx="79" cy="90.5" r="2.4" fill="#8fb3c9"/>',
-};
-
-export function gnomeSvg(mood = 'smug', outfit = 'travel', cls = '') {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 100 120');
-  svg.setAttribute('class', 'gnome ' + cls);
-  svg.setAttribute('aria-hidden', 'true');
-  // Static, trusted markup only.
-  svg.innerHTML = `${BACK[outfit] || ''}
-    <ellipse cx="50" cy="115" rx="30" ry="4" fill="#000" opacity=".12"/>
-    <ellipse cx="39" cy="112" rx="10" ry="5" fill="#4a3528"/><ellipse cx="61" cy="112" rx="10" ry="5" fill="#4a3528"/>
-    <path d="M27 112Q27 80 50 76Q73 80 73 112Z" fill="#3f6a8a"/>
-    <rect x="28" y="96" width="44" height="6" fill="#3a2a1f"/><rect x="46" y="95" width="8" height="8" rx="1.5" fill="none" stroke="#d9b45a" stroke-width="2"/>
-    <path d="M34 82q-9 6-8 15M66 82q9 6 8 15" stroke="#3f6a8a" stroke-width="8" fill="none" stroke-linecap="round"/>
-    <circle cx="26" cy="98" r="5" fill="${SKIN}"/><circle cx="74" cy="98" r="5" fill="${SKIN}"/>
-    <ellipse cx="50" cy="58" rx="17" ry="14" fill="${SKIN}"/>
-    <path d="M31 60Q30 92 50 101Q70 92 69 60Q66 70 58 68Q50 72 42 68Q34 70 31 60Z" fill="#f4f0e6"/>
-    <path d="M37 69q7-6 13-1q6-5 13 1q-6 4-13 2q-7 2-13-2z" fill="#e3dccd"/>
-    <g fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${FACES[mood] || FACES.smug}</g>
-    <ellipse cx="50" cy="63.5" rx="6.5" ry="5.5" fill="#e79c7e"/>
-    <path d="M31 52Q33 30 46 12Q54 0 65 6Q58 8 57 14Q66 32 69 52Z" fill="#c0462f"/>
-    <path d="M29 52Q50 44 71 52L71 56.5Q50 48.5 29 56.5Z" fill="#9c3524"/>
-    ${FRONT[outfit] || ''}`;
-  return svg;
+// One picture per outfit and mood, in gnomes/<outfit>-<mood>.webp.
+export const MOODS = ['confident', 'winning', 'happy', 'close', 'upset', 'angry', 'frustrated', 'sad'];
+export function gnomeImg(mood = 'confident', outfit = 'base', cls = '') {
+  const m = MOODS.includes(mood) ? mood : 'confident';
+  const o = OUTFITS[outfit] ? outfit : 'base';
+  return h('img', { class: 'gnome ' + cls, src: `gnomes/${o}-${m}.webp`, alt: '', draggable: 'false', decoding: 'async' });
 }
 
 /* ================= the race ================= */
@@ -133,9 +94,13 @@ function stateOf(x) {
   if (diff > 5) return 'slight';
   if (diff >= -5) return 'close';
   if (diff >= -20) return 'behind';
-  return 'wayBehind';
+  if (diff >= -40) return 'wayBehind';
+  return 'meltdown';
 }
-const MOOD = { won: 'sad', lost: 'happy', lostDone: 'smug', crunch: 'smug', sleep: 'sleep', start: 'smug', ahead: 'happy', slight: 'smug', close: 'focused', behind: 'grumpy', wayBehind: 'panic' };
+const MOOD = {
+  won: 'sad', lost: 'winning', lostDone: 'happy', crunch: 'confident', sleep: 'confident', start: 'confident',
+  ahead: 'winning', slight: 'happy', close: 'close', behind: 'upset', wayBehind: 'angry', meltdown: 'frustrated',
+};
 
 const Q = {
   cheeky: {
@@ -146,15 +111,36 @@ const Q = {
     close: ['Tied?! Impossible. Pack slower.', 'Dead even. I’m sweating under this hat.', 'Next item decides it. No pressure.'],
     behind: ['Hmph. Lucky streak.', 'You’re ahead. For now. I’m just warming up.', 'I let you get ahead. It’s called strategy.'],
     wayBehind: ['WHAT. How are you this fast?', 'Slow down! Gnomes have little legs!', 'This is fine. Everything is fine.'],
+    meltdown: ['I need a minute. And a nap. And a lawyer.', 'I’m going to go yell at a mushroom.', 'Nobody packs this fast. I want a recount.'],
     crunch: ['Under a day left and {left}% to go. Bold.', 'The car leaves soon. Your stuff doesn’t.', 'Tick tock. That’s the sound of me winning.'],
     lost: ['Done! I win. You can still finish, I suppose.', 'Packed and ready. I’ll wait in the car.', 'Winner winner, gnome dinner.'],
     lostDone: ['You finished. Second place is still a place.', 'All packed. I still won, but nice work.'],
     won: ['You beat me. I’ll be in the garden, thinking about my choices.', 'Rematch next trip. I’m training.', 'Fine. Enjoy the trip. I’m not crying, it’s pollen.'],
-    item: ['Your {item} is still at home. Living its best life.', 'Packing {item} is optional. If you like regret.', 'I see {item} isn’t packed. Interesting choice.', 'Fun fact: {item} won’t pack itself. I checked.'],
+    item: ['{item}? Still at home. Living its best life.', 'Packing {item} is optional. If you like regret.', 'Not packed: {item}. Interesting choice.', 'Fun fact: {item} won’t pack itself. I checked.'],
     unpack: ['Unpacking? My favorite strategy.', 'Going backwards. Love that for me.'],
     m25: ['25%. Cute.', 'A quarter done. I’m not worried. Yet.'],
     m50: ['Halfway. I’m only slightly worried.', '50%? Who taught you to pack?'],
     m75: ['75%?! Somebody stop this person.', 'Three quarters. My beard is sweating.'],
+  },
+  // Explicit: swearing, but nothing about anyone's race, body or sex life.
+  savage: {
+    sleep: ['Zzz… wake me when you get off your ass.', 'Zzz… dreaming about how badly you’re going to screw this up.'],
+    start: ['Zero items packed. Holy shit, that’s impressive in the worst way.', 'I’ve packed my whole damn life already. Your move.', 'Are you going to pack or just stare at your phone like a dumbass?'],
+    ahead: ['I’m {diff} points ahead. Get your shit together.', 'You pack like a hungover sloth.', 'I’ve seen houseplants with more hustle than you.', 'What the hell are you doing? Packing in slow motion?', 'My grandpa packs faster, and he’s a damn lawn ornament.'],
+    slight: ['I’m ahead, jackass. Move it.', 'Pick up the pace or eat my dust, damn it.', 'Close only counts in horseshoes, buddy.'],
+    close: ['Dead even. Don’t you dare screw this up now.', 'Tied. I’m sweating my ass off under this hat.', 'One item decides it. Don’t choke.'],
+    behind: ['Oh, NOW you can pack? Where the hell was this yesterday?', 'Lucky streak, smartass.', 'Enjoy the lead. It won’t fucking last.'],
+    wayBehind: ['WHAT THE FUCK. How are you this fast?', 'Slow the hell down! I have tiny legs!', 'This is bullshit. I demand a recount.'],
+    meltdown: ['I quit. No I don’t. Shit. SHIT.', 'Who the hell taught you to pack like this?!', 'I’m going to go scream into a mushroom.'],
+    crunch: ['Under a day left and {left}% to go. You absolute disaster.', 'The car leaves soon and your crap is still everywhere.', 'Tick tock, dipshit.'],
+    lost: ['I WIN. Suck it.', 'Done. Packed. Sitting in the car judging the hell out of you.', 'Gnome: 1. You: dumpster fire.'],
+    lostDone: ['Oh look, you finished. Want a participation trophy, champ?', 'Second place. First loser. Congrats.'],
+    won: ['Fine, you beat me. I need a damn drink.', 'Well, shit. Rematch next trip.', 'I’m not crying, it’s pollen. Screw you.'],
+    item: ['{item}? Still at home, you absolute muppet.', 'Forget the {item}? Hell yes, let’s suffer.', '{item}. Not packed. Truly fucking unbelievable.', 'Pack the damn {item} already.'],
+    unpack: ['Unpacking? Are you shitting me?', 'Going backwards. Brilliant. Fucking brilliant.'],
+    m25: ['25%. Slow clap, dumbass.', 'A quarter done. Don’t hurt yourself.'],
+    m50: ['Halfway. Don’t get cocky.', '50%. Holy crap, it’s alive.'],
+    m75: ['75%?! Oh hell no.', 'Three quarters. I’m starting to sweat, damn it.'],
   },
   friendly: {
     sleep: ['Zzz… start whenever you like.', 'Zzz… I’m saving my energy.'],
@@ -164,11 +150,12 @@ const Q = {
     close: ['It’s a tie! Next item decides it.', 'Dead even. Fun!'],
     behind: ['Nice! You’re pulling ahead.', 'You’re ahead. I’d better hurry.'],
     wayBehind: ['Wow, you’re flying! I’m way behind.', 'Speedy packer! I can’t keep up.'],
+    meltdown: ['You’re unstoppable! I give up. Nicely done.'],
     crunch: ['Under a day to go. Final push!', 'Almost time to leave. You can do it.'],
     lost: ['I finished first! You can still get everything packed.', 'I’m done. Keep going, you’re close.'],
     lostDone: ['All packed! Have a great trip.'],
     won: ['You win! Have an amazing trip.', 'Great packing! See you next trip.'],
-    item: ['Don’t forget {item}!', '{item} is still on the list.'],
+    item: ['Don’t forget {item}!', 'Still on the list: {item}.'],
     unpack: ['Changed your mind? No problem.'],
     m25: ['25% done!'], m50: ['Halfway there!'], m75: ['75%! Almost done.'],
   },
@@ -232,7 +219,7 @@ export function gnomeCard(trip) {
   return h('section', { class: 'card gnome-card' },
     h('div', { class: 'card-head' }, h('h3', {}, icon('star'), 'Packing gnome'), iconBtn('gear', 'Game settings', () => gameSheet(trip), 'small')),
     h('div', { class: 'gnome-row' },
-      gnomeSvg(MOOD[state], outfitFor(trip), 'lg'),
+      gnomeImg(MOOD[state], outfitFor(trip), 'lg'),
       h('div', { class: 'bubble', text: quipFor(trip, x, state) })),
     raceBar('Gnome', x.gnome, 'g'),
     raceBar(youLabel, x.you, 'y'),
@@ -245,7 +232,7 @@ export function gnomeStrip(trip) {
   settle(trip, x);
   const state = stateOf(x);
   return h('button', { type: 'button', class: 'gnome-strip', onclick: () => gameSheet(trip), 'aria-label': 'Packing gnome race' },
-    gnomeSvg(MOOD[state], outfitFor(trip), 'sm'),
+    gnomeImg(MOOD[state], outfitFor(trip), 'sm'),
     h('span', { class: 'gnome-strip-text' },
       h('strong', { text: `Gnome ${pct(x.gnome)} · ${x.who === 'All' ? 'You' : x.who} ${pct(x.you)}` }),
       h('span', { class: 'muted', text: quipFor(trip, x, state) })));
@@ -270,7 +257,7 @@ export function onCheck(trip, packedNow) {
 
 function victorySheet(trip, o, isNew) {
   openSheet('You beat the gnome!', [
-    h('div', { class: 'victory' }, gnomeSvg('sad', o, 'xl'),
+    h('div', { class: 'victory' }, gnomeImg('sad', o, 'xl'),
       h('p', { class: 'victory-title', text: isNew ? `${OUTFITS[o].name} unlocked!` : `${OUTFITS[o].name}: win #${load().trophies[o].wins}` }),
       h('p', { class: 'muted', text: isNew ? 'He’s yours for the collection. Find it in Settings → Game mode.' : 'Another one for the trophy shelf.' })),
     collectionGrid(),
@@ -281,9 +268,9 @@ export function collectionGrid() {
   const t = load().trophies;
   return h('div', { class: 'gnome-shelf' }, Object.entries(OUTFITS).map(([k, o]) =>
     h('div', { class: 'shelf-item' + (t[k] ? '' : ' locked') },
-      gnomeSvg(t[k] ? 'happy' : 'sleep', k, 'md'),
+      gnomeImg(t[k] ? 'winning' : 'confident', k, 'md'),
       h('span', { class: 'shelf-name', text: t[k] ? o.name : '???' }),
-      h('span', { class: 'muted small', text: t[k] ? (t[k].wins > 1 ? `${t[k].wins} wins` : 'Won') : `Win a ${o.type} trip` }))));
+      h('span', { class: 'muted small', text: t[k] ? (t[k].wins > 1 ? `${t[k].wins} wins` : 'Won') : `Win ${o.type === 'any other' ? 'any other' : 'a ' + o.type} trip` }))));
 }
 
 /* ================= settings ================= */
@@ -302,7 +289,8 @@ function gnomeOptions(trip) {
       segmented(Object.entries(LEVELS).map(([k, [l]]) => [k, l]), g.level, (v) => setPref({ level: v })),
       h('span', { class: 'hint', text: `${LEVELS[g.level][0]}: ${LEVELS[g.level][1]}. Changing it restarts the race.` })),
     h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'Gnome attitude' }),
-      segmented([['friendly', 'Friendly'], ['cheeky', 'Heckle me']], g.tone, (v) => setPref({ tone: v }))),
+      segmented([['friendly', 'Friendly'], ['cheeky', 'Heckle'], ['savage', 'Savage']], g.tone, (v) => setPref({ tone: v })),
+      h('span', { class: 'hint', text: { friendly: 'Cheers you on.', cheeky: 'Teases you, kid-friendly.', savage: 'Mean, with swearing. Not for the kids’ phones.' }[g.tone] || '' })),
   ];
   if (trip) {
     const names = [...new Set([...(trip.travelers || []), ...S.t.entries.map((e) => e.person)])].filter((n) => n && n !== 'Shared');

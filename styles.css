@@ -497,11 +497,11 @@ body.has-tabs .fab { bottom: calc(var(--tabs-h) + var(--safe-b) + 16px); }
 .icon-grid { max-height: 62vh; overflow-y: auto; }
 
 /* ---------- game mode ---------- */
-.gnome { display: block; flex: none; overflow: visible; }
-.gnome.sm { width: 40px; height: 48px; }
-.gnome.md { width: 64px; height: 77px; }
-.gnome.lg { width: 92px; height: 110px; }
-.gnome.xl { width: 150px; height: 180px; }
+.gnome { display: block; flex: none; aspect-ratio: 177 / 230; height: auto; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.gnome.sm { width: 40px; }
+.gnome.md { width: 68px; }
+.gnome.lg { width: 104px; }
+.gnome.xl { width: 170px; }
 .gnome-card .card-head { display: flex; align-items: center; justify-content: space-between; }
 .gnome-row { display: flex; align-items: flex-end; gap: 10px; margin: 4px 0 12px; }
 .bubble { position: relative; flex: 1; align-self: center; background: var(--bg); border: 1.5px solid var(--line); border-radius: 16px; padding: 10px 12px; font-size: 15px; line-height: 1.35; }
