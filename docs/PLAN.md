@@ -101,7 +101,19 @@ New users currently: create account → "Start a family group" screen → tap
 - **Done when:** after sign-up, a new user can add their family in one place and
   the New trip sheet shows them as travelers.
 
-## 2. Packing
+## 2. Packing: DONE 2026-12-08
+
+Built: the Pack tab shows the progress strip, one scrolling row of person
+chips and a **Filter** button ("Filter · 2" when filters are on). The Filter
+sheet (`packFilterSheet()` in `trip.js`) has search, categories, status,
+group by, Manage bags and the bulk actions. In category or bag view with more
+than one person shown, the same item shows once with a check chip per person
+(`mergedRow()`); the box packs everyone, a chip packs one person, and tapping
+the name lets you edit one person's entry. The tab opens on "My list" (you +
+Shared) the first time a trip is opened in a session. Starter Library trimmed
+from 200 to 123 items (a 2-adult, 2-kid ski trip goes from 190 to 147 items).
+New test: `tests/pack-test.js`.
+
 
 ### 2a. Pack tab: person chips + one Filter button
 - **Why:** search, person chips, category chips, status chips, the
@@ -209,8 +221,8 @@ David chose **just fix the confusing bits** (keep the other fields).
 ## 5. Polish
 
 - **Text:**
-  - The starter card says "about 150" but loads 200 (the card is removed by
-    1a; check any other mention matches the trimmed count).
+  - ~~The starter card says "about 150" but loads 200~~: the card is gone (1a)
+    and the Library now has 123 items.
   - "Joining your partner's family?" → neutral, e.g. "Joining someone's family?"
 - **Hide the empty Directions card:** `placesCard()` in `trip.js` shows an
   "Add address" card when no address exists. Hide it then (address can still

@@ -21,14 +21,16 @@ const SS = require('path').join(__dirname, 'out', 'fx-');
   await p.waitForTimeout(300); await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(900);
   await p.screenshot({ path: SS + '1-overview.png' });
   await p.locator('text=PACK').first().click(); await p.waitForTimeout(600);
+  // Pack opens on "My list" the first time; these checks want everyone.
+  await p.locator('.chip-row[aria-label="Person"] .chip:has-text("Everyone")').click(); await p.waitForTimeout(300);
   await p.screenshot({ path: SS + '2-pack.png' });
   const prow = p.locator('.chip-row[aria-label="Person"]');
   await prow.locator('.chip').nth(2).click(); await p.waitForTimeout(200);
   await prow.locator('.chip').nth(2).click(); await p.waitForTimeout(200);
-  const crow = p.locator('.chip-row[aria-label="Category"]');
-  await crow.locator('.chip:has-text("Toiletries")').click(); await p.waitForTimeout(200);
+  // Categories are in the Filter sheet now.
+  await p.click('.filter-btn'); await p.click('.sheet .chip:has-text("Toiletries")'); await p.click('.sheet button:text-is("Done")'); await p.waitForTimeout(300);
   console.log('person chips:', (await prow.locator('.chip').allTextContents()).slice(0, 4));
-  console.log('cat chips:', (await crow.locator('.chip').allTextContents()).slice(0, 3));
+  console.log('filter button:', await p.locator('.filter-btn').innerText());
   console.log('people shown:', [...new Set(await p.locator('.item .meta').allTextContents())].slice(0, 6));
   await p.screenshot({ path: SS + '3-filters.png' });
   // plan with location

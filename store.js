@@ -180,7 +180,7 @@ async function createFirebaseStore(cfg) {
       const u = auth.currentUser;
       const name = await store._writeProfile('family');
       store.hid = 'family';
-      await F.setDoc(F.doc(db, 'households', 'family'), { name: 'Our family', members: { [u.uid]: name } }, { merge: true });
+      await F.setDoc(F.doc(db, 'households', 'family'), { name: 'Our crew', members: { [u.uid]: name } }, { merge: true });
       return 'family';
     },
     async joinHousehold(code, invite) {

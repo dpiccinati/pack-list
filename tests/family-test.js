@@ -29,6 +29,8 @@ const SS = require('path').join(__dirname, 'out', 'fr-');
   await p.screenshot({ path: SS + '1-sheet.png' });
   await p.click('.sheet [aria-label="Close"]'); await p.waitForTimeout(400);
   await p.locator('text=PACK').first().click(); await p.waitForTimeout(600);
+  // Pack opens on "My list" the first time; these checks want everyone.
+  await p.locator('.chip-row[aria-label="Person"] .chip:has-text("Everyone")').click(); await p.waitForTimeout(300);
   // claim a shared job for Max and pack it
   const prow = p.locator('.chip-row[aria-label="Person"]');
   await prow.locator('.chip:has-text("Shared")').click(); await p.waitForTimeout(300);
@@ -38,7 +40,7 @@ const SS = require('path').join(__dirname, 'out', 'fr-');
   await p.screenshot({ path: SS + '2-claim.png' });
   // Leo finishes everything; David packs a few
   await prow.locator('.chip:has-text("Shared")').click(); await prow.locator('.chip:has-text("Leo")').click(); await p.waitForTimeout(300);
-  await p.click('[aria-label="Actions for shown items"]'); await p.click('text=Mark shown items packed'); await p.waitForTimeout(800);
+  await p.click('.filter-btn'); await p.click('.sheet button:has-text("Actions for shown items")'); await p.click('text=Mark shown items packed'); await p.waitForTimeout(800);
   await prow.locator('.chip:has-text("Leo")').click(); await prow.locator('.chip:has-text("David")').click(); await p.waitForTimeout(300);
   for (let i = 0; i < 12; i++) { await p.locator('.check:not(.on)').first().click(); await p.waitForTimeout(120); }
   await p.waitForTimeout(1500);
@@ -55,7 +57,7 @@ const SS = require('path').join(__dirname, 'out', 'fr-');
   await p.click('.sheet [aria-label="Close"]'); await p.waitForTimeout(400);
   await p.locator('text=PACK').first().click(); await p.waitForTimeout(600);
   await p.locator('.chip-row[aria-label="Person"] .chip:has-text("Max")').click(); await p.waitForTimeout(300);
-  await p.click('[aria-label="Actions for shown items"]'); await p.click('text=Mark shown items packed'); await p.waitForTimeout(600);
+  await p.click('.filter-btn'); await p.click('.sheet button:has-text("Actions for shown items")'); await p.click('text=Mark shown items packed'); await p.waitForTimeout(600);
   await p.locator('.check.on').first().click(); await p.waitForTimeout(300);
   await p.locator('.check:not(.on)').first().click(); await p.waitForTimeout(450);
   await p.screenshot({ path: SS + '5-kid.png' });

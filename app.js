@@ -681,9 +681,17 @@ function startData() {
     }),
     st().watch('items', (l) => { S.items = l; S.loaded.items = true; render(); }),
     st().watch('templates', (l) => { S.templates = l; S.loaded.templates = true; render(); }),
-    st().watch('trips', (l) => { S.trips = l; S.loaded.trips = true; render(); }),
+    st().watch('trips', (l) => { S.trips = l; S.loaded.trips = true; renameOldCrew(); render(); }),
   );
-  if (st().mode === 'firebase') unsubs.push(st().watchDoc(`households/${st().hid}`, (d) => { S.household = d; render(); }));
+  if (st().mode === 'firebase') unsubs.push(st().watchDoc(`households/${st().hid}`, (d) => { S.household = d; renameOldCrew(); render(); }));
+}
+
+// The original crew was saved as "Our family" (on the crew and on its shared
+// trips). Rename it once, the next time one of its members opens the app.
+function renameOldCrew() {
+  if (st().mode !== 'firebase' || st().hid !== 'family') return;
+  if (S.household?.name === 'Our family') st().update('households/family', { name: 'Our crew' });
+  for (const t of S.trips) if (t.familyNames?.family === 'Our family') st().update(`trips/${t.id}`, { 'familyNames.family': 'Our crew' });
 }
 
 function stopData() {

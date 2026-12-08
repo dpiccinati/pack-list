@@ -7,7 +7,7 @@ The plan is to beta test it, then release on the App Store.
 
 **Next up:** work through `docs/PLAN.md`. The name is decided: **PackTogether**. David chose to do **all of it before
 beta**. Tagline: "Get the whole crew packed"; App Store subtitle: "Shared
-family packing lists". Visible text says "crew", not "family" (see PLAN.md). Section 1 (onboarding) is built; next is section 2 (Packing). No gnome mascot (games only); app icon will be a duffel bag.
+family packing lists". Visible text says "crew", not "family" (see PLAN.md). Sections 1 (onboarding) and 2 (packing) are built; next is section 3 (New trip form). No gnome mascot (games only); app icon will be a duffel bag.
 Anything that needs a Mac (native wrapper, Xcode, Sign in with
 Apple) waits until after beta; David is working from a Windows laptop.
 
@@ -35,7 +35,7 @@ Vanilla JavaScript ES modules, no build step. Edit a file, reload the page.
 | `guide.js`, `install.js` | "How to use" guide; Add to Home Screen help |
 | `icons.js`, `categories.js` | SVG icons, category icon picker |
 | `weather.js` | Open-Meteo forecast and geocoding (no key) |
-| `starter-data.js` | Starter Library (200 items) and default categories / trip types |
+| `starter-data.js` | Starter Library (123 items) and default categories / trip types |
 | `firestore.rules` | Security rules (template; published by hand in the Firebase console) |
 | `sw.js` | Service worker: caches the files in `SHELL` for offline use |
 

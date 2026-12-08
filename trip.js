@@ -395,7 +395,18 @@ function pinnedNotesCard(trip) {
 }
 
 /* ---------- pack ---------- */
+// The Pack tab opens on "My list" (you + Shared) the first time a trip is
+// opened in this session; after that your chosen filter stays.
+const packOpened = new Set();
+function openOnMyList(trip) {
+  if (packOpened.has(trip.id) || !S.t.loaded.entries) return;
+  packOpened.add(trip.id);
+  const me = S.user?.name;
+  if (!S.f.people.length && me && (trip.travelers || []).includes(me)) S.f.people = [me, 'Shared'];
+}
+
 function packTab(trip) {
+  openOnMyList(trip);
   const f = S.f;
   const all = S.t.entries;
   const bags = trip.bags || [];
@@ -422,6 +433,21 @@ function packTab(trip) {
   const names = [...groups.keys()].sort((a, b) => order(a) - order(b) || a.localeCompare(b));
   const rank = { buy: 0, pack: 1, packed: 2 };
 
+  // Same item for several people (e.g. "Lift tickets" x4) shows as one row
+  // with a check chip per person, unless the list is grouped by person or
+  // narrowed to one person.
+  const merge = f.group !== 'person' && f.people.length !== 1;
+  const rowsFor = (list) => {
+    if (!merge) return list.map((e) => entryRow(trip, e, bagName));
+    const clusters = new Map();
+    for (const e of list) { const k = lc(e.name) + '|' + e.category; if (!clusters.has(k)) clusters.set(k, []); clusters.get(k).push(e); }
+    const st8 = (es) => (es.every((e) => e.status === 'packed') ? 'packed' : es.some((e) => e.status === 'buy') ? 'buy' : 'pack');
+    return [...clusters.values()]
+      .sort((a, b) => rank[st8(a)] - rank[st8(b)] || a[0].name.localeCompare(b[0].name))
+      .map((es) => (es.length === 1 ? entryRow(trip, es[0], bagName) : mergedRow(trip, es.sort((a, b) => personIndex(a.person) - personIndex(b.person)), bagName)));
+  };
+  const activeFilters = (f.q ? 1 : 0) + (f.cats.length ? 1 : 0) + (f.status !== 'all' ? 1 : 0);
+
   const groupBadge = (g) => {
     if (f.group === 'person') return h('span', { class: 'avatar sm', text: g === 'Shared' ? '★' : initials(g) });
     if (f.group === 'bag') return h('span', { class: 'cat-ic', style: '--c:var(--rust)' }, icon(g === NOBAG ? 'x' : bagIcon(bags.find((b) => b.name === g))));
@@ -433,15 +459,11 @@ function packTab(trip) {
       ring(all.length ? packed / all.length : 0, 44, 5),
       h('div', { class: 'pack-strip-text' }, h('strong', { text: `${packed} of ${all.length} packed` }),
         h('span', { class: 'muted', text: toBuy ? `${toBuy} still to buy` : 'Nothing left to buy' }))), gnomeStrip(trip)],
-    search: { id: 'trip-search', placeholder: 'Search this trip', value: f.q, onInput: (v) => { S.f.q = v; } },
     bottom: () => [
-      filterChips('Person', 'Everyone', personOpts.map((p) => [p, p, count((e) => e.person === p, 'person')]), f.people, (v) => { f.people = v; }),
-      filterChips('Category', 'All categories', catOpts.map((c) => [c, c, count((e) => e.category === c, 'category')]), f.cats, (v) => { f.cats = v; }),
-      chipRow('Status', [['all', 'All'], ['pack', 'To pack', count((e) => e.status === 'pack', 'status')], ['buy', 'To buy', count((e) => e.status === 'buy', 'status')], ['packed', 'Packed', count((e) => e.status === 'packed', 'status')]], f.status, (v) => { f.status = v; }),
-      h('div', { class: 'toolbar' },
-        segmented([['category', 'Category'], ['person', 'Person'], ['bag', 'Bag']], f.group, (v) => { f.group = v; render(); }),
-        iconBtn('bag', 'Manage bags', () => bagsSheet(trip), 'outline'),
-        iconBtn('more', 'Actions for shown items', () => bulkMenu(trip, shown), 'outline')),
+      h('div', { class: 'pack-filter-row' },
+        filterChips('Person', 'Everyone', personOpts.map((p) => [p, p, count((e) => e.person === p, 'person')]), f.people, (v) => { f.people = v; }),
+        h('button', { type: 'button', class: 'chip filter-btn' + (activeFilters ? ' on' : ''), onclick: () => packFilterSheet(trip, catOpts, () => all.filter((e) => match(e))) },
+          icon('filter'), activeFilters ? `Filter · ${activeFilters}` : 'Filter')),
       !S.t.loaded.entries ? h('p', { class: 'empty', text: 'Loading…' })
         : !shown.length ? h('p', { class: 'empty', text: all.length ? 'Nothing matches these filters.' : 'No items yet. Tap + to add some.' })
         : names.map((g) => {
@@ -450,11 +472,77 @@ function packTab(trip) {
           return h('section', { class: 'group' },
             h('h3', { class: 'group-head' }, groupBadge(g), h('span', { class: 'group-name', text: g }), h('span', { class: 'group-count', text: `${done}/${list.length}` }),
               iconBtn('plus', `Add to ${g}`, () => quickAddSheet(trip, f.group, g, g === NOBAG ? null : bags.find((b) => b.name === g)?.id || null, groups.get(g)), 'small add-here')),
-            h('div', { class: 'list' }, list.map((e) => entryRow(trip, e, bagName))));
+            h('div', { class: 'list' }, rowsFor(list)));
         }),
       fab('Add item', () => addEntrySheet(trip)),
     ],
   };
+}
+
+// Everything but the person chips lives here: search, categories, status,
+// grouping, bags and the bulk actions. Changes apply live behind the sheet.
+function packFilterSheet(trip, catOpts, shownNow) {
+  const f = S.f;
+  const search = h('input', { class: 'search', type: 'search', placeholder: 'Search this trip', value: f.q, autocomplete: 'off',
+    oninput: (e) => { S.f.q = e.target.value; render(); } });
+  const cats = chipPicker(catOpts, f.cats, () => { S.f.cats = cats.getValue(); render(); }, categoryIcon);
+  const status = segmented([['all', 'All'], ['pack', 'To pack'], ['buy', 'To buy'], ['packed', 'Packed']], f.status, (v) => { S.f.status = v; render(); });
+  const group = segmented([['category', 'Category'], ['person', 'Person'], ['bag', 'Bag']], f.group, (v) => { S.f.group = v; render(); });
+  const clear = () => {
+    Object.assign(S.f, { q: '', cats: [], status: 'all' });
+    close();
+    render();
+  };
+  const close = openSheet('Filter', [
+    h('div', { class: 'search-wrap in-sheet' }, icon('search', 'search-ic'), search),
+    field('Categories', catOpts.length ? cats : h('p', { class: 'hint', text: 'No items yet.' })),
+    field('Show', status),
+    field('Group by', group),
+    h('div', { class: 'btn-row' },
+      btn('Manage bags', () => { close(); bagsSheet(trip); }, 'small', 'bag'),
+      btn('Actions for shown items', () => { close(); bulkMenu(trip, shownNow()); }, 'small', 'more')),
+  ], [btn('Clear filters', clear), btn('Done', () => close(), 'primary')]);
+}
+
+// Pack or unpack one entry (also from the per-person chips on merged rows).
+function setPacked(trip, e, on) {
+  const path = `${tp('entries')}/${e.id}`;
+  if (!on) { st().update(path, { status: 'pack', checkedBy: null, checkedAt: null }); onCheck(trip, false, e); return; }
+  const patch = { status: 'packed', checkedBy: myName(), checkedAt: Date.now() };
+  // Checked-off items for someone with their own bag go into that bag.
+  const own = !e.bagId && ownedBag(trip.bags, e.person);
+  if (own) patch.bagId = own.id;
+  st().update(path, patch);
+  onCheck(trip, true, e);
+}
+
+// One row for the same item across several people: the box packs/unpacks
+// everyone at once, each chip packs one person's entry.
+function mergedRow(trip, es, bagName) {
+  const allPacked = es.every((e) => e.status === 'packed');
+  const done = es.filter((e) => e.status === 'packed').length;
+  const first = es[0];
+  const sameQty = es.every((e) => (e.qty || '') === (first.qty || '')) ? first.qty : '';
+  const bagsUsed = [...new Set(es.map((e) => bagName(e.bagId)).filter(Boolean))];
+  const meta = [S.f.group !== 'bag' && bagsUsed.length === 1 ? '▸ ' + bagsUsed[0] : null, es.every((e) => e.notes === first.notes) ? first.notes : null].filter(Boolean).join(' · ');
+  const buys = es.filter((e) => e.status === 'buy');
+  const toggleAll = () => es.filter((e) => (e.status === 'packed') === allPacked).forEach((e) => setPacked(trip, e, !allPacked));
+  const pickToEdit = () => menuSheet(first.name, es.map((e) => [`${e.person}${e.status === 'packed' ? ' · packed' : e.status === 'buy' ? ' · to buy' : ''}`, () => editEntrySheet(trip, e), false, 'edit']));
+  return h('div', { class: 'item merged' + (allPacked ? ' packed' : '') },
+    h('button', { type: 'button', class: 'check' + (allPacked ? ' on' : ''), role: 'checkbox', 'aria-checked': String(allPacked), 'aria-label': `${first.name} for everyone (${done} of ${es.length} packed)`, onclick: toggleAll },
+      h('span', { class: 'box' }, allPacked ? icon('check') : null)),
+    h('div', { class: 'item-main' },
+      h('button', { type: 'button', class: 'item-name-btn', onclick: pickToEdit },
+        h('span', { class: 'item-name' }, first.name, sameQty ? h('span', { class: 'qty', text: sameQty }) : null),
+        meta ? h('span', { class: 'meta', text: meta }) : null),
+      h('div', { class: 'pchips' }, es.map((e) => {
+        const on = e.status === 'packed';
+        return h('button', { type: 'button', class: 'pchip' + (on ? ' on' : '') + (e.status === 'buy' ? ' buy' : ''), 'aria-pressed': String(on),
+          'aria-label': `${first.name} for ${e.person}${on ? ', packed' : ''}`, title: on && e.checkedBy ? 'packed by ' + e.checkedBy : '', onclick: () => setPacked(trip, e, !on) },
+          on ? icon('check') : null, e.person);
+      }))),
+    es.map((e) => claimButton(trip, e)),
+    buys.length ? h('button', { type: 'button', class: 'buy-pill', title: 'Mark as bought', onclick: () => buys.forEach((e) => st().update(`${tp('entries')}/${e.id}`, { status: 'pack' })) }, 'To buy') : null);
 }
 
 // Single-choice chip row.
@@ -519,15 +607,7 @@ function entryRow(trip, e, bagName) {
     e.notes,
     isPacked && e.checkedBy ? 'packed by ' + e.checkedBy : null,
   ].filter(Boolean).join(' · ');
-  const toggle = () => {
-    if (isPacked) { st().update(path, { status: 'pack', checkedBy: null, checkedAt: null }); onCheck(trip, false, e); return; }
-    const patch = { status: 'packed', checkedBy: myName(), checkedAt: Date.now() };
-    // Checked-off items for someone with their own bag go into that bag.
-    const own = !e.bagId && ownedBag(trip.bags, e.person);
-    if (own) patch.bagId = own.id;
-    st().update(path, patch);
-    onCheck(trip, true, e);
-  };
+  const toggle = () => setPacked(trip, e, !isPacked);
   return h('div', { class: 'item' + (isPacked ? ' packed' : '') },
     h('button', { type: 'button', class: 'check' + (isPacked ? ' on' : ''), role: 'checkbox', 'aria-checked': String(isPacked), 'aria-label': `${e.name} for ${e.person}`, onclick: toggle },
       h('span', { class: 'box' }, isPacked ? icon('check') : null)),

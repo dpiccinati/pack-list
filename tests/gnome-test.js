@@ -25,11 +25,13 @@ const SS = require('path').join(__dirname, 'out', 'gn-');
   await p.reload(); await p.waitForTimeout(1200);
   await p.screenshot({ path: SS + '2-ahead.png' });
   await p.locator('text=PACK').first().click(); await p.waitForTimeout(600);
+  // Pack opens on "My list" the first time; these checks want everyone.
+  await p.locator('.chip-row[aria-label="Person"] .chip:has-text("Everyone")').click(); await p.waitForTimeout(300);
   for (let i = 0; i < 8; i++) { await p.locator('.check:not(.on)').first().click(); await p.waitForTimeout(150); }
   await p.waitForTimeout(500);
   await p.screenshot({ path: SS + '3-pack.png' });
   console.log('strip:', await p.locator('.gnome-strip').innerText());
-  await p.click('[aria-label="Actions for shown items"]'); await p.click('text=Mark shown items packed'); await p.waitForTimeout(1500);
+  await p.click('.filter-btn'); await p.click('.sheet button:has-text("Actions for shown items")'); await p.click('text=Mark shown items packed'); await p.waitForTimeout(1500);
   await p.screenshot({ path: SS + '4-victory.png' });
   console.log('sheet:', await p.locator('.victory').innerText().catch(() => 'none'));
   await p.click('.sheet [aria-label="Close"]'); await p.waitForTimeout(400); await p.goto('http://localhost:8124/#/settings'); await p.waitForTimeout(800);
