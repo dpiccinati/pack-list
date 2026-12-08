@@ -232,10 +232,12 @@ export function gnomeStrip(trip) {
   settle(trip, x);
   const state = stateOf(x);
   return h('button', { type: 'button', class: 'gnome-strip', onclick: () => gameSheet(trip), 'aria-label': 'Packing gnome race' },
-    gnomeImg(MOOD[state], outfitFor(trip), 'sm'),
-    h('span', { class: 'gnome-strip-text' },
-      h('strong', { text: `Gnome ${pct(x.gnome)} · ${x.who === 'All' ? 'You' : x.who} ${pct(x.you)}` }),
-      h('span', { class: 'muted', text: quipFor(trip, x, state) })));
+    gnomeImg(MOOD[state], outfitFor(trip), 'strip'),
+    h('span', { class: 'gnome-strip-side' },
+      h('span', { class: 'bubble', text: quipFor(trip, x, state) }),
+      h('span', { class: 'mini-race' },
+        h('span', { class: 'mini g' }, h('b', { text: 'Gnome' }), ' ', pct(x.gnome)),
+        h('span', { class: 'mini y' }, h('b', { text: x.who === 'All' ? 'You' : x.who }), ' ', pct(x.you)))));
 }
 
 // Called right after an item is checked or unchecked.

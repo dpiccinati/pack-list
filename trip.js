@@ -1,7 +1,7 @@
 // Everything inside a single trip: overview, packing, plan, bookings, notes and files.
 import {
   S, ctx, render, emptyTrip, h, lc, toast, friendlyError, copyText, people, kindOf, KINDS, kindInput, isPet, humans, catIndex, personIndex, myName, initials,
-  btn, iconBtn, field, selectEl, textInput, textArea, chipRow, chipPicker, segmented, openSheet, menuSheet, ring, shareLink, inviteUrl,
+  btn, iconBtn, field, selectEl, textInput, textArea, chipRow, filterChips, chipPicker, segmented, openSheet, menuSheet, ring, shareLink, inviteUrl,
   todayStr, addDays, daysBetween, fmtDay, fmtRange, fmtTime, fmtWhen, countdown, uid, bar, fab,
 } from './ui.js';
 import { icon, categoryIcon, catColor, tripTheme, typeTheme, bookingType, BOOKING_TYPES, BAG_ICONS, bagIcon } from './icons.js';
@@ -27,7 +27,7 @@ export function syncTrip(id) {
   unsubs.forEach((u) => u());
   unsubs = [];
   S.t = emptyTrip(id);
-  S.f = { ...S.f, person: 'All', category: 'All', status: 'all', q: '' };
+  S.f = { ...S.f, people: [], cats: [], status: 'all', q: '' };
   if (!id) return;
   for (const sub of SUBS) {
     unsubs.push(st().watch(`trips/${id}/${sub}`, (list) => {
@@ -166,6 +166,20 @@ export function hero(trip, big, extra) {
       extra || null));
 }
 
+// Slim version for the Overview tab: the trip name is already in the header.
+function slimHero(trip) {
+  const cd = countdown(trip);
+  const th = tripTheme(trip);
+  return h('div', { class: 'hero slim' + (cd?.kind === 'past' ? ' past' : ''), style: `--c:${th.color}` },
+    h('div', { class: 'slim-main' },
+      h('div', { class: 'badges' }, (trip.tripTypes || []).map((t) => h('span', { class: 'badge' }, icon(typeTheme(t).icon), t))),
+      h('div', { class: 'hero-meta' },
+        trip.startDate ? h('span', {}, icon('calendar'), fmtRange(trip.startDate, trip.endDate)) : h('span', {}, icon('calendar'), 'No dates yet'),
+        trip.destination ? h('span', {}, icon('pin'), trip.destination) : null),
+      (trip.travelers || []).length ? h('div', { class: 'avatars' }, trip.travelers.map((p) => h('span', { class: 'avatar', title: p, text: initials(p) }))) : null),
+    cd ? h('div', { class: 'count ' + cd.kind }, h('strong', { text: cd.big }), h('span', { text: cd.small })) : null);
+}
+
 export function tripCard(trip) {
   const s = trip.stats || {};
   return h('a', { class: 'trip-card', href: '#/trip/' + trip.id },
@@ -228,7 +242,7 @@ function placesCard(trip) {
 }
 
 function overviewTab(trip) {
-  return { top: () => [hero(trip, true), gnomeCard(trip), placesCard(trip), weatherCard(trip), packingCard(trip), upNextCard(trip), pinnedNotesCard(trip)] };
+  return { top: () => [slimHero(trip), gnomeCard(trip), placesCard(trip), weatherCard(trip), packingCard(trip), upNextCard(trip), pinnedNotesCard(trip)] };
 }
 
 function weatherCard(trip) {
@@ -288,7 +302,7 @@ function packingCard(trip) {
     h('div', { class: 'person-bars' }, persons.map((p) => {
       const pe = E.filter((e) => e.person === p);
       const pk = pe.filter((e) => e.status === 'packed').length;
-      return h('button', { type: 'button', class: 'pbar', onclick: () => { S.f.person = p; location.hash = `#/trip/${trip.id}/pack`; } },
+      return h('button', { type: 'button', class: 'pbar', onclick: () => { S.f.people = [p]; location.hash = `#/trip/${trip.id}/pack`; } },
         h('span', { class: 'avatar sm', text: p === 'Shared' ? '★' : initials(p) }),
         h('span', { class: 'pbar-name', text: p }),
         h('span', { class: 'pbar-track' }, h('span', { class: 'pbar-fill', style: `width:${pe.length ? (pk / pe.length) * 100 : 0}%` })),
@@ -306,18 +320,43 @@ function tripEvents() {
   }
   for (const p of S.t.plans) {
     if (!p.date) continue;
-    out.push({ at: p.date + (p.time ? 'T' + p.time : ''), icon: 'clock', title: p.title, sub: p.location || '', open: () => planSheet(p), color: 'var(--moss)' });
+    out.push({ at: p.date + (p.time ? 'T' + p.time : ''), icon: 'clock', title: p.title, sub: '', addr: p.location || '', open: () => planSheet(p), color: 'var(--moss)' });
   }
   return out.sort((a, b) => a.at.localeCompare(b.at));
 }
 
 function eventRow(e, showDay) {
-  const when = showDay ? fmtWhen(e.at) : e.at.length > 10 ? fmtTime(e.at.slice(11)) : 'All day';
-  return h('button', { type: 'button', class: 'tl-row', onclick: e.open },
+  const when = !e.at ? '' : showDay ? fmtWhen(e.at) : e.at.length > 10 ? fmtTime(e.at.slice(11)) : 'All day';
+  return h('div', { class: 'tl-row', role: 'button', tabindex: '0', onclick: e.open, onkeydown: (k) => { if (k.key === 'Enter') e.open(); } },
     h('span', { class: 'tl-dot', style: `--c:${e.color}` }, icon(e.icon)),
-    h('span', { class: 'tl-main' }, h('span', { class: 'tl-title', text: e.title }), h('span', { class: 'meta', text: [e.sub, showDay ? null : null].filter(Boolean).join(' · ') })),
-    h('span', { class: 'tl-time', text: when }));
+    h('span', { class: 'tl-main' }, h('span', { class: 'tl-title', text: e.title }),
+      e.sub ? h('span', { class: 'meta', text: e.sub }) : null,
+      e.addr ? addrButton(e.addr, e.title) : null),
+    when ? h('span', { class: 'tl-time', text: when }) : null);
 }
+
+// Text with phone numbers, emails and web links made tappable.
+function linkify(text) {
+  const re = /([\w.+-]+@[\w-]+\.[\w.-]+)|(https?:\/\/[^\s]+)|(\+?\d[\d\s().-]{7,}\d)/g;
+  const out = [];
+  let last = 0;
+  for (const m of text.matchAll(re)) {
+    const [all, email, url, phone] = m;
+    const digits = phone ? phone.replace(/\D/g, '') : '';
+    if (phone && (digits.length < 10 || digits.length > 15 || /^\d{4}-\d{2}-\d{2}/.test(phone.trim()))) continue;
+    out.push(text.slice(last, m.index));
+    const href = email ? 'mailto:' + email : url ? url : 'tel:' + phone.replace(/[^\d+]/g, '');
+    out.push(h('a', { class: 'inline-link', href, target: url ? '_blank' : null, rel: url ? 'noopener' : null, onclick: (ev) => ev.stopPropagation() }, all));
+    last = m.index + all.length;
+  }
+  out.push(text.slice(last));
+  return out;
+}
+
+const telHref = (p) => 'tel:' + p.replace(/[^\d+]/g, '');
+const contactLinks = (b) => (b.phone || b.email) ? h('div', { class: 'contact-links' },
+  b.phone ? h('a', { class: 'contact-link', href: telHref(b.phone), onclick: (ev) => ev.stopPropagation() }, icon('phone'), b.phone) : null,
+  b.email ? h('a', { class: 'contact-link', href: 'mailto:' + b.email, onclick: (ev) => ev.stopPropagation() }, icon('mail'), b.email) : null) : null;
 
 function upNextCard(trip) {
   const now = new Date();
@@ -348,8 +387,8 @@ function packTab(trip) {
   const bagName = (id) => bags.find((b) => b.id === id)?.name;
   const q = lc(f.q);
   const match = (e, skip) =>
-    (skip === 'person' || f.person === 'All' || e.person === f.person) &&
-    (skip === 'category' || f.category === 'All' || e.category === f.category) &&
+    (skip === 'person' || !f.people.length || f.people.includes(e.person)) &&
+    (skip === 'category' || !f.cats.length || f.cats.includes(e.category)) &&
     (skip === 'status' || f.status === 'all' || e.status === f.status) &&
     (!q || lc(`${e.name} ${e.notes || ''} ${e.qty || ''}`).includes(q));
   const shown = all.filter((e) => match(e));
@@ -381,8 +420,8 @@ function packTab(trip) {
         h('span', { class: 'muted', text: toBuy ? `${toBuy} still to buy` : 'Nothing left to buy' }))), gnomeStrip(trip)],
     search: { id: 'trip-search', placeholder: 'Search this trip', value: f.q, onInput: (v) => { S.f.q = v; } },
     bottom: () => [
-      chipRow('Person', [['All', 'Everyone'], ...personOpts.map((p) => [p, p, count((e) => e.person === p, 'person')])], f.person, (v) => { f.person = v; }),
-      chipRow('Category', [['All', 'All categories'], ...catOpts.map((c) => [c, c, count((e) => e.category === c, 'category')])], f.category, (v) => { f.category = v; }),
+      filterChips('Person', 'Everyone', personOpts.map((p) => [p, p, count((e) => e.person === p, 'person')]), f.people, (v) => { f.people = v; }),
+      filterChips('Category', 'All categories', catOpts.map((c) => [c, c, count((e) => e.category === c, 'category')]), f.cats, (v) => { f.cats = v; }),
       chipRow('Status', [['all', 'All'], ['pack', 'To pack', count((e) => e.status === 'pack', 'status')], ['buy', 'To buy', count((e) => e.status === 'buy', 'status')], ['packed', 'Packed', count((e) => e.status === 'packed', 'status')]], f.status, (v) => { f.status = v; }),
       h('div', { class: 'toolbar' },
         segmented([['category', 'Category'], ['person', 'Person'], ['bag', 'Bag']], f.group, (v) => { f.group = v; render(); }),
@@ -424,7 +463,7 @@ function quickAddSheet(trip, kind, label, bagId, sectionEntries) {
   let whoPick = null;
   if (kind !== 'person') {
     const perPerson = sectionEntries.filter((e) => e.person !== 'Shared').length;
-    const guess = S.f.person !== 'All' ? S.f.person : perPerson > sectionEntries.length / 2 && travelers.length > 1 ? '__each' : 'Shared';
+    const guess = S.f.people.length === 1 ? S.f.people[0] : perPerson > sectionEntries.length / 2 && travelers.length > 1 ? '__each' : 'Shared';
     whoPick = choiceChips([['Shared', 'Shared'], ...(travelers.length > 1 ? [['__each', 'Each traveler']] : []), ...travelers.map((p) => [p, p])], guess);
   }
   let catSel = null;
@@ -432,7 +471,7 @@ function quickAddSheet(trip, kind, label, bagId, sectionEntries) {
     const counts = {};
     sectionEntries.forEach((e) => { counts[e.category] = (counts[e.category] || 0) + 1; });
     const common = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
-    catSel = selectEl(categoryOptions(), S.f.category !== 'All' ? S.f.category : common || S.settings.categories[0] || 'Other');
+    catSel = selectEl(categoryOptions(), S.f.cats.length === 1 ? S.f.cats[0] : common || S.settings.categories[0] || 'Other');
   }
   const add = () => {
     const n = name.value.trim();
@@ -492,8 +531,8 @@ const bagOptions = (trip) => [['', 'No bag'], ...(trip.bags || []).map((b) => [b
 
 function addEntrySheet(trip) {
   const name = textInput('', 'Item name');
-  const cat = selectEl(categoryOptions(), S.f.category !== 'All' ? S.f.category : (S.settings.categories[0] || 'Other'));
-  const person = selectEl(personOptions(trip, { includeEach: true }), S.f.person !== 'All' ? S.f.person : 'Shared');
+  const cat = selectEl(categoryOptions(), S.f.cats.length === 1 ? S.f.cats[0] : (S.settings.categories[0] || 'Other'));
+  const person = selectEl(personOptions(trip, { includeEach: true }), S.f.people.length === 1 ? S.f.people[0] : 'Shared');
   const bag = selectEl(bagOptions(trip), '');
   const qty = textInput('', 'e.g. 2');
   const notes = textInput('', 'Optional');
@@ -650,7 +689,7 @@ function planTab(trip) {
       if (undated.length) {
         parts.push(h('section', { class: 'day' },
           h('div', { class: 'day-head' }, h('span', { class: 'day-num', text: 'Ideas' }), h('span', { class: 'day-date', text: 'No date yet' })),
-          h('div', { class: 'tl card flat' }, undated.map((p) => eventRow({ at: '', icon: 'star', title: p.title, sub: p.location || p.notes || '', open: () => planSheet(p), color: 'var(--ochre)' }, false)))));
+          h('div', { class: 'tl card flat' }, undated.map((p) => eventRow({ at: '', icon: 'star', title: p.title, sub: p.location ? '' : p.notes || '', addr: p.location || '', open: () => planSheet(p), color: 'var(--ochre)' }, false)))));
       }
       const today = todayStr();
       const def = trip.startDate && today >= trip.startDate && today <= (trip.endDate || trip.startDate) ? today : trip.startDate || '';
@@ -679,7 +718,7 @@ function planSheet(p, preset = {}) {
   const title = textInput(p.title, 'e.g. Kids ski lesson');
   const date = textInput(p.date, '', 'date');
   const time = textInput(p.time, '', 'time');
-  const loc = textInput(p.location, 'Optional');
+  const loc = textInput(p.location, 'Address or place (optional)');
   const notes = textArea(p.notes, 'Optional', 3);
   const save = () => {
     if (!title.value.trim()) { toast('Give the plan a title.'); return; }
@@ -690,7 +729,9 @@ function planSheet(p, preset = {}) {
   const close = openSheet(isNew ? 'Add plan' : 'Edit plan', [
     field('What', title),
     h('div', { class: 'two' }, field('Date', date), field('Time (optional)', time)),
-    field('Where', loc), field('Notes', notes),
+    field('Where', loc, 'Tap it on the plan for directions.'),
+    p.location ? addrButton(p.location, p.title) : null,
+    field('Notes', notes),
     h('p', { class: 'hint', text: 'Leave the date empty to save it as an idea.' }),
   ], [isNew ? null : btn('Delete', () => { st().remove(`${tp('plans')}/${p.id}`); close(); }, 'danger'), btn('Save', save, 'primary')]);
   if (isNew) setTimeout(() => title.focus(), 250);
@@ -727,12 +768,13 @@ function bookingCard(b) {
     b.confirmation ? h('div', { class: 'conf' },
       h('span', { class: 'conf-label', text: 'Conf #' }), h('span', { class: 'conf-code', text: b.confirmation }),
       iconBtn('copy', 'Copy confirmation number', (e) => { e.stopPropagation(); copyText(b.confirmation, 'Confirmation copied'); }, 'small')) : null,
-    b.address ? addrButton(b.address, b.title || bt.label) : null);
+    b.address ? addrButton(b.address, b.title || bt.label) : null,
+    contactLinks(b));
 }
 
 const detailRow = (ic, label, value, action) => h('div', { class: 'detail' },
   h('span', { class: 'detail-ic' }, icon(ic)),
-  h('div', { class: 'detail-main' }, h('span', { class: 'field-label', text: label }), h('span', { class: 'detail-val', text: value })),
+  h('div', { class: 'detail-main' }, h('span', { class: 'field-label', text: label }), value instanceof Node ? value : h('span', { class: 'detail-val', text: value })),
   action || null);
 
 function bookingDetail(b) {
@@ -743,10 +785,11 @@ function bookingDetail(b) {
     b.confirmation && detailRow('ticket', 'Confirmation', b.confirmation, btn('Copy', () => copyText(b.confirmation, 'Confirmation copied'), 'small')),
     b.start && detailRow('calendar', bt.start, fmtWhen(b.start)),
     b.end && detailRow('calendar', bt.end, fmtWhen(b.end)),
-    b.address && detailRow('pin', 'Address', b.address, btn('Directions', () => directionsSheet(b.address, b.title || bt.label), 'small')),
-    b.phone && detailRow('phone', 'Phone', b.phone, h('a', { class: 'btn small', href: 'tel:' + b.phone.replace(/[^\d+]/g, '') }, 'Call')),
+    b.address && detailRow('pin', 'Address', addrButton(b.address, b.title || bt.label)),
+    b.phone && detailRow('phone', 'Phone', h('a', { class: 'detail-val inline-link', href: telHref(b.phone) }, b.phone), h('a', { class: 'btn small', href: telHref(b.phone) }, 'Call')),
+    b.email && detailRow('mail', 'Email', h('a', { class: 'detail-val inline-link', href: 'mailto:' + b.email }, b.email), h('a', { class: 'btn small', href: 'mailto:' + b.email }, 'Email')),
     safeUrl && detailRow('link', 'Website', safeUrl.replace(/^https?:\/\//i, ''), h('a', { class: 'btn small', href: safeUrl, target: '_blank', rel: 'noopener' }, 'Open')),
-    b.notes && detailRow('note', 'Notes', b.notes),
+    b.notes && detailRow('note', 'Notes', h('span', { class: 'detail-val pre' }, linkify(b.notes))),
   ].filter(Boolean);
   const reopen = () => { close(); setTimeout(() => bookingDetail(S.t.bookings.find((x) => x.id === b.id) || b), 260); };
   const close = openSheet(b.title || bt.label, [
@@ -767,7 +810,7 @@ function bookingDetail(b) {
 
 function bookingSheet(b, presetType) {
   const isNew = !b;
-  b = b || { type: presetType || 'lodging', title: '', confirmation: '', start: '', end: '', address: '', phone: '', url: '', notes: '' };
+  b = b || { type: presetType || 'lodging', title: '', confirmation: '', start: '', end: '', address: '', phone: '', email: '', url: '', notes: '' };
   const type = selectEl(Object.entries(BOOKING_TYPES).map(([k, v]) => [k, v.label]), b.type);
   const title = textInput(b.title, bookingType(b.type).ph);
   const conf = textInput(b.confirmation, 'e.g. ABC123');
@@ -775,6 +818,7 @@ function bookingSheet(b, presetType) {
   const end = textInput(b.end, '', 'datetime-local');
   const addr = textInput(b.address, 'Street, city');
   const phone = textInput(b.phone, 'Optional', 'tel');
+  const email = textInput(b.email || '', 'Optional', 'email');
   const url = textInput(b.url, 'https://…', 'url');
   const notes = textArea(b.notes, 'Seat numbers, gate codes, who to ask for…', 3);
   const startF = field(bookingType(b.type).start, start);
@@ -790,7 +834,7 @@ function bookingSheet(b, presetType) {
     if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
     const data = {
       type: type.value, title: title.value.trim(), confirmation: conf.value.trim(), start: start.value || '', end: end.value || '',
-      address: addr.value.trim(), phone: phone.value.trim(), url: u, notes: notes.value.trim(),
+      address: addr.value.trim(), phone: phone.value.trim(), email: email.value.trim(), url: u, notes: notes.value.trim(),
     };
     if (isNew) st().add(tp('bookings'), { ...data, createdAt: Date.now() }); else st().update(`${tp('bookings')}/${b.id}`, data);
     close();
@@ -798,7 +842,7 @@ function bookingSheet(b, presetType) {
   const close = openSheet(isNew ? 'Add booking' : 'Edit booking', [
     field('Type', type), field('Name', title), field('Confirmation #', conf),
     h('div', { class: 'two' }, startF, endF),
-    field('Address', addr), h('div', { class: 'two' }, field('Phone', phone), field('Website', url)),
+    field('Address', addr), h('div', { class: 'two' }, field('Phone', phone), field('Email', email)), field('Website', url),
     field('Notes', notes),
     isNew ? h('p', { class: 'hint', text: 'You can attach a photo or PDF of the confirmation after saving.' }) : null,
   ], [btn('Save', save, 'primary')]);
