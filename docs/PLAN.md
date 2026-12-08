@@ -41,7 +41,26 @@ Pack Out, Summit List), plain (Ready Set Pack, Nothing Forgotten, Packwise).
   update `manifest.webmanifest` (name, short_name), `index.html` `<title>`,
   the login screen, the guide, invite text in `install.js`, and docs.
 
-## 1. Onboarding
+## Wording: "crew", not "family" (decided 2026-12-08)
+
+David wants friend groups to fit too, so everything people read says **crew**
+("Your crew", "Invite to crew", "Crew race", "Crew" / "Just me" trips, "Crews on
+this trip"). Code names and stored fields keep "family"/"household" on purpose
+(`households`, `familyNames`, the `family` household id, game mode value
+`'family'`) so existing data keeps working. Use "crew" in all new text.
+Open question: the App Store subtitle still says "Shared family packing lists"
+(kept for search); revisit with David before the store listing.
+
+## 1. Onboarding: DONE 2026-12-08 (Firebase path still to test in the emulator)
+
+Built: a new crew is created silently as "<Name>'s crew" when there's no invite
+or legacy claim; a new crew gets the starter Library automatically (only when
+its settings don't exist yet and the Library is empty); then a "Who travels
+with you?" screen (`welcomeView()` in `app.js`). A pending trip invite waits
+until that screen is done. The Trips starter card is gone; the Trips footer
+link reads "Joining someone's crew or trip? Paste an invite". Demo-mode tests
+pass; `share-test.js`, `justme-test.js` and `tour.js` were updated but not
+run yet (need Java for the emulator).
 
 New users currently: create account → "Start a family group" screen → tap
 "Load starter lists" → find Settings to add people → New trip.
@@ -116,8 +135,8 @@ New users currently: create account → "Start a family group" screen → tap
   traveler name in the person chips if they're a traveler on the trip
   (match `S.user.name` to a person in `people()`); otherwise Everyone. Only on
   first open per trip per session, so a chosen filter isn't reset while
-  switching tabs. Shared items: **Ask David** whether "My list" should also
-  include Shared items (suggest yes, since they're everyone's job).
+  switching tabs. Shared items: **Decided:** "My list" also includes Shared items
+  (they're everyone's job).
 - **Done when:** David opening a family trip sees his items first; one tap on
   Everyone shows all.
 
@@ -225,7 +244,7 @@ David chose **just fix the confusing bits** (keep the other fields).
   sunscreen, sun hats, water bottles; snow → snow gear. One tap adds the items
   (for each traveler or Shared as appropriate), skipping anything already on
   the list. Dismissible per trip.
-- Thresholds above are suggestions: confirm with David. Forecasts only exist
+- **Decided:** David approved these thresholds (tune after beta). Forecasts only exist
   ~7–16 days out; say so in the UI when the trip is further away.
 - **Done when:** a rainy, cold forecast produces sensible suggestions that add
   correctly and don't duplicate existing items.
@@ -242,7 +261,8 @@ David chose **just fix the confusing bits** (keep the other fields).
   2. "Add to calendar" for the trip (an .ics file with reminder alarms): works
      on any phone with no server.
   3. Real push notifications (server work, possible cost).
-- Suggest 1 + 2 before beta, 3 after.
+- **Decided:** build 1 (in-app reminders) and 2 (Add to calendar) before
+  beta; push notifications after beta.
 
 ### 7c. Quantity by trip length
 - **How:** let Library items have a per-day quantity (e.g. socks: 1 per day,
@@ -292,8 +312,9 @@ David chose **just fix the confusing bits** (keep the other fields).
   - Hosting: GitHub Pages (GitHub may log IP addresses).
   - No ads; check the code before claiming no analytics or tracking
     (none found on 2026-12-08).
-  - How to delete your account (8a) and a contact email: **Ask David** which
-    email to list.
+  - How to delete your account (8a) and a contact email. **Decided:** David
+    will make a new address; use a clear placeholder until he gives it, and
+    don't link the page until it's swapped in.
 - **David reviews it before it's linked.** It's not legal advice; suggest he
   have it checked if he wants certainty.
 
@@ -308,13 +329,13 @@ Apple sign-in is required only if Google (or another social) sign-in is offered.
 - **Tagline: DONE.** "Get the whole crew packed" is on the login screen (above
   the old line) and at the top of the guide. App Store subtitle: "Shared family
   packing lists" (for search). Runner-up: "Even the kids pack" (kid mode?).
-- **Family-first copy:** still to do in the tagline's tone: manifest
-  description, guide intro and invite text. Pitch: everyone's packing list in one place, nothing forgotten.
-  Draft 2–3 options and let David pick with AskUserQuestion.
-- **Gnome as mascot:** use a gnome sprite (`gnomes/`) on the login screen and
-  empty states (no trips, empty Library, nothing matches filters). App icon
-  concepts with the gnome: **Ask David** whether he'll draw the icon (he made
-  the gnome art) or wants concepts first. Don't replace `icons/` without his OK.
+- **Family-first copy: DONE.** Description (manifest, guide intro):
+  "Everyone's packing list in one place, so nothing gets left behind." Family
+  invite: "Join our crew on PackTogether so we can pack together."
+- **Mascot / app icon: changed.** David decided *not* to use the gnome as the
+  brand mascot (confusing next to the games). The gnome stays in the games
+  only. App icon: draft a couple of **duffel bag** concepts for David to pick
+  from. Don't replace `icons/` without his OK.
 
 ## 10. Housekeeping
 

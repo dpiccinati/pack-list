@@ -9,7 +9,7 @@ const list = (...items) => h('ul', { class: 'guide-list' }, items.map((kids) => 
 
 const SECTIONS = [
   ['books', 'The big idea', () => [
-    p('Your ', b('Library'), ' is everything your family ever packs, tagged with the kinds of trip it’s for (Ski, Backpacking…) and who needs it.'),
+    p('Your ', b('Library'), ' is everything your crew ever packs, tagged with the kinds of trip it’s for (Ski, Backpacking…) and who needs it.'),
     p('When you start a trip, PackTogether builds the checklist from the Library for the trip types and travelers you pick. Fix the Library once and every future trip gets better.'),
     list(
       [b('Each traveler'), ': one per person (a toothbrush)'],
@@ -19,7 +19,7 @@ const SECTIONS = [
   ['plus', 'Start a trip', () => [
     p('On ', b('Trips'), ', tap ', b('New trip'), '. Give it a name, dates, trip types and travelers.'),
     list(
-      [b('Family'), ' trips show up for everyone in your family.'],
+      [b('Crew'), ' trips show up for everyone in your crew.'],
       [b('Just me'), ' trips only show up for you. You can still invite people.'],
       ['Tick ', b('own bag'), ' to give each traveler a bag their items go into.'],
       ['Or build it from a ', b('Template'), ' you saved from an earlier trip.']),
@@ -42,16 +42,16 @@ const SECTIONS = [
   ]],
   ['people', 'Sharing', () => [
     list(
-      [b('Your family'), ': Settings → ', b('Invite to family'), '. They see all your family trips, the Library and templates.'],
-      [b('Another family'), ': open a trip and tap the ', b('people icon'), ' at the top. They see that trip only, and their items come from their own Library.'],
-      [b('Just me trips'), ': only you see them. Their invite link adds just the person who opens it, not their family. Switch a trip between Family and Just me in ', b('••• → Edit trip details'), '.']),
+      [b('Your crew'), ': Settings → ', b('Invite to crew'), '. They see all your crew’s trips, the Library and templates.'],
+      [b('Another crew'), ': open a trip and tap the ', b('people icon'), ' at the top. They see that trip only, and their items come from their own Library.'],
+      [b('Just me trips'), ': only you see them. Their invite link adds just the person who opens it, not their crew. Switch a trip between Crew and Just me in ', b('••• → Edit trip details'), '.']),
     p('Everyone sees changes as they happen. Without a signal, changes are saved on your phone and sync when you’re back online.'),
   ]],
   ['star', 'Games', () => [
     p('Packing is more fun as a race. On a trip, tap ', b('••• → Game'), ':'),
     list(
       [b('Packing gnome'), ': beat the gnome before the deadline. He heckles you if you fall behind.'],
-      [b('Family race'), ': everyone races to pack their own things. Claiming and packing a shared job earns bonus points.'],
+      [b('Crew race'), ': everyone races to pack their own things. Claiming and packing a shared job earns bonus points.'],
       [b('No game'), ': just the list.']),
     p('In ', b('Settings → Games'), ' you can change the gnome’s attitude, turn on Kid mode (stickers and sounds), or hide games on your phone.'),
   ]],
@@ -65,7 +65,7 @@ const SECTIONS = [
 export function guideSheet() {
   openSheet('How to use PackTogether', [
     h('p', { class: 'guide-tagline', text: 'Get the whole crew packed.' }),
-    h('p', { class: 'hint', text: 'Tap a topic to open it.' }),
+    h('p', { class: 'hint', text: 'Everyone’s packing list in one place, so nothing gets left behind. Tap a topic to open it.' }),
     h('div', { class: 'guide' }, SECTIONS.map(([ic, title, body], i) =>
       h('details', { class: 'guide-sec', open: i === 0 },
         h('summary', {}, h('span', { class: 'cat-ic', style: '--c:var(--moss)' }, icon(ic)), h('span', { class: 'guide-title', text: title }), icon('down', 'chev')),

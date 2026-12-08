@@ -12,8 +12,9 @@ const SS = require('path').join(__dirname, 'out', 'gn-');
   await p.route('**/geocoding-api.open-meteo.com/**', r => r.fulfill({ contentType: 'application/json', body: '{"results":[]}' }));
   await p.route('**/api.open-meteo.com/**', r => r.fulfill({ contentType: 'application/json', body: '{}' }));
   await p.goto('http://localhost:8124/'); await p.waitForTimeout(800);
+  // New demo data: skip "Who travels with you?" (the starter Library loads on its own).
+  await p.click('button:has-text("Skip for now")'); await p.waitForTimeout(800);
   await p.evaluate(() => localStorage.setItem('pack-list-game-v1', JSON.stringify({ mode: 'gnome', tone: 'savage' }))); await p.reload(); await p.waitForTimeout(800);
-  await p.click('.card >> text=Load starter lists'); await p.waitForTimeout(300);
   await p.click('text=New trip'); await p.waitForTimeout(700);
   await p.fill('.sheet input[placeholder="e.g. Tahoe ski week"]', 'Tahoe');
   await p.locator('.sheet .chip:text-is("Ski")').tap();

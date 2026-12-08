@@ -46,13 +46,13 @@ const texts = async (p, sel) => (await p.locator(sel).allTextContents()).map((s)
   // 3. Kyle: new user -> family setup
   const k = await user(b, 'Kyle');
   await signup(k, 'Kyle', 'kyle@test.com');
-  await k.waitForSelector('text=Start a family group', { timeout: 20000 });
+  // New users get "Kyle's crew" automatically, then the "Who travels with you?" step.
+  await k.waitForSelector('text=Who travels with you?', { timeout: 20000 });
   await k.screenshot({ path: SS + '2-setup.png' });
-  await k.fill('.card.login input >> nth=0', 'Fox family');
-  await k.click('text=Create family group');
+  await k.click('button:has-text("Skip for now")');
   await k.waitForSelector('text=No trips yet', { timeout: 20000 });
   log('Kyle sees trips:', await k.locator('.trip-card').count());
-  await k.click('.card >> text=Load starter lists'); await k.waitForTimeout(1500);
+  await k.waitForTimeout(1500); // starter Library loads on its own
   // Kyle adds wife Jen as a traveler
   await k.goto(URL0 + '#/settings'); await k.waitForTimeout(800);
   await k.fill('.add-person > input', 'Jen'); await k.click('.add-person-row button:has-text("Add")'); await k.waitForTimeout(500);
@@ -82,7 +82,7 @@ const texts = async (p, sel) => (await p.locator(sel).allTextContents()).map((s)
   log('David library count still:', await d.evaluate(() => 0));
   // family race on the shared trip
   await d.click('[aria-label="Trip options"]'); await d.click('.menu-item:has-text("Game")'); await d.waitForTimeout(400);
-  await d.click('.sheet .mode-opt:has-text("Family race")'); await d.waitForTimeout(500);
+  await d.click('.sheet .mode-opt:has-text("Crew race")'); await d.waitForTimeout(500);
   await d.locator('.sheet [aria-label=Close]').last().click(); await d.waitForTimeout(400);
   for (let i = 0; i < 3; i++) { await d.locator('.check:not(.on)').first().click(); await d.waitForTimeout(200); }
   await d.goto(URL0 + '#/trip/jmt'); await d.waitForTimeout(1200);
@@ -94,7 +94,7 @@ const texts = async (p, sel) => (await p.locator(sel).allTextContents()).map((s)
   // 6. Kyle invites Jen into his family
   await k.goto(URL0 + '#/settings'); await k.waitForTimeout(800);
   await k.evaluate(() => { window.__shared = null; });
-  await k.click('text=Invite to family'); await k.waitForFunction(() => window.__shared, null, { timeout: 10000 });
+  await k.click('text=Invite to crew'); await k.waitForFunction(() => window.__shared, null, { timeout: 10000 });
   const famLink = await k.evaluate(() => window.__shared);
   await k.screenshot({ path: SS + '6-family.png' });
   const j = await user(b, 'Jen');
@@ -108,7 +108,7 @@ const texts = async (p, sel) => (await p.locator(sel).allTextContents()).map((s)
   // 7. Stranger: cannot see anything
   const x = await user(b, 'Stranger');
   await signup(x, 'Sam', 'sam@test.com');
-  await x.waitForSelector('text=Start a family group', { timeout: 20000 });
+  await x.waitForSelector('text=Who travels with you?', { timeout: 20000 });
   const probe = await x.evaluate(async () => {
     const F = await import('./vendor/firebase.js');
     const db = F.getFirestore();

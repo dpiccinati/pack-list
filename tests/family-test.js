@@ -12,7 +12,8 @@ const SS = require('path').join(__dirname, 'out', 'fr-');
   await p.route('**/geocoding-api.open-meteo.com/**', r => r.fulfill({ contentType: 'application/json', body: '{"results":[]}' }));
   await p.route('**/api.open-meteo.com/**', r => r.fulfill({ contentType: 'application/json', body: '{}' }));
   await p.goto('http://localhost:8124/'); await p.waitForTimeout(800);
-  await p.click('.card >> text=Load starter lists'); await p.waitForTimeout(300);
+  // New demo data: skip "Who travels with you?" (the starter Library loads on its own).
+  await p.click('button:has-text("Skip for now")'); await p.waitForTimeout(800);
   // New families start with no people: add the ones this test races with.
   await p.goto('http://localhost:8124/#/settings'); await p.waitForTimeout(500);
   for (const [n, k] of [['David', 'Adult'], ['Max', 'Kid'], ['Leo', 'Kid']]) {
@@ -24,7 +25,7 @@ const SS = require('path').join(__dirname, 'out', 'fr-');
   await p.locator('.sheet .chip:text-is("Ski")').tap();
   await p.waitForTimeout(300); await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(900);
   await p.click('[aria-label="Trip options"]'); await p.click('.menu-item:has-text("Game")'); await p.waitForTimeout(400);
-  await p.click('.sheet .mode-opt:has-text("Family race")'); await p.waitForTimeout(400);
+  await p.click('.sheet .mode-opt:has-text("Crew race")'); await p.waitForTimeout(400);
   await p.screenshot({ path: SS + '1-sheet.png' });
   await p.click('.sheet [aria-label="Close"]'); await p.waitForTimeout(400);
   await p.locator('text=PACK').first().click(); await p.waitForTimeout(600);

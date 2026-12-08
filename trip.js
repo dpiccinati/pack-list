@@ -22,8 +22,8 @@ const scopeBadge = (trip) => (isJustMe(trip) ? h('span', { class: 'badge' }, ico
 function scopePicker(value, onChange) {
   if (st().mode !== 'firebase') return null;
   const hint = h('p', { class: 'hint' });
-  const say = (v) => { hint.textContent = v === 'me' ? 'Only you see this trip. You can still invite people to it.' : 'Everyone in your family sees this trip.'; };
-  const seg = segmented([['family', 'Family'], ['me', 'Just me']], value, (v) => { say(v); onChange?.(v); });
+  const say = (v) => { hint.textContent = v === 'me' ? 'Only you see this trip. You can still invite people to it.' : 'Everyone in your crew sees this trip.'; };
+  const seg = segmented([['family', 'Crew'], ['me', 'Just me']], value, (v) => { say(v); onChange?.(v); });
   say(value);
   const el = field('Who sees this trip', h('div', {}, seg, hint));
   el.getValue = () => seg.getValue();
@@ -1004,7 +1004,7 @@ async function openFile(f) {
 function tripMenu(trip) {
   menuSheet(trip.name, [
     ['Edit trip details', () => editTripSheet(trip), false, 'edit'],
-    [isJustMe(trip) ? 'Invite people' : 'Share with another family', () => shareTripSheet(trip), false, 'people'],
+    [isJustMe(trip) ? 'Invite people' : 'Share with another crew', () => shareTripSheet(trip), false, 'people'],
     ['Manage bags', () => bagsSheet(trip), false, 'bag'],
     ['Manage categories', categoriesSheet, false, 'list'],
     ['Game', () => gameSheet(trip), false, 'star'],
@@ -1015,12 +1015,12 @@ function tripMenu(trip) {
       st().updateMany(tp('entries'), S.t.entries.filter((e) => e.status === 'packed').map((e) => ({ id: e.id, data: { status: 'pack', checkedBy: null, checkedAt: null } })));
     }, false, 'list'],
     isOwner(trip) ? ['Delete trip', async () => {
-      if (!confirm(`Delete “${trip.name}” with its checklist, bookings, plans, notes and files? This can’t be undone${isShared(trip) ? ', and it disappears for the other families too' : ''}.`)) return;
+      if (!confirm(`Delete “${trip.name}” with its checklist, bookings, plans, notes and files? This can’t be undone${isShared(trip) ? ', and it disappears for the other crews too' : ''}.`)) return;
       location.hash = '#/trips';
       await removeTripDeep(trip.id);
       toast('Trip deleted');
     }, true, 'trash'] : ['Leave this trip', () => {
-      if (!confirm(`Leave “${trip.name}”? It disappears from your trips. Items for your family stay on the list unless you remove them first.`)) return;
+      if (!confirm(`Leave “${trip.name}”? It disappears from your trips. Items for your crew stay on the list unless you remove them first.`)) return;
       location.hash = '#/trips';
       st().leaveTrip(trip.id);
       toast('You left the trip');
@@ -1038,17 +1038,17 @@ export function shareTripSheet(trip) {
     status.textContent = 'Creating link…';
     try {
       const myKey = (trip.households || []).includes(st().hid) ? st().hid : st().me;
-      if (!trip.familyNames?.[myKey]) st().update(`trips/${trip.id}`, { [`familyNames.${myKey}`]: myKey === st().me ? S.user.name : S.household?.name || 'Your family' });
+      if (!trip.familyNames?.[myKey]) st().update(`trips/${trip.id}`, { [`familyNames.${myKey}`]: myKey === st().me ? S.user.name : S.household?.name || 'Your crew' });
       const code = await st().createInvite({ type: 'trip', tripId: trip.id, tripName: trip.name, personal: solo });
-      status.textContent = solo ? 'Only the person who opens this link joins. Their family doesn’t see the trip.' : 'Anyone with this link can join the trip with their family.';
+      status.textContent = solo ? 'Only the person who opens this link joins. Their crew doesn’t see the trip.' : 'Anyone with this link can join the trip with their crew.';
       shareLink(inviteUrl(code), inviteText(`Join ${solo ? 'my' : 'our'} “${trip.name}” trip on PackTogether`));
     } catch (ex) { status.textContent = friendlyError(ex); }
   };
   openSheet(solo ? 'Invite people' : 'Share trip', [
     h('p', { text: solo
-      ? 'This is a “Just me” trip. Invite anyone, from your family or not: only the people who open the link join, and they see the full trip (checklist, plan, bookings, notes and files) and can edit it. Everyone else’s Library and other trips stay private.'
-      : 'Invite another family to this trip. Their whole family group sees the full trip (checklist, plan, bookings, notes and files) and can edit it. Their Library and other trips stay private, and so do yours.' }),
-    families.length ? field(solo ? 'On this trip' : 'Families on this trip', h('div', { class: 'people' }, families.map(([hid, name]) => h('div', { class: 'person' },
+      ? 'This is a “Just me” trip. Invite anyone, from your crew or not: only the people who open the link join, and they see the full trip (checklist, plan, bookings, notes and files) and can edit it. Everyone else’s Library and other trips stay private.'
+      : 'Invite another crew to this trip. Their whole crew sees the full trip (checklist, plan, bookings, notes and files) and can edit it. Their Library and other trips stay private, and so do yours.' }),
+    families.length ? field(solo ? 'On this trip' : 'Crews on this trip', h('div', { class: 'people' }, families.map(([hid, name]) => h('div', { class: 'person' },
       h('span', { class: 'avatar sm', text: name.slice(0, 2).toUpperCase() }),
       h('span', { class: 'person-name', text: name + (hid === trip.owner ? ' (organizer)' : '') + (hid === st().hid || hid === st().me ? ' · you' : '') }))))) : null,
     btn('Send invite link', invite, 'primary', 'link'),
@@ -1075,8 +1075,8 @@ export function joinTripSheet(tripId) {
     toast(add.length ? `Added ${add.length} items from your Library` : 'Travelers updated');
   };
   const close = openSheet(`Welcome to ${trip.name}`, [
-    h('p', { text: 'Who from your family is coming? Their packing items come from your own Library. Shared items the trip already has are skipped.' }),
-    mine.length ? field('Travelers', who) : h('p', { class: 'hint', text: 'Add your family members in Settings \u2192 Travelers first.' }),
+    h('p', { text: 'Who from your crew is coming? Their packing items come from your own Library. Shared items the trip already has are skipped.' }),
+    mine.length ? field('Travelers', who) : h('p', { class: 'hint', text: 'Add your crew in Settings \u2192 Travelers first.' }),
   ], [btn('Not now', () => close()), btn('Add to the list', save, 'primary')]);
 }
 
@@ -1167,8 +1167,8 @@ export function editTripSheet(trip) {
     const d = dest.get();
     if (scope && (scope.getValue() === 'me') !== isJustMe(trip)) {
       const me = scope.getValue() === 'me';
-      if (me && !confirm('Make this a “Just me” trip? The rest of your family will no longer see it.')) return;
-      st().setTripScope(trip, me, me ? S.user.name : S.household?.name || 'Your family');
+      if (me && !confirm('Make this a “Just me” trip? The rest of your crew will no longer see it.')) return;
+      st().setTripScope(trip, me, me ? S.user.name : S.household?.name || 'Your crew');
     }
     if (end.value && start.value && end.value < start.value) { toast('The end date is before the start date.'); return; }
     const patch = {

@@ -12,7 +12,8 @@ const SS = require('path').join(__dirname, 'out', 'bk-');
   await p.route('**/geocoding-api.open-meteo.com/**', r => r.fulfill({ contentType: 'application/json', body: '{"results":[]}' }));
   await p.route('**/api.open-meteo.com/**', r => r.fulfill({ contentType: 'application/json', body: '{}' }));
   await p.goto('http://localhost:8124/'); await p.waitForTimeout(800);
-  await p.click('.card >> text=Load starter lists'); await p.waitForTimeout(400);
+  // New demo data: skip "Who travels with you?" (the starter Library loads on its own).
+  await p.click('button:has-text("Skip for now")'); await p.waitForTimeout(800);
   await p.goto('http://localhost:8124/#/settings'); await p.waitForTimeout(800);
   await p.click('text=Export backup (JSON)'); await p.waitForTimeout(1200);
   console.log('sheet:', await p.locator('.sheet').last().innerText());

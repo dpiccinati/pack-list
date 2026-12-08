@@ -60,8 +60,8 @@ const probe = (p, path) => p.evaluate(async (path) => {
   await r.screenshot({ path: SS + 'jm-3-share.png' });
   await r.locator('.sheet [aria-label=Close]').last().click();
   const k = await user(b, 'Kyle'); await signup(k, 'Kyle', 'kyle@test.com');
-  await k.waitForSelector('text=Start a family group', { timeout: 20000 });
-  await k.fill('.card.login input >> nth=0', 'Fox family'); await k.click('text=Create family group');
+  await k.waitForSelector('text=Who travels with you?', { timeout: 20000 });
+  await k.click('button:has-text("Skip for now")');
   await k.waitForSelector('text=No trips yet', { timeout: 20000 });
   await k.goto(link); await k.waitForTimeout(3000);
   const jb = k.locator('.sheet button:text-is("Add to the list")'); if (await jb.count()) { await jb.click(); await k.waitForTimeout(1000); }
@@ -80,7 +80,7 @@ const probe = (p, path) => p.evaluate(async (path) => {
   log('David after leaving:', await tripNames(d));
   await r.goto(URL0 + '#/trip/' + tid); await r.waitForTimeout(800);
   await r.click('[aria-label="Trip options"]'); await r.click('.menu-item:has-text("Edit trip details")'); await r.waitForTimeout(400);
-  await r.click('.sheet .segmented button:text-is("Family")'); await r.click('.sheet button:text-is("Save")'); await r.waitForTimeout(2000);
+  await r.click('.sheet .segmented button:text-is("Crew")'); await r.click('.sheet button:text-is("Save")'); await r.waitForTimeout(2000);
   await d.goto(URL0 + '#/trips'); await d.waitForTimeout(1500);
   log('David after Family switch:', await tripNames(d));
   await k.goto(URL0 + '#/trips'); await k.waitForTimeout(1000);

@@ -19,10 +19,9 @@ const scheme = process.argv[2] || 'light';
   await p.click('.segmented button:text-is("Create account")'); await s('02-signup');
   await p.fill('input[autocomplete=given-name]', 'Alex'); await p.fill('input[type=email]', `alex-${scheme}@test.com`); await p.fill('input[type=password]', 'secret123');
   await p.click('form button[type=submit]');
-  await p.waitForSelector('text=Start a family group', { timeout: 20000 }); await s('03-family-setup', true);
-  await p.fill('.card.login input >> nth=0', 'The Rivera family'); await p.click('text=Create family group');
-  await p.waitForSelector('text=No trips yet', { timeout: 20000 }); await s('04-trips-empty', true);
-  await p.click('.card >> text=Load starter lists'); await p.waitForTimeout(2000); await s('05-after-starter', true);
+  await p.waitForSelector('text=Who travels with you?', { timeout: 20000 }); await s('03-who-travels', true);
+  await p.click('button:has-text("Skip for now")');
+  await p.waitForSelector('text=No trips yet', { timeout: 20000 }); await p.waitForTimeout(2000); await s('04-trips-empty', true);
   await p.goto(U + '#/settings'); await p.waitForTimeout(800);
   for (const [n, k] of [['Sam', 'Adult'], ['Mia', 'Kid'], ['Rex', 'Pet']]) {
     await p.fill('.add-person > input', n); await p.click(`.add-person-row .segmented button:text-is("${k}")`).catch(() => {}); await p.click('.add-person-row button:has-text("Add")'); await p.waitForTimeout(300);

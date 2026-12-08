@@ -10,6 +10,8 @@ const SS = require('path').join(__dirname, 'out', 'gd-');
   await p.route('**/firebase-config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'export const firebaseConfig = null; export const HOUSEHOLD_ID = "family";' }));
   await p.route('**/open-meteo.com/**', r => r.fulfill({ contentType: 'application/json', body: '{}' }));
   await p.goto('http://localhost:8124/'); await p.waitForTimeout(800);
+  // New demo data: skip "Who travels with you?" (the starter Library loads on its own).
+  await p.click('button:has-text("Skip for now")'); await p.waitForTimeout(800);
   console.log('card (browser):', (await p.locator('.install-card strong').allInnerTexts()));
   await p.click('.install-card [aria-label=Hide]'); await p.waitForTimeout(300);
   console.log('card after hiding install:', (await p.locator('.install-card strong').allInnerTexts()));

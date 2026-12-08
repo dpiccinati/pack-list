@@ -12,6 +12,8 @@ const SS = require('path').join(__dirname, 'out', 'in-');
   await p.route('**/geocoding-api.open-meteo.com/**', r => r.fulfill({ contentType: 'application/json', body: '{"results":[]}' }));
   await p.route('**/api.open-meteo.com/**', r => r.fulfill({ contentType: 'application/json', body: '{}' }));
   await p.goto('http://localhost:8124/'); await p.waitForTimeout(800);
+  // New demo data: skip "Who travels with you?" (the starter Library loads on its own).
+  await p.click('button:has-text("Skip for now")'); await p.waitForTimeout(800);
   await p.screenshot({ path: SS + '1-trips.png' });
   console.log('card:', await p.locator('.install-card').innerText().catch(() => 'none'));
   await p.click('.install-card button:has-text("Show me how")'); await p.waitForTimeout(500);

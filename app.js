@@ -79,6 +79,7 @@ function currentView() {
   if (S.profile === undefined) return loadingView(S.busy);
   if (S.profile === null) return familySetupView();
   if (!S.settings) return loadingView(S.busy);
+  if (S.welcome) return welcomeView();
   syncTrip(r.view === 'trip' ? r.id || null : null);
   if (r.view === 'trip' && r.id) return tripView(r.id, r.tab);
   if (r.view === 'library') return libraryView();
@@ -137,7 +138,7 @@ function loginView() {
     top: () => [
       h('div', { class: 'login-hero' }, icon('mountain', 'login-ic'), h('h1', { text: 'PackTogether' }),
         h('p', { class: 'tagline', text: 'Get the whole crew packed' }),
-        h('p', { text: invited ? 'You’ve been invited. Sign in or create a free account to join.' : 'Shared packing lists and trip plans for your family.' })),
+        h('p', { text: invited ? 'You’ve been invited. Sign in or create a free account to join.' : 'Shared packing lists and trip plans for your crew.' })),
       h('form', { class: 'card login', onsubmit: submit },
         h('div', { class: 'segmented full' },
           h('button', { type: 'button', class: signup ? '' : 'on', onclick: () => signup && swap() }, 'Sign in'),
@@ -154,14 +155,14 @@ function loginView() {
 
 /* ================= family setup ================= */
 function familySetupView() {
-  const fam = textInput(`${S.user.name}’s family`, 'e.g. The Piccinatis');
+  const fam = textInput(`${S.user.name}’s crew`, 'e.g. The Smiths, Ski buddies');
   const code = textInput('', 'Paste an invite link or code');
   const err = h('p', { class: 'error' });
   const create = async () => {
     const n = fam.value.trim();
-    if (!n) { err.textContent = 'Give your family group a name.'; return; }
+    if (!n) { err.textContent = 'Give your crew a name.'; return; }
     try {
-      S.busy = 'Setting up your family…'; S.profile = undefined; render();
+      S.busy = 'Setting up your crew…'; S.profile = undefined; render();
       await st().createHousehold(n);
       await afterProfile({ householdId: st().hid });
     } catch (ex) { S.profile = null; S.busy = null; toast(friendlyError(ex)); render(); }
@@ -176,13 +177,13 @@ function familySetupView() {
     key: 'family-setup',
     top: () => [
       h('div', { class: 'login-hero' }, icon('people', 'login-ic'), h('h1', { text: `Welcome, ${S.user.name}` }),
-        h('p', { text: 'Your family group shares one Library and its own private trips.' })),
+        h('p', { text: 'Your crew shares one Library and its own private trips.' })),
       h('section', { class: 'card login' },
-        h('h3', { text: 'Start a family group' }),
-        field('Family name', fam), btn('Create family group', create, 'primary', 'plus')),
+        h('h3', { text: 'Start a crew' }),
+        field('Crew name', fam), btn('Create crew', create, 'primary', 'plus')),
       h('section', { class: 'card login' },
-        h('h3', { text: 'Joining your partner’s family?' }),
-        h('p', { class: 'hint', text: 'Ask them for an invite link from Settings → Family, then open it or paste it here.' }),
+        h('h3', { text: 'Joining someone’s crew?' }),
+        h('p', { class: 'hint', text: 'Ask them for an invite link from Settings → Your crew, then open it or paste it here.' }),
         h('div', { class: 'add-line' }, code, btn('Join', join))),
       err,
       h('button', { class: 'btn link', type: 'button', onclick: () => st().signOut() }, 'Sign out'),
@@ -203,13 +204,18 @@ async function resolveProfile() {
       if (!invite) { localStorage.removeItem('pendingInvite'); toast('That invite link isn’t valid anymore.'); }
     }
     if (invite?.type === 'household' && profile?.householdId !== invite.householdId) {
-      const ok = !profile || confirm('Join this family group? You’ll switch from your current family’s Library and trips to theirs.');
-      if (ok) { await st().joinHousehold(pending, invite); profile = { householdId: invite.householdId }; toast('You joined the family'); afterJoinInstall(); }
+      const ok = !profile || confirm('Join this crew? You’ll switch from your current crew’s Library and trips to theirs.');
+      if (ok) { await st().joinHousehold(pending, invite); profile = { householdId: invite.householdId }; toast('You joined the crew'); afterJoinInstall(); }
       localStorage.removeItem('pendingInvite');
     }
     if (!profile) {
       // The original family's two accounts carry over automatically.
       try { await st().claimLegacy(); profile = { householdId: 'family' }; } catch { profile = null; }
+    }
+    if (!profile && st().mode === 'firebase') {
+      // Everyone else gets their own crew straight away; joining one stays possible from an invite.
+      S.busy = 'Setting up your crew…'; render();
+      try { await st().createHousehold(`${S.user?.name || 'My'}’s crew`); profile = { householdId: st().hid }; S.welcome = true; } catch { profile = null; }
     }
   } catch (ex) {
     S.profile = null; toast(friendlyError(ex)); render(); return;
@@ -235,7 +241,50 @@ async function afterProfile(profile) {
   startData();
   render();
   const pending = localStorage.getItem('pendingInvite');
-  if (pending) setTimeout(() => acceptInvite(pending), 600);
+  if (pending && !S.welcome) setTimeout(() => acceptInvite(pending), 600);
+}
+
+/* ================= welcome: who travels with you? ================= */
+// Shown once, right after a new crew is created (not to people joining one).
+function welcomeView() {
+  const s = S.settings;
+  const newPerson = textInput('', 'Name of a person or pet');
+  const newKind = kindInput();
+  const save = (people) => st().update('meta/settings', { people });
+  const add = () => {
+    const n = newPerson.value.trim();
+    if (!n || s.people.some((x) => lc(x.name) === lc(n))) return;
+    save([...s.people, { name: n, kind: newKind.getValue() }]);
+    newPerson.value = '';
+    setTimeout(() => $('.welcome-add input')?.focus(), 50);
+  };
+  newPerson.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+  const done = () => {
+    S.welcome = false; shellKey = null; render();
+    const pending = localStorage.getItem('pendingInvite');
+    if (pending) setTimeout(() => acceptInvite(pending), 300);
+  };
+  const others = s.people.length > 1;
+  return {
+    key: 'welcome',
+    top: () => [
+      h('div', { class: 'login-hero' }, icon('people', 'login-ic'), h('h1', { text: 'Who travels with you?' }),
+        h('p', { text: 'Add the people and pets you pack for. Kids get kid items and pets get pet items.' })),
+      h('section', { class: 'card login' },
+        h('div', { class: 'people' }, s.people.map((p, i) => h('div', { class: 'person' },
+          isPetKind(p.kind) ? h('span', { class: 'avatar sm pet' }, icon('dog')) : h('span', { class: 'avatar sm', text: p.name.slice(0, 2).toUpperCase() }),
+          h('span', { class: 'person-name', text: p.name === S.user?.name ? `${p.name} (you)` : p.name }),
+          (() => {
+            const sel = selectEl(KINDS, p.kind || 'adult');
+            sel.addEventListener('change', () => { const ppl = [...s.people]; ppl[i] = { ...p, kind: sel.value }; save(ppl); });
+            return sel;
+          })(),
+          p.name === S.user?.name ? null : iconBtn('trash', 'Remove ' + p.name, () => save(s.people.filter((_, j) => j !== i)), 'small')))),
+        h('div', { class: 'add-person welcome-add' }, newPerson, h('div', { class: 'add-person-row' }, newKind, btn('Add', add, '', 'plus'))),
+        btn(others ? 'Done' : 'Skip for now', done, others ? 'primary' : '')),
+      h('p', { class: 'sub center', text: 'You can change this any time in Settings → Travelers.' }),
+    ],
+  };
 }
 
 async function acceptInvite(code) {
@@ -245,13 +294,13 @@ async function acceptInvite(code) {
     const invite = await st().getInvite(code);
     if (!invite) { toast('That invite link isn’t valid anymore.'); return; }
     if (invite.type === 'household') {
-      if (invite.householdId === st().hid) { toast('You’re already in this family'); return; }
+      if (invite.householdId === st().hid) { toast('You’re already in this crew'); return; }
       localStorage.setItem('pendingInvite', code);
       stopData(); resolveProfile();
       return;
     }
     if (S.trips.some((t) => t.id === invite.tripId)) { location.hash = `#/trip/${invite.tripId}/pack`; return; }
-    await st().joinTrip(code, invite, invite.personal ? S.user.name : S.household?.name || `${S.user.name}’s family`, !!invite.personal);
+    await st().joinTrip(code, invite, invite.personal ? S.user.name : S.household?.name || `${S.user.name}’s crew`, !!invite.personal);
     toast('You joined the trip');
     afterJoinInstall();
     location.hash = `#/trip/${invite.tripId}/pack`;
@@ -269,7 +318,7 @@ function pasteInviteSheet() {
     acceptInvite(c);
   };
   const close = openSheet('Join with an invite', [
-    h('p', { class: 'hint', text: 'Paste the link someone texted you, for a shared trip or their family group.' }),
+    h('p', { class: 'hint', text: 'Paste the link someone texted you, for a shared trip or their crew.' }),
     h('div', { class: 'add-line' }, input, btn('Join', go, 'primary')),
   ]);
   setTimeout(() => input.focus(), 250);
@@ -278,7 +327,7 @@ function pasteInviteSheet() {
 export function familyInvite() {
   if (st().mode !== 'firebase') { toast('Sharing needs an account. See SETUP.md.'); return; }
   st().createInvite({ type: 'household' })
-    .then((code) => shareLink(inviteUrl(code), inviteText('Join our family on PackTogether')))
+    .then((code) => shareLink(inviteUrl(code), inviteText('Join our crew on PackTogether so we can pack together.')))
     .catch((ex) => toast(friendlyError(ex)));
 }
 
@@ -299,16 +348,12 @@ function tripsView() {
       h('div', { class: 'page-intro' }, h('span', { class: 'eyebrow', text: hello }),
         h('p', { text: upcoming.length ? `${upcoming.length} trip${upcoming.length > 1 ? 's' : ''} on the calendar.` : 'Where to next?' })),
       st().mode === 'local' ? h('div', { class: 'banner' }, icon('compass'), h('span', { text: 'Demo mode: lists are saved on this device only. See SETUP.md to turn on accounts and sharing.' })) : null,
-      S.loaded.items && !S.items.length ? h('section', { class: 'card' },
-        h('div', { class: 'card-head' }, h('h3', {}, icon('books'), 'Start with the starter lists?')),
-        h('p', { class: 'muted', text: 'Loads about 150 ski, backpacking, car camping and general travel items into your Library. Edit or delete anything afterward.' }),
-        btn('Load starter lists', loadStarter, 'primary', 'plus')) : null,
       upcoming.length ? h('div', { class: 'trip-list' }, upcoming.map(tripCard)) : null,
       !S.trips.length && S.loaded.trips ? h('div', { class: 'empty-state' }, icon('tent', 'empty-ic'),
         h('h3', { text: 'No trips yet' }), h('p', { text: 'Create a trip and the packing list builds itself from your Library.' }),
         btn('Plan a trip', () => newTripSheet(), 'primary', 'plus')) : null,
       past.length ? [h('h2', { class: 'section-title', text: 'Past trips' }), h('div', { class: 'trip-list past' }, past.map(tripCard))] : null,
-      st().mode === 'firebase' ? h('div', { class: 'list-footer' }, btn('Join with an invite link', pasteInviteSheet, 'small', 'link')) : null,
+      st().mode === 'firebase' ? h('div', { class: 'list-footer' }, btn('Joining someone’s crew or trip? Paste an invite', pasteInviteSheet, 'small', 'link')) : null,
     ],
     bottom: () => S.trips.length ? fab('New trip', () => newTripSheet()) : null,
   };
@@ -493,13 +538,13 @@ function settingsView() {
         })),
         h('p', { class: 'hint', text: 'Shown as “packed by” on items you check off.' })),
       st().mode === 'firebase' ? h('section', { class: 'card' },
-        h('div', { class: 'card-head' }, h('h3', {}, icon('home'), S.household?.name || 'Your family')),
-        h('p', { class: 'hint', text: 'Everyone in your family group shares this Library, your templates and your trips. Trips you share with other families are the only thing they can see.' }),
+        h('div', { class: 'card-head' }, h('h3', {}, icon('home'), S.household?.name || 'Your crew')),
+        h('p', { class: 'hint', text: 'Everyone in your crew shares this Library, your templates and your trips. Trips you share with other crews are the only thing they can see.' }),
         h('div', { class: 'people' }, Object.values(S.household?.members || {}).map((n) => h('div', { class: 'person' },
           h('span', { class: 'avatar sm', text: n.slice(0, 2).toUpperCase() }), h('span', { class: 'person-name', text: n })))),
         h('div', { class: 'btn-row' },
-          btn('Invite to family', familyInvite, 'primary', 'people'),
-          btn('Rename', () => { const n = prompt('Family name', S.household?.name || ''); if (n && n.trim()) st().update(`households/${st().hid}`, { name: n.trim() }); }, '', 'edit'))) : null,
+          btn('Invite to crew', familyInvite, 'primary', 'people'),
+          btn('Rename', () => { const n = prompt('Crew name', S.household?.name || ''); if (n && n.trim()) st().update(`households/${st().hid}`, { name: n.trim() }); }, '', 'edit'))) : null,
       gameSettingsCard(),
       h('section', { class: 'card' },
         h('div', { class: 'card-head' }, h('h3', {}, icon('people'), 'Travelers')),
@@ -618,6 +663,10 @@ function startData() {
         if (!meta?.fromCache && !settingsCreated) {
           settingsCreated = true;
           st().set('meta/settings', { ...STARTER_SETTINGS, people: [{ name: S.user.name, kind: 'adult' }] });
+          // Only a brand-new crew has no settings yet: load the starter Library
+          // (if it's empty) and ask who travels with them.
+          st().get('items').then((have) => { if (!have.length) st().addMany('items', STARTER_ITEMS); }).catch(() => {});
+          S.welcome = true;
         }
         return;
       }
@@ -642,7 +691,7 @@ function stopData() {
   unsubs = [];
   syncTrip(null);
   settingsCreated = false;
-  Object.assign(S, { profile: undefined, household: null, settings: null, items: [], templates: [], trips: [], loaded: { items: false, trips: false, templates: false } });
+  Object.assign(S, { welcome: false, profile: undefined, household: null, settings: null, items: [], templates: [], trips: [], loaded: { items: false, trips: false, templates: false } });
 }
 
 async function boot() {

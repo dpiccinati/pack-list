@@ -24,7 +24,7 @@ applyKid();
 export const GAMES = [
   ['none', 'No game', 'Just the list.'],
   ['gnome', 'Gnome race', 'Each person races their own gnome, who packs on a schedule. Beat him to add him to your collection.'],
-  ['family', 'Family race', 'A shared scoreboard for who’s most packed. The gnome announces.'],
+  ['family', 'Crew race', 'A shared scoreboard for who’s most packed. The gnome announces.'],
 ];
 // The game showing on this phone for a trip.
 export function modeFor(trip) {
@@ -366,8 +366,8 @@ function teams(list, trip) {
   const mine = new Set(people().map((p) => p.name));
   const myHid = ctx.store?.hid;
   const others = hh.filter((x) => x !== myHid);
-  const otherName = others.length === 1 ? (trip.familyNames || {})[others[0]] || 'Other family' : 'Other families';
-  const myName2 = (trip.familyNames || {})[myHid] || S.household?.name || 'Your family';
+  const otherName = others.length === 1 ? (trip.familyNames || {})[others[0]] || 'Other crew' : 'Other crews';
+  const myName2 = (trip.familyNames || {})[myHid] || S.household?.name || 'Your crew';
   const avg = (rs) => (rs.length ? rs.reduce((n, r) => n + r.score, 0) / rs.length : 0);
   const a = list.filter((r) => mine.has(r.name));
   const b = list.filter((r) => !mine.has(r.name));
@@ -391,7 +391,7 @@ function familyCard(trip) {
   recordFinishes(trip, list);
   const a = announce(trip, list);
   return h('section', { class: 'card gnome-card' },
-    h('div', { class: 'card-head' }, h('h3', {}, icon('people'), 'Family race'), iconBtn('gear', 'Game settings', () => gameSheet(trip), 'small')),
+    h('div', { class: 'card-head' }, h('h3', {}, icon('people'), 'Crew race'), iconBtn('gear', 'Game settings', () => gameSheet(trip), 'small')),
     h('div', { class: 'gnome-row' }, gnomeImg(a.mood, outfitFor(trip), 'lg'), h('div', { class: 'bubble', text: a.text })),
     scoreboard(trip, list));
 }
@@ -400,8 +400,8 @@ function familyStrip(trip) {
   const list = standings(trip);
   recordFinishes(trip, list);
   const a = announce(trip, list);
-  return h('button', { type: 'button', class: 'gnome-strip', 'aria-label': 'Family race scoreboard',
-    onclick: () => openSheet('Family race', [h('div', { class: 'gnome-row' }, gnomeImg(a.mood, outfitFor(trip), 'lg'), h('div', { class: 'bubble', text: a.text })), scoreboard(trip, list)]) },
+  return h('button', { type: 'button', class: 'gnome-strip', 'aria-label': 'Crew race scoreboard',
+    onclick: () => openSheet('Crew race', [h('div', { class: 'gnome-row' }, gnomeImg(a.mood, outfitFor(trip), 'lg'), h('div', { class: 'bubble', text: a.text })), scoreboard(trip, list)]) },
     gnomeImg(a.mood, outfitFor(trip), 'strip'),
     h('span', { class: 'gnome-strip-side' },
       h('span', { class: 'bubble', text: a.text }),
@@ -525,7 +525,7 @@ function familyMedals() {
     });
   }
   const rows = Object.values(tally).sort((a, b) => b.m[0] - a.m[0] || b.m[1] - a.m[1] || b.m[2] - a.m[2] || a.name.localeCompare(b.name));
-  if (!rows.length) return h('p', { class: 'hint', text: 'Medals show up here after a family race: 1st, 2nd and 3rd to finish packing.' });
+  if (!rows.length) return h('p', { class: 'hint', text: 'Medals show up here after a crew race: 1st, 2nd and 3rd to finish packing.' });
   return h('div', { class: 'medal-table' }, rows.map((t) => h('div', { class: 'medal-row' },
     h('span', { class: 'avatar sm', text: t.name.slice(0, 2).toUpperCase() }),
     h('span', { class: 'score-name', text: t.name }),
@@ -580,7 +580,7 @@ export function gameSheet(trip) {
       } }, icon('back'), 'Restart this race') : null,
       mode === 'gnome' ? h('h4', { class: 'shelf-head', text: 'Your gnome collection' }) : null,
       mode === 'gnome' ? collectionGrid() : null,
-      mode === 'family' ? h('h4', { class: 'shelf-head', text: 'Family medals' }) : null,
+      mode === 'family' ? h('h4', { class: 'shelf-head', text: 'Crew medals' }) : null,
       mode === 'family' ? familyMedals() : null);
   };
   draw();
@@ -597,6 +597,6 @@ export function gameSettingsCard() {
     gamePicker(g.def, (k) => setPref({ def: k })),
     check('Hide games on this phone', g.hide, (v) => setPref({ hide: v })),
     ...(g.hide ? [] : phoneOptions(null, g.def === 'gnome' ? 'gnome' : 'other')),
-    h('h4', { class: 'shelf-head', text: 'Family medals' }), familyMedals(),
+    h('h4', { class: 'shelf-head', text: 'Crew medals' }), familyMedals(),
     h('h4', { class: 'shelf-head', text: 'Your gnome collection' }), collectionGrid());
 }
