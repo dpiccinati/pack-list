@@ -7,7 +7,7 @@ import {
 import { icon, categoryIcon, catColor, typeTheme, TOPO, setCategoryIcons } from './icons.js';
 import { syncTrip, tripView, tripCard, newTripSheet, joinTripSheet } from './trip.js';
 import { categoriesSheet } from './categories.js';
-import { gameSettingsCard } from './game.js';
+import { gameSettingsCard, gamesSummary } from './game.js';
 import { installCard, installSheet, afterJoinInstall, inviteText, isStandalone } from './install.js';
 import { guideSheet, guideCard } from './guide.js';
 
@@ -83,8 +83,9 @@ function currentView() {
   syncTrip(r.view === 'trip' ? r.id || null : null);
   if (r.view === 'trip' && r.id) return tripView(r.id, r.tab);
   if (r.view === 'library') return libraryView();
-  if (r.view === 'templates') return templatesView();
-  if (r.view === 'settings') return settingsView();
+  // Templates live in the Library now; old links still work.
+  if (r.view === 'templates') { history.replaceState(null, '', '#/library'); return libraryView(); }
+  if (r.view === 'settings') return r.id === 'games' ? gamesView() : settingsView();
   return tripsView();
 }
 
@@ -93,7 +94,7 @@ function renderTabs(active) {
   if (!active) { nav.hidden = true; document.body.classList.remove('has-tabs'); return; }
   nav.hidden = false;
   document.body.classList.add('has-tabs');
-  const tabs = [['trips', 'Trips', 'map'], ['library', 'Library', 'books'], ['templates', 'Templates', 'layers'], ['settings', 'Settings', 'gear']];
+  const tabs = [['trips', 'Trips', 'map'], ['library', 'Library', 'books'], ['settings', 'Settings', 'gear']];
   nav.replaceChildren(...tabs.map(([k, label, ic]) =>
     h('a', { href: '#/' + k, class: 'tab' + (active === k ? ' active' : '') }, icon(ic), h('span', { text: label }))));
 }
@@ -355,7 +356,6 @@ function tripsView() {
       past.length ? [h('h2', { class: 'section-title', text: 'Past trips' }), h('div', { class: 'trip-list past' }, past.map(tripCard))] : null,
       st().mode === 'firebase' ? h('div', { class: 'list-footer' }, btn('Got an invite? Paste the link', pasteInviteSheet, 'small', 'link')) : null,
     ],
-    bottom: () => S.trips.length ? fab('New trip', () => newTripSheet()) : null,
   };
 }
 
@@ -376,7 +376,10 @@ function libraryView() {
   return {
     key: 'library', tab: 'library',
     header: () => bar('Library', { actions: [iconBtn('list', 'Manage categories', categoriesSheet), btn('Add', () => libraryItemSheet(), 'primary small', 'plus')] }),
-    top: () => h('div', { class: 'page-intro' }, h('span', { class: 'eyebrow', text: `${S.items.length} items` }), h('p', { text: 'Your master gear list. New trips pull from here by trip type.' })),
+    top: () => [
+      h('div', { class: 'page-intro' }, h('span', { class: 'eyebrow', text: `${S.items.length} items` }), h('p', { text: 'Your master gear list. New trips pull from here by trip type.' })),
+      templatesCard(),
+    ],
     search: { id: 'lib-search', placeholder: 'Search the library', value: f.q, onInput: (v) => { S.lf.q = v; } },
     bottom: () => [
       chipRow('Trip type', [['All', 'All types'], ...S.settings.tripTypes.map((t) => [t, t, S.items.filter((i) => match(i, 'type') && (i.tripTypes || []).includes(t)).length])], f.type, (v) => { f.type = v; }),
@@ -394,7 +397,6 @@ function libraryView() {
                 h('span', { class: 'meta', text: [WHO_SHORT[it.who] || it.who, it.notes].filter(Boolean).join(' · ') })),
               h('span', { class: 'type-dots' }, (it.tripTypes || []).map((t) => h('span', { class: 'type-dot', title: t, style: `--c:${typeTheme(t).color}` }, icon(typeTheme(t).icon))))),
             review ? iconBtn('x', `Take ${it.name} off ${f.type}`, () => dropFromType(it, f.type), 'small drop') : null))))),
-      fab('Add library item', () => libraryItemSheet()),
     ],
   };
 }
@@ -467,26 +469,30 @@ function loadStarter() {
   toast(add.length ? `Loaded ${add.length} starter items` : 'All starter items are already in your library');
 }
 
-/* ================= templates ================= */
-function templatesView() {
+/* ================= templates (a section of the Library) ================= */
+function templatesCard() {
   const tpls = [...S.templates].sort(byName);
+  const hint = h('p', { class: 'hint', text: 'A template is a trip checklist you’ve tuned and saved. Open a trip, tap •••, then Save as template.' });
+  return h('details', { class: 'card tpl-section', open: tpls.length > 0 && tpls.length <= 3 },
+    h('summary', {}, h('span', { class: 'cat-ic', style: '--c:var(--slate)' }, icon('layers')), h('span', { class: 'guide-title', text: 'Templates' }),
+      h('span', { class: 'group-count', text: String(tpls.length) }), icon('down', 'chev')),
+    tpls.length ? h('div', { class: 'tpl-list' }, tpls.map((t) => {
+      const th = typeTheme((t.tripTypes || [])[0]);
+      return h('button', { type: 'button', class: 'tpl-row', onclick: () => templateMenu(t) },
+        h('span', { class: 'cat-ic', style: `--c:${th.color}` }, icon(th.icon)),
+        h('span', { class: 'tpl-main' },
+          h('span', { class: 'tpl-name', text: t.name }),
+          h('span', { class: 'meta', text: `${(t.entries || []).length} items · ${(t.tripTypes || []).join(', ')}` })));
+    })) : null,
+    hint);
+}
+
+/* ================= games settings (own screen) ================= */
+function gamesView() {
   return {
-    key: 'templates', tab: 'templates',
-    header: () => bar('Templates'),
-    top: () => [
-      h('div', { class: 'page-intro' }, h('span', { class: 'eyebrow', text: `${tpls.length} saved` }),
-        h('p', { text: 'A template is a trip checklist you’ve tuned and saved. Open a trip, tap ⋯, then Save as template.' })),
-      !tpls.length && S.loaded.templates ? h('div', { class: 'empty-state' }, icon('layers', 'empty-ic'), h('h3', { text: 'No templates yet' })) : null,
-      tpls.map((t) => {
-        const th = typeTheme((t.tripTypes || [])[0]);
-        return h('button', { type: 'button', class: 'card tpl-card', onclick: () => templateMenu(t) },
-          h('span', { class: 'cat-ic lg', style: `--c:${th.color}` }, icon(th.icon)),
-          h('span', { class: 'tpl-main' },
-            h('span', { class: 'tpl-name', text: t.name }),
-            h('span', { class: 'meta', text: `${(t.entries || []).length} items · ${(t.tripTypes || []).join(', ')}` }),
-            h('span', { class: 'meta', text: (t.travelers || []).join(', ') })));
-      }),
-    ],
+    key: 'settings-games', tab: 'settings',
+    header: () => bar('Games', { back: '#/settings' }),
+    top: () => gameSettingsCard(),
   };
 }
 
@@ -545,7 +551,10 @@ function settingsView() {
         h('div', { class: 'btn-row' },
           btn('Invite to crew', familyInvite, 'primary', 'people'),
           btn('Rename', () => { const n = prompt('Crew name', S.household?.name || ''); if (n && n.trim()) st().update(`households/${st().hid}`, { name: n.trim() }); }, '', 'edit'))) : null,
-      gameSettingsCard(),
+      h('a', { class: 'card settings-row', href: '#/settings/games' },
+        h('span', { class: 'cat-ic', style: '--c:var(--rust)' }, icon('star')),
+        h('span', { class: 'settings-row-main' }, h('strong', { text: 'Games' }), h('span', { class: 'muted', text: gamesSummary() })),
+        icon('back', 'chev-right')),
       h('section', { class: 'card' },
         h('div', { class: 'card-head' }, h('h3', {}, icon('people'), 'Travelers')),
         h('p', { class: 'hint', text: 'The people and pets you pick from when you plan a trip. Kids get “Kids only” items and pets get pet items (dog, cat or other pet). Everyone else counts as an adult.' }),

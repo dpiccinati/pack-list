@@ -7,7 +7,7 @@ The plan is to beta test it, then release on the App Store.
 
 **Next up:** work through `docs/PLAN.md`. The name is decided: **PackTogether**. David chose to do **all of it before
 beta**. Tagline: "Get the whole crew packed"; App Store subtitle: "Shared
-family packing lists". Visible text says "crew", not "family" (see PLAN.md). Sections 1 (onboarding) and 2 (packing) are built; next is section 3 (New trip form). No gnome mascot (games only); app icon will be a duffel bag.
+family packing lists". Visible text says "crew", not "family" (see PLAN.md). Sections 0–4 are built (name, onboarding, packing, New trip form, navigation); next is section 5 (polish). No gnome mascot (games only); app icon will be a duffel bag.
 Anything that needs a Mac (native wrapper, Xcode, Sign in with
 Apple) waits until after beta; David is working from a Windows laptop.
 
@@ -27,8 +27,8 @@ Vanilla JavaScript ES modules, no build step. Edit a file, reload the page.
 | File | What's in it |
 |---|---|
 | `index.html`, `styles.css` | Shell and all styles (light + dark) |
-| `app.js` | Routing, sign-in, family setup, Trips / Library / Templates / Settings screens, invites, backup |
-| `trip.js` | Everything inside a trip: Overview, Pack, Plan, Bookings, Notes, sharing, new/edit trip sheets |
+| `app.js` | Routing, sign-in, family setup, Trips / Library (with Templates) / Settings (and the Games screen), invites, backup |
+| `trip.js` | Everything inside a trip: Overview, Pack, Itinerary (day by day + reservations), Notes, sharing, new/edit trip sheets |
 | `ui.js` | Tiny DOM helper `h()`, sheets, chips, buttons, shared state `S` |
 | `store.js` | Data layer: `localStorage` demo mode, or Firebase (Auth + Firestore, offline cache) |
 | `game.js` | Packing gnome race, family race, kid mode, medals (sprites in `gnomes/`) |

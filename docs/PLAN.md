@@ -181,7 +181,9 @@ David chose **just fix the confusing bits** (keep the other fields).
 - **Done when:** one location field sets both weather and directions; the
   wording matches the layout; the Edit trip sheet matches.
 
-## 4. Navigation and menus
+## 4. Navigation and menus: DONE 2026-12-08
+
+Built: no floating + on Trips or Library; Templates is a fold-out section at the top of Library (tap one for Rename / Delete / Start a trip; #/templates redirects); trip ••• menu drops Manage categories (still in the Library header and Edit trip) and says "Refresh list from Library"; Settings has one Games row that opens #/settings/games; trip tabs are Overview, Pack, Itinerary, Notes, with a Day by day / Reservations switch and one + that offers a plan or a booking type. Old /plan and /bookings links open the matching view. Guide updated. SW v10u.
 
 ### 4a. Remove duplicate add buttons
 - Trips: remove the floating + (`fab` in `tripsView`); keep "New trip" in the

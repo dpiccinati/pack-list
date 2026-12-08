@@ -22,21 +22,21 @@ const SECTIONS = [
       [b('Crew'), ' trips show up for everyone in your crew.'],
       [b('Just me'), ' trips only show up for you. You can still invite people.'],
       ['Tick ', b('own bag'), ' to give each traveler a bag their items go into.'],
-      ['Or build it from a ', b('Template'), ' you saved from an earlier trip.']),
+      ['Or build it from a ', b('Template'), ' you saved from an earlier trip (they’re in the Library).']),
   ]],
   ['backpack', 'Pack', () => [
     list(
-      ['Tap the circle to check something off. Your name is saved as who packed it.'],
-      ['Use the chips to show one person or category, or several at once.'],
+      ['Tap the box to check something off. Your name is saved as who packed it.'],
+      ['It opens on ', b('your list'), ' (yours plus Shared). Tap ', b('Everyone'), ' or a name to see others.'],
+      ['When several people need the same thing, it’s one row with a chip per person: tap a name to pack theirs, or the box for everyone.'],
+      [b('Filter'), ': search, categories, To buy or Packed, and group by category, person or bag.'],
       [b('To buy'), ' marks things you still need to get. Tap the pill once you have it.'],
-      ['Group the list by category, person or bag.'],
       ['Tap ', b('+'), ' to add an item. Tick ', b('Also save to Library'), ' to have it on future trips.']),
   ]],
-  ['calendar', 'Overview, Plan, Bookings, Notes', () => [
+  ['calendar', 'Overview, Itinerary, Notes', () => [
     list(
       [b('Overview'), ': countdown, weather, packing progress and what’s next.'],
-      [b('Plan'), ': the day-by-day schedule. Tap a place to open it in Maps.'],
-      [b('Bookings'), ': flights, lodging, rentals. Tap an address, phone number or email to get directions, call or write. Attach confirmations.'],
+      [b('Itinerary'), ': ', b('Day by day'), ' is the schedule; ', b('Reservations'), ' holds flights, lodging and rentals with their confirmations. Tap an address, phone number or email to get directions, call or write.'],
       [b('Notes'), ': anything else. Pinned notes show on the Overview.']),
     p('The ', b('•••'), ' menu on a trip has the rest: edit details, bags, save as template, uncheck everything.'),
   ]],

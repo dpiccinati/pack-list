@@ -34,8 +34,8 @@ const SS = require('path').join(__dirname, 'out', 'fx-');
   console.log('people shown:', [...new Set(await p.locator('.item .meta').allTextContents())].slice(0, 6));
   await p.screenshot({ path: SS + '3-filters.png' });
   // plan with location
-  await p.locator('text=PLAN').first().click(); await p.waitForTimeout(500);
-  await p.click('[aria-label="Add plan"]'); await p.waitForTimeout(500);
+  await p.locator('text=ITINERARY').first().click(); await p.waitForTimeout(500);
+  await p.click('[aria-label="Add to itinerary"]'); await p.waitForTimeout(400); await p.click('.sheet button:has-text("Add a plan")'); await p.waitForTimeout(500);
   await p.fill('.sheet input[placeholder="e.g. Kids ski lesson"]', 'Dinner');
   await p.fill('.sheet input[placeholder="Address or place (optional)"]', '10 Main St, Truckee, CA');
   await p.click('.sheet button:text-is("Save")'); await p.waitForTimeout(600);
@@ -44,8 +44,8 @@ const SS = require('path').join(__dirname, 'out', 'fx-');
   console.log('plan addr sheet:', await p.locator('.sheet h2').last().innerText());
   await p.click('.menu-item:has-text("Google Maps")'); await p.waitForTimeout(300);
   // booking
-  await p.locator('text=BOOKINGS').first().click(); await p.waitForTimeout(500);
-  await p.click('[aria-label="Add booking"]'); await p.waitForTimeout(500);
+  await p.click('.itin-switch button:has-text("Reservations")'); await p.waitForTimeout(500);
+  await p.click('[aria-label="Add to itinerary"]'); await p.waitForTimeout(400); await p.click('.sheet .chip:has-text("Lodging")'); await p.waitForTimeout(500);
   await p.fill('.sheet input[placeholder="Street, city"]', '400 Lake Blvd, Tahoe City, CA');
   await p.fill('.sheet input[type=tel]', '(530) 555-0142');
   await p.fill('.sheet input[type=email]', 'frontdesk@example.com');

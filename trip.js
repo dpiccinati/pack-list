@@ -32,7 +32,7 @@ function scopePicker(value, onChange) {
 const isShared = (trip) => (trip.households || []).length > 1;
 const myPeople = () => people().map((p) => p.name);
 const SUBS = ['entries', 'bookings', 'plans', 'notes', 'files'];
-const TABS = [['overview', 'Overview', 'compass'], ['pack', 'Pack', 'backpack'], ['plan', 'Plan', 'calendar'], ['bookings', 'Bookings', 'ticket'], ['notes', 'Notes', 'note']];
+const TABS = [['overview', 'Overview', 'compass'], ['pack', 'Pack', 'backpack'], ['itinerary', 'Itinerary', 'calendar'], ['notes', 'Notes', 'note']];
 
 /* ================= live data for the open trip ================= */
 let unsubs = [];
@@ -213,8 +213,10 @@ export function tripView(id, tab) {
       top: () => h('p', { class: 'empty', text: S.loaded.trips ? 'This trip was deleted.' : 'Loading…' }),
     };
   }
+  // Plan and Bookings are one Itinerary tab now; old links open the matching view.
+  if (tab === 'plan') { itinView = 'day'; tab = 'itinerary'; } else if (tab === 'bookings') { itinView = 'res'; tab = 'itinerary'; }
   tab = TABS.some(([k]) => k === tab) ? tab : 'overview';
-  const views = { overview: overviewTab, pack: packTab, plan: planTab, bookings: bookingsTab, notes: notesTab };
+  const views = { overview: overviewTab, pack: packTab, itinerary: itineraryTab, notes: notesTab };
   return {
     key: `trip-${id}-${tab}`,
     header: () => [
@@ -378,7 +380,7 @@ function upNextCard(trip) {
   const nowStr = todayStr() + 'T' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
   const next = tripEvents().filter((e) => (e.at.length === 10 ? e.at >= todayStr() : e.at >= nowStr)).slice(0, 4);
   return h('section', { class: 'card' },
-    cardHead('clock', 'Up next', h('a', { class: 'card-link', href: `#/trip/${trip.id}/plan`, text: 'Full plan' })),
+    cardHead('clock', 'Up next', h('a', { class: 'card-link', href: `#/trip/${trip.id}/itinerary`, text: 'Full itinerary' })),
     next.length ? h('div', { class: 'tl' }, next.map((e) => eventRow(e, true)))
       : h('div', {},
         h('p', { class: 'muted', text: 'No upcoming bookings or plans.' }),
@@ -763,6 +765,33 @@ function bagsSheet(trip) {
 }
 
 /* ---------- plan ---------- */
+/* ---------- itinerary: day-by-day plan + reservations ---------- */
+let itinView = 'day';
+function itineraryTab(trip) {
+  const day = planTab(trip).top;
+  const res = bookingsTab().top;
+  const n = S.t.bookings.length;
+  return {
+    top: () => [
+      h('div', { class: 'itin-switch' }, segmented([['day', 'Day by day'], ['res', n ? `Reservations · ${n}` : 'Reservations']], itinView, (v) => { itinView = v; render(); })),
+      itinView === 'res' ? res() : day(),
+      fab('Add to itinerary', () => addItinerarySheet(trip)),
+    ],
+  };
+}
+
+// The + on Itinerary: a plan, or a booking of a given type.
+function addItinerarySheet(trip) {
+  const today = todayStr();
+  const def = trip.startDate && today >= trip.startDate && today <= (trip.endDate || trip.startDate) ? today : trip.startDate || '';
+  const close = openSheet('Add to itinerary', [
+    btn('Add a plan', () => { close(); planSheet(null, { date: def }); }, 'primary', 'calendar'),
+    h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'Or add a booking' }),
+      h('div', { class: 'chip-row wrap' }, Object.entries(BOOKING_TYPES).map(([k, v]) =>
+        h('button', { type: 'button', class: 'chip', onclick: () => { close(); bookingSheet(null, k); } }, icon(v.icon), v.label)))),
+  ]);
+}
+
 function planTab(trip) {
   return {
     top: () => {
@@ -787,9 +816,6 @@ function planTab(trip) {
           h('div', { class: 'day-head' }, h('span', { class: 'day-num', text: 'Ideas' }), h('span', { class: 'day-date', text: 'No date yet' })),
           h('div', { class: 'tl card flat' }, undated.map((p) => eventRow({ at: '', icon: 'star', title: p.title, sub: p.location ? '' : p.notes || '', addr: p.location || '', open: () => planSheet(p), color: 'var(--ochre)' }, false)))));
       }
-      const today = todayStr();
-      const def = trip.startDate && today >= trip.startDate && today <= (trip.endDate || trip.startDate) ? today : trip.startDate || '';
-      parts.push(fab('Add plan', () => planSheet(null, { date: def })));
       return parts;
     },
   };
@@ -845,7 +871,6 @@ function bookingsTab() {
           h('div', { class: 'chip-row wrap' }, Object.entries(BOOKING_TYPES).map(([k, v]) =>
             h('button', { type: 'button', class: 'chip', onclick: () => bookingSheet(null, k) }, icon(v.icon), v.label)))) : null,
         list.map(bookingCard),
-        fab('Add booking', () => bookingSheet()),
       ];
     },
   };
@@ -1086,9 +1111,8 @@ function tripMenu(trip) {
     ['Edit trip details', () => editTripSheet(trip), false, 'edit'],
     [isJustMe(trip) ? 'Invite people' : 'Share with another crew', () => shareTripSheet(trip), false, 'people'],
     ['Manage bags', () => bagsSheet(trip), false, 'bag'],
-    ['Manage categories', categoriesSheet, false, 'list'],
     ['Game', () => gameSheet(trip), false, 'star'],
-    ['Update checklist for travelers & trip types', () => syncListWithTrip(trip), false, 'books'],
+    ['Refresh list from Library', () => syncListWithTrip(trip), false, 'books'],
     ['Save as template', () => saveTemplateSheet(trip), false, 'layers'],
     ['Uncheck everything', () => {
       if (!confirm('Mark every packed item as not packed?')) return;
@@ -1292,7 +1316,7 @@ export function editTripSheet(trip) {
       h('div', { class: 'btn-row' },
         btn('Manage bags', () => bagsSheet(trip), '', 'bag'),
         btn('Manage categories', categoriesSheet, '', 'list'),
-        btn('Update list', () => { close(); setTimeout(() => syncListWithTrip(trip), 300); }, '', 'books'))),
+        btn('Refresh list from Library', () => { close(); setTimeout(() => syncListWithTrip(trip), 300); }, '', 'books'))),
   ], [btn('Save', save, 'primary')]);
 }
 

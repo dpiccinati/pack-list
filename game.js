@@ -34,6 +34,12 @@ export function modeFor(trip) {
   return m === 'gnome' || m === 'family' ? m : 'none';
 }
 export const kidMode = () => !!load().kid;
+// Short summary for the Games row in Settings.
+export function gamesSummary() {
+  const g = load();
+  if (g.hide) return 'Hidden on this phone';
+  return GAMES.find(([k]) => k === g.def)?.[1] || 'No game';
+}
 const LEVELS = { easy: ['Lazy', 'finishes as you leave'], normal: ['Steady', 'finishes the night before'], hard: ['Speedy', 'finishes two days early'] };
 
 /* ================= outfits ================= */

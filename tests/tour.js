@@ -40,13 +40,13 @@ const scheme = process.argv[2] || 'light';
   for (let i = 0; i < 6; i++) { await p.locator('.check:not(.on)').nth(i * 2).click(); await p.waitForTimeout(150); }
   await p.waitForTimeout(800); await s('11-pack-checked');
   await p.click('.fab'); await p.waitForTimeout(400); await s('12-add-item'); await p.locator('.sheet [aria-label=Close]').last().click();
-  await p.click('.trip-tab:has-text("Plan")'); await p.waitForTimeout(600); await s('13-plan', true);
-  await p.click('.trip-tab:has-text("Bookings")'); await p.waitForTimeout(600); await s('14-bookings', true);
+  await p.click('.trip-tab:has-text("Itinerary")'); await p.waitForTimeout(600); await s('13-plan', true);
+  await p.click('.itin-switch button:has-text("Reservations")'); await p.waitForTimeout(600); await s('14-bookings', true);
   await p.click('.trip-tab:has-text("Notes")'); await p.waitForTimeout(600); await s('15-notes', true);
   await p.click('[aria-label="Trip options"]'); await p.waitForTimeout(400); await s('16-trip-menu');
   await p.locator('.sheet [aria-label=Close]').last().click().catch(() => {});
   await p.goto(U + '#/trips'); await p.waitForTimeout(800); await s('17-trips', true);
   await p.goto(U + '#/library'); await p.waitForTimeout(800); await s('18-library');
-  await p.goto(U + '#/templates'); await p.waitForTimeout(800); await s('19-templates');
+  await p.goto(U + '#/library'); await p.waitForTimeout(800); await s('19-templates');
   console.log('errors', errs); await b.close();
 })().catch(e => { console.error('FAIL', e.message); process.exit(1); });
