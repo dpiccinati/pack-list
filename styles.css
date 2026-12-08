@@ -478,3 +478,12 @@ body.has-tabs .fab { bottom: calc(var(--tabs-h) + var(--safe-b) + 16px); }
 .kind-input .segmented { flex: 1; }
 .kind-input select { flex: none; width: auto; border: 1.5px solid var(--line); background: var(--bg); border-radius: 10px; padding: 7px 8px; font-size: 15px; }
 .kind-input select[hidden] { display: none; }
+
+/* tappable addresses */
+.addr-list { display: flex; flex-direction: column; gap: 10px; }
+.addr-row { display: flex; flex-direction: column; gap: 4px; }
+.addr-link { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: var(--bg); border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 15px; color: var(--slate); cursor: pointer; }
+.addr-link .ic { width: 18px; height: 18px; flex: none; }
+.addr-link .addr-text { flex: 1; min-width: 0; text-decoration: underline; text-underline-offset: 2px; }
+.addr-link .addr-go { color: var(--muted); }
+.booking .addr-link { margin-top: 8px; padding: 8px 10px; font-size: 14px; }

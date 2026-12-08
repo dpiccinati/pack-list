@@ -191,8 +191,37 @@ export function tripView(id, tab) {
 }
 
 /* ---------- overview ---------- */
+// Tapping an address offers the map apps. Each link opens the app when it's
+// installed (Apple Maps always is on iPhone).
+export function directionsSheet(address, title = 'Directions') {
+  const q = encodeURIComponent(address);
+  const go = (url) => () => window.open(url, '_blank', 'noopener');
+  menuSheet(title, [
+    ['Apple Maps', go(`https://maps.apple.com/?daddr=${q}`), false, 'map'],
+    ['Google Maps', go(`https://www.google.com/maps/dir/?api=1&destination=${q}`), false, 'map'],
+    ['Waze', go(`https://waze.com/ul?q=${q}&navigate=yes`), false, 'car'],
+    ['Copy address', () => copyText(address, 'Address copied'), false, 'copy'],
+  ]);
+}
+const addrButton = (address, label) => h('button', { type: 'button', class: 'addr-link', onclick: (e) => { e.stopPropagation(); directionsSheet(address, label || address); } },
+  icon('pin'), h('span', { class: 'addr-text', text: address }), icon('map', 'addr-go'));
+
+// All the addresses on a trip: its own, then any bookings that have one.
+function placesCard(trip) {
+  const rows = [];
+  if (trip.address) rows.push([trip.addressLabel || 'Trip address', trip.address]);
+  for (const b of S.t.bookings) if (b.address) rows.push([b.title || bookingType(b.type).label, b.address]);
+  if (!rows.length) {
+    return h('section', { class: 'card' }, cardHead('pin', 'Directions'),
+      h('p', { class: 'muted', text: 'Add an address (the rental, campsite or trailhead) and tap it here for directions.' }),
+      btn('Add address', () => editTripSheet(trip), 'small', 'pin'));
+  }
+  return h('section', { class: 'card' }, cardHead('pin', 'Directions'),
+    h('div', { class: 'addr-list' }, rows.map(([label, a]) => h('div', { class: 'addr-row' }, h('span', { class: 'field-label', text: label }), addrButton(a, label)))));
+}
+
 function overviewTab(trip) {
-  return { top: () => [hero(trip, true), weatherCard(trip), packingCard(trip), upNextCard(trip), pinnedNotesCard(trip)] };
+  return { top: () => [hero(trip, true), placesCard(trip), weatherCard(trip), packingCard(trip), upNextCard(trip), pinnedNotesCard(trip)] };
 }
 
 function weatherCard(trip) {
@@ -690,7 +719,7 @@ function bookingCard(b) {
     b.confirmation ? h('div', { class: 'conf' },
       h('span', { class: 'conf-label', text: 'Conf #' }), h('span', { class: 'conf-code', text: b.confirmation }),
       iconBtn('copy', 'Copy confirmation number', (e) => { e.stopPropagation(); copyText(b.confirmation, 'Confirmation copied'); }, 'small')) : null,
-    b.address ? h('div', { class: 'meta addr' }, icon('pin'), b.address) : null);
+    b.address ? addrButton(b.address, b.title || bt.label) : null);
 }
 
 const detailRow = (ic, label, value, action) => h('div', { class: 'detail' },
@@ -706,7 +735,7 @@ function bookingDetail(b) {
     b.confirmation && detailRow('ticket', 'Confirmation', b.confirmation, btn('Copy', () => copyText(b.confirmation, 'Confirmation copied'), 'small')),
     b.start && detailRow('calendar', bt.start, fmtWhen(b.start)),
     b.end && detailRow('calendar', bt.end, fmtWhen(b.end)),
-    b.address && detailRow('pin', 'Address', b.address, h('a', { class: 'btn small', href: 'https://maps.apple.com/?q=' + encodeURIComponent(b.address), target: '_blank', rel: 'noopener' }, 'Directions')),
+    b.address && detailRow('pin', 'Address', b.address, btn('Directions', () => directionsSheet(b.address, b.title || bt.label), 'small')),
     b.phone && detailRow('phone', 'Phone', b.phone, h('a', { class: 'btn small', href: 'tel:' + b.phone.replace(/[^\d+]/g, '') }, 'Call')),
     safeUrl && detailRow('link', 'Website', safeUrl.replace(/^https?:\/\//i, ''), h('a', { class: 'btn small', href: safeUrl, target: '_blank', rel: 'noopener' }, 'Open')),
     b.notes && detailRow('note', 'Notes', b.notes),
@@ -997,6 +1026,8 @@ function destinationField(initialDest, initialPlace) {
 export function editTripSheet(trip) {
   const name = textInput(trip.name);
   const dest = destinationField(trip.destination, trip.place);
+  const address = textInput(trip.address || '', 'Street, city (rental, campsite, trailhead)');
+  const addressLabel = textInput(trip.addressLabel || '', 'e.g. Cabin, Trailhead');
   const start = textInput(trip.startDate, '', 'date');
   const end = textInput(trip.endDate, '', 'date');
   const types = chipPicker(S.settings.tripTypes, trip.tripTypes || [], null, (t) => typeTheme(t).icon);
@@ -1006,6 +1037,7 @@ export function editTripSheet(trip) {
     if (end.value && start.value && end.value < start.value) { toast('The end date is before the start date.'); return; }
     const patch = {
       name: name.value.trim() || trip.name, destination: d.destination, place: d.place || null,
+      address: address.value.trim(), addressLabel: addressLabel.value.trim(),
       startDate: start.value || '', endDate: end.value || '', tripTypes: types.getValue(), travelers: travelers.getValue(),
     };
     const same = (a, b) => [...(a || [])].sort().join('|') === [...(b || [])].sort().join('|');
@@ -1017,6 +1049,7 @@ export function editTripSheet(trip) {
   };
   const close = openSheet('Edit trip', [
     field('Trip name', name), dest.el,
+    field('Address', address, 'Tap it on the trip’s Overview for directions.'), field('Address name (optional)', addressLabel),
     h('div', { class: 'two' }, field('Start', start), field('End', end)),
     field('Trip type(s)', types), field('Travelers', travelers),
     h('p', { class: 'hint', text: 'Adding a traveler or trip type adds their items from the Library. Swapping one traveler for another offers to hand over their items.' }),
@@ -1054,6 +1087,7 @@ export function newTripSheet(preset = {}) {
   const set = S.settings;
   const name = textInput(preset.name, 'e.g. Tahoe ski week');
   const dest = destinationField('', null);
+  const address = textInput('', 'Street, city (optional)');
   const start = textInput('', '', 'date');
   const end = textInput('', '', 'date');
   const preview = h('p', { class: 'hint strong' });
@@ -1089,6 +1123,7 @@ export function newTripSheet(preset = {}) {
     const d = dest.get();
     const id = st().add('trips', {
       name: name.value.trim(), destination: d.destination, place: d.place || null,
+      address: address.value.trim(),
       startDate: start.value || '', endDate: end.value || start.value || '',
       tripTypes: types.getValue(), travelers: travelers.getValue(), bags,
       stats: { total: entries.length, packed: 0 }, createdAt: Date.now(),
@@ -1101,6 +1136,7 @@ export function newTripSheet(preset = {}) {
   };
   const close = openSheet('New trip', [
     field('Trip name', name), dest.el,
+    field('Address', address, 'The rental, campsite or trailhead. Tap it later for directions.'),
     h('div', { class: 'two' }, field('Start', start), field('End', end)),
     field('Trip type(s)', types), field('Travelers', travelers), ownBag,
     field('Build the checklist from', src), preview,
