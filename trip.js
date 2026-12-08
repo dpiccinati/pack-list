@@ -8,6 +8,7 @@ import { icon, categoryIcon, catColor, tripTheme, typeTheme, bookingType, BOOKIN
 import { getForecast, geocode, wxInfo } from './weather.js';
 import { categoriesSheet } from './categories.js';
 import { STARTER_ITEMS } from './starter-data.js';
+import { gnomeCard, gnomeStrip, onCheck } from './game.js';
 
 const st = () => ctx.store;
 const tp = (sub) => `trips/${S.t.id}/${sub}`;
@@ -227,7 +228,7 @@ function placesCard(trip) {
 }
 
 function overviewTab(trip) {
-  return { top: () => [hero(trip, true), placesCard(trip), weatherCard(trip), packingCard(trip), upNextCard(trip), pinnedNotesCard(trip)] };
+  return { top: () => [hero(trip, true), gnomeCard(trip), placesCard(trip), weatherCard(trip), packingCard(trip), upNextCard(trip), pinnedNotesCard(trip)] };
 }
 
 function weatherCard(trip) {
@@ -374,10 +375,10 @@ function packTab(trip) {
   };
 
   return {
-    top: () => h('div', { class: 'pack-strip' },
+    top: () => [h('div', { class: 'pack-strip' },
       ring(all.length ? packed / all.length : 0, 44, 5),
       h('div', { class: 'pack-strip-text' }, h('strong', { text: `${packed} of ${all.length} packed` }),
-        h('span', { class: 'muted', text: toBuy ? `${toBuy} still to buy` : 'Nothing left to buy' }))),
+        h('span', { class: 'muted', text: toBuy ? `${toBuy} still to buy` : 'Nothing left to buy' }))), gnomeStrip(trip)],
     search: { id: 'trip-search', placeholder: 'Search this trip', value: f.q, onInput: (v) => { S.f.q = v; } },
     bottom: () => [
       chipRow('Person', [['All', 'Everyone'], ...personOpts.map((p) => [p, p, count((e) => e.person === p, 'person')])], f.person, (v) => { f.person = v; }),
@@ -465,12 +466,13 @@ function entryRow(trip, e, bagName) {
     isPacked && e.checkedBy ? 'packed by ' + e.checkedBy : null,
   ].filter(Boolean).join(' · ');
   const toggle = () => {
-    if (isPacked) { st().update(path, { status: 'pack', checkedBy: null, checkedAt: null }); return; }
+    if (isPacked) { st().update(path, { status: 'pack', checkedBy: null, checkedAt: null }); onCheck(trip, false); return; }
     const patch = { status: 'packed', checkedBy: myName(), checkedAt: Date.now() };
     // Checked-off items for someone with their own bag go into that bag.
     const own = !e.bagId && ownedBag(trip.bags, e.person);
     if (own) patch.bagId = own.id;
     st().update(path, patch);
+    onCheck(trip, true);
   };
   return h('div', { class: 'item' + (isPacked ? ' packed' : '') },
     h('button', { type: 'button', class: 'check' + (isPacked ? ' on' : ''), role: 'checkbox', 'aria-checked': String(isPacked), 'aria-label': `${e.name} for ${e.person}`, onclick: toggle },

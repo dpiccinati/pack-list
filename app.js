@@ -7,6 +7,7 @@ import {
 import { icon, categoryIcon, catColor, typeTheme, TOPO, setCategoryIcons } from './icons.js';
 import { syncTrip, tripView, tripCard, newTripSheet, joinTripSheet } from './trip.js';
 import { categoriesSheet } from './categories.js';
+import { gameSettingsCard } from './game.js';
 
 const WHO = {
   each: 'Each person', adults: 'Adults only', kids: 'Kids only', shared: 'Shared (one for the group)',
@@ -492,6 +493,7 @@ function settingsView() {
         h('div', { class: 'btn-row' },
           btn('Invite to family', familyInvite, 'primary', 'people'),
           btn('Rename', () => { const n = prompt('Family name', S.household?.name || ''); if (n && n.trim()) st().update(`households/${st().hid}`, { name: n.trim() }); }, '', 'edit'))) : null,
+      gameSettingsCard(),
       h('section', { class: 'card' },
         h('div', { class: 'card-head' }, h('h3', {}, icon('people'), 'Travelers')),
         h('p', { class: 'hint', text: 'The people and pets you pick from when you plan a trip. Kids get “Kids only” items and pets get pet items (dog, cat or other pet). Everyone else counts as an adult.' }),

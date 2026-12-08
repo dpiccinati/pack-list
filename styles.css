@@ -495,3 +495,37 @@ body.has-tabs .fab { bottom: calc(var(--tabs-h) + var(--safe-b) + 16px); }
 .cat-ic-btn::after { content: ''; position: absolute; right: -2px; bottom: -2px; width: 9px; height: 9px; border-radius: 50%; background: var(--card); box-shadow: inset 0 0 0 2px var(--c, var(--moss)); }
 .cat-add .cat-ic-btn { width: 42px; height: 42px; border-radius: 12px; }
 .icon-grid { max-height: 62vh; overflow-y: auto; }
+
+/* ---------- game mode ---------- */
+.gnome { display: block; flex: none; overflow: visible; }
+.gnome.sm { width: 40px; height: 48px; }
+.gnome.md { width: 64px; height: 77px; }
+.gnome.lg { width: 92px; height: 110px; }
+.gnome.xl { width: 150px; height: 180px; }
+.gnome-card .card-head { display: flex; align-items: center; justify-content: space-between; }
+.gnome-row { display: flex; align-items: flex-end; gap: 10px; margin: 4px 0 12px; }
+.bubble { position: relative; flex: 1; align-self: center; background: var(--bg); border: 1.5px solid var(--line); border-radius: 16px; padding: 10px 12px; font-size: 15px; line-height: 1.35; }
+.bubble::before { content: ''; position: absolute; left: -8px; top: 50%; margin-top: -7px; border: 7px solid transparent; border-right-color: var(--line); border-left: 0; }
+.race-row { display: grid; grid-template-columns: 64px 1fr 44px; align-items: center; gap: 8px; margin-top: 6px; font-size: 14px; }
+.race-label { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.race-track { height: 10px; border-radius: 6px; background: var(--line); overflow: hidden; }
+.race-fill { display: block; height: 100%; border-radius: 6px; transition: width .4s ease; }
+.race-row.g .race-fill { background: #c0462f; }
+.race-row.y .race-fill { background: var(--moss); }
+.race-num { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.gnome-strip { display: flex; align-items: center; gap: 10px; width: calc(100% - 32px); margin: 10px 16px 0; padding: 6px 12px 6px 8px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.gnome-strip-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.gnome-strip-text .muted { font-size: 13.5px; }
+.mode-pick { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 4px; }
+.mode-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 14px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--bg); color: var(--text); font: inherit; cursor: pointer; }
+.mode-opt.on { border-color: var(--rust); background: color-mix(in srgb, var(--rust) 8%, var(--bg)); }
+.mode-opt.soon { opacity: .55; cursor: default; }
+.mode-name { font-weight: 700; }
+.mode-desc { font-size: 13.5px; color: var(--muted); }
+.shelf-head { margin: 16px 0 6px; font: 700 12px var(--head); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.gnome-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.shelf-item { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 14px; background: var(--bg); text-align: center; }
+.shelf-name { font-weight: 600; font-size: 13.5px; }
+.shelf-item.locked .gnome { filter: grayscale(1) brightness(.35) opacity(.45); }
+.victory { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 4px 0 8px; }
+.victory-title { font: 800 22px var(--head); margin: 6px 0 0; }
