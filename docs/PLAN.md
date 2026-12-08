@@ -51,16 +51,16 @@ this trip"). Code names and stored fields keep "family"/"household" on purpose
 Open question: the App Store subtitle still says "Shared family packing lists"
 (kept for search); revisit with David before the store listing.
 
-## 1. Onboarding: DONE 2026-12-08 (Firebase path still to test in the emulator)
+## 1. Onboarding: DONE 2026-12-08
 
 Built: a new crew is created silently as "<Name>'s crew" when there's no invite
 or legacy claim; a new crew gets the starter Library automatically (only when
 its settings don't exist yet and the Library is empty); then a "Who travels
 with you?" screen (`welcomeView()` in `app.js`). A pending trip invite waits
 until that screen is done. The Trips starter card is gone; the Trips footer
-link reads "Joining someone's crew or trip? Paste an invite". Demo-mode tests
-pass; `share-test.js`, `justme-test.js` and `tour.js` were updated but not
-run yet (need Java for the emulator).
+link reads "Got an invite? Paste the link" (joins a crew or a trip). Demo-mode tests
+pass, and so do `share-test.js`, `justme-test.js` and `tour.js` in the
+emulator.
 
 New users currently: create account → "Start a family group" screen → tap
 "Load starter lists" → find Settings to add people → New trip.

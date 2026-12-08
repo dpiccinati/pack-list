@@ -353,7 +353,7 @@ function tripsView() {
         h('h3', { text: 'No trips yet' }), h('p', { text: 'Create a trip and the packing list builds itself from your Library.' }),
         btn('Plan a trip', () => newTripSheet(), 'primary', 'plus')) : null,
       past.length ? [h('h2', { class: 'section-title', text: 'Past trips' }), h('div', { class: 'trip-list past' }, past.map(tripCard))] : null,
-      st().mode === 'firebase' ? h('div', { class: 'list-footer' }, btn('Joining someone’s crew or trip? Paste an invite', pasteInviteSheet, 'small', 'link')) : null,
+      st().mode === 'firebase' ? h('div', { class: 'list-footer' }, btn('Got an invite? Paste the link', pasteInviteSheet, 'small', 'link')) : null,
     ],
     bottom: () => S.trips.length ? fab('New trip', () => newTripSheet()) : null,
   };
