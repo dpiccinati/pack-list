@@ -454,3 +454,6 @@ landing page, store keywords, pricing, name check) waits for his decisions.
   a fresh copy of the crew settings behind, people names included: the settings
   listener saw the doc disappear and treated it as a brand-new crew. It now
   stands down while the deletion runs.
+- **Fix (v11c).** A booking saved without a date was invisible on Itinerary →
+  Day by day (only the Reservations count changed). Undated bookings now show
+  under "No date yet" with their booking icon.

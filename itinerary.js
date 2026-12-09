@@ -51,8 +51,10 @@ function planTab(trip) {
     top: () => {
       const ev = tripEvents();
       const undated = S.t.plans.filter((p) => !p.date);
+      // Bookings saved without a start or end time still belong on the plan.
+      const undatedBk = S.t.bookings.filter((b) => !b.start && !b.end);
       const parts = [];
-      if (!ev.length && !undated.length) {
+      if (!ev.length && !undated.length && !undatedBk.length) {
         parts.push(h('section', { class: 'card itin-empty' },
           h('p', { text: trip.startDate ? 'Nothing planned yet. Add activities, reservations or ideas, and each day shows its weather.' : 'Nothing planned yet.' }),
           h('div', { class: 'btn-row' }, btn('Add a plan', () => planSheet(null, { date: trip.startDate || '' }), 'small', 'calendar'), btn('Add a booking', () => bookingSheet(), 'small', 'ticket'))));
@@ -70,10 +72,10 @@ function planTab(trip) {
         const outside = ev.filter((e) => e.at.slice(0, 10) < trip.startDate || e.at.slice(0, 10) > end);
         if (outside.length) parts.push(daySection(trip, 'Outside trip dates', null, outside, true));
       }
-      if (undated.length) {
+      if (undated.length || undatedBk.length) {
         parts.push(h('section', { class: 'day' },
-          h('div', { class: 'day-head' }, h('span', { class: 'day-num', text: 'Ideas' }), h('span', { class: 'day-date', text: 'No date yet' })),
-          h('div', { class: 'tl card flat' }, undated.map((p) => eventRow({ at: '', icon: 'star', title: p.title, sub: p.location ? '' : p.notes || '', addr: p.location || '', open: () => planSheet(p), color: 'var(--ochre)' }, false)))));
+          h('div', { class: 'day-head' }, h('span', { class: 'day-num', text: undated.length ? 'Ideas' : 'Bookings' }), h('span', { class: 'day-date', text: 'No date yet' })),
+          h('div', { class: 'tl card flat' }, undatedBk.map((b) => { const bt = bookingType(b.type); return eventRow({ at: '', icon: bt.icon, title: b.title || bt.label, sub: bt.label, open: () => bookingDetail(b), color: catColor(b.type) }, false); }), undated.map((p) => eventRow({ at: '', icon: 'star', title: p.title, sub: p.location ? '' : p.notes || '', addr: p.location || '', open: () => planSheet(p), color: 'var(--ochre)' }, false)))));
       }
       return parts;
     },

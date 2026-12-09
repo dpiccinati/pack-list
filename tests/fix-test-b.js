@@ -59,6 +59,14 @@ const SS = require('path').join(__dirname, 'out', 'fx-');
   ok(links.includes('tel:5305550199') && links.includes('mailto:host@example.com'), 'phone and email in notes become links');
   await p.screenshot({ path: SS + '6-detail.png' });
   ok((await p.evaluate(() => window.__opened))[0]?.includes('10%20Main%20St'), 'plan directions opened');
+  // A booking saved without dates still shows on Day by day (it used to vanish there).
+  await p.locator('.sheet [aria-label=Close]').last().click(); await p.waitForTimeout(300);
+  await p.click('.itin-switch button:has-text("Day by day")'); await p.waitForTimeout(400);
+  await p.click('[aria-label="Add to itinerary"]'); await p.waitForTimeout(400); await p.click('.sheet .chip:has-text("Flight")'); await p.waitForTimeout(400);
+  await p.fill('.sheet input >> nth=0', 'United 1234');
+  await p.click('.sheet button:text-is("Save")'); await p.waitForTimeout(600);
+  ok(await p.locator('.day:has-text("No date yet") :text("United 1234")').count() === 1, 'undated booking shows on Day by day');
+  await p.screenshot({ path: SS + '7-undated-booking.png' });
   await b.close();
   done(errs);
 })();
