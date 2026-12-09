@@ -8,7 +8,7 @@ const http = require('http');
 const path = require('path');
 
 const DEMO = ['addr', 'theme', 'caticon', 'features', 'fix-test-b', 'gnome', 'guide', 'install', 'pack', 'wx', 'family', 'backup', 'sweep', 'review'];
-const EMU = ['share', 'justme', 'delete', 'trial', 'beta'];
+const EMU = ['race', 'share', 'justme', 'delete', 'trial', 'beta'];
 const args = process.argv.slice(2);
 const withEmu = args.includes('--emulator');
 const only = args.filter((a) => !a.startsWith('--'));

@@ -87,6 +87,9 @@ clicks Publish. Publish rules **before** pushing app code that depends on them.
 - Beta signals: `events`, `errors` and `feedback` are write-only collections (no user
   ids). Read them in the Firebase console → Firestore. They only work once the
   current `firestore.rules` are published; until then the writes fail silently.
+- Writes aren't awaited, so a new trip is open before the server has it. Rules that look
+  up the trip (`tripDoc(t)`) refuse its sub-collections until then; `store.watch` retries
+  permission-denied a few times for that reason. Don't remove it.
 - Trip themes: `themeKey` picks the theme from a trip's first type by keyword, so custom
   types ("Kayaking", "Winter cabin") get a matching look. The theme is a `<style id=trip-theme>`
   that overrides the color variables; `app.js` adds it when a view returns `theme` and removes

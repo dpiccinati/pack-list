@@ -476,3 +476,7 @@ landing page, store keywords, pricing, name check) waits for his decisions.
   category (dry bag, water shoes, boat rental). Existing crews are switched
   over once on load: settings, Library, templates and trips that had the old
   type get both new ones.
+- **Fix (v12b).** Creating a trip could show "You don't have access to that":
+  the trip opens before its save reaches the server, and the rules refuse its
+  lists until then. The lists now retry for up to ~20 seconds before showing an
+  error (`store.js` watch; `tests/race-test.js`).

@@ -315,7 +315,21 @@ async function createFirebaseStore(cfg) {
     },
 
     watch(p, cb) {
-      if (p !== 'trips') return F.onSnapshot(col(p), (s) => cb(docs(s)), (e) => store.onError(e));
+      if (p !== 'trips') {
+        // A brand-new trip opens before its own save reaches the server, and
+        // until then the rules can't see the trip and refuse its lists. Try
+        // again a few times before calling it an error.
+        let off = () => {}, timer = null, stopped = false;
+        const listen = (tries) => {
+          off = F.onSnapshot(col(p), (s) => cb(docs(s)), (e) => {
+            if (stopped) return;
+            if (e.code === 'permission-denied' && tries < 5) timer = setTimeout(() => listen(tries + 1), 600 * 2 ** tries);
+            else store.onError(e);
+          });
+        };
+        listen(0);
+        return () => { stopped = true; clearTimeout(timer); off(); };
+      }
       // Family trips plus your own "Just me" trips. Rules older than "Just me"
       // refuse that query; then fall back to family trips only.
       let off = F.onSnapshot(F.query(col('trips'), F.where('households', 'array-contains-any', [store.hid, meKey()])), (s) => cb(docs(s)), (e) => {
