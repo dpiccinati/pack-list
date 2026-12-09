@@ -1,11 +1,11 @@
-import { createStore } from './store.js';
+import { createStore, TRIAL_KEY } from './store.js';
 import { STARTER_SETTINGS, STARTER_ITEMS } from './starter-data.js';
 import {
   S, ctx, render, $, h, lc, toast, friendlyError, catIndex, byName, shareLink, inviteUrl, KINDS, kindInput, isPetKind,
   btn, iconBtn, field, selectEl, textInput, chipRow, chipPicker, openSheet, menuSheet, bar, fab,
 } from './ui.js';
 import { icon, categoryIcon, catColor, typeTheme, TOPO, setCategoryIcons } from './icons.js';
-import { syncTrip, tripView, tripCard, newTripSheet, joinTripSheet, reminderBanners } from './trip.js';
+import { syncTrip, tripView, tripCard, newTripSheet, joinTripSheet, reminderBanners, reviewBanners } from './trip.js';
 import { categoriesSheet } from './categories.js';
 import { gameSettingsCard, gamesSummary } from './game.js';
 import { installCard, installSheet, afterJoinInstall, inviteText, isStandalone } from './install.js';
@@ -104,7 +104,47 @@ function loadingView(msg) {
   return { key: 'loading', top: () => h('div', { class: 'splash' }, icon('mountain', 'splash-ic'), h('p', { text: msg || 'Loading your lists…' })) };
 }
 
-let loginMode = 'signin';
+let loginMode = localStorage.getItem('pack-list-signup') ? 'signup' : 'signin';
+localStorage.removeItem('pack-list-signup');
+const LOCAL_DATA = 'travel-checklist-data-v1';
+const CARRY_KEY = 'pack-list-trial-carry';
+function startTrial() { localStorage.setItem(TRIAL_KEY, '1'); location.reload(); }
+// Leaving the trial keeps what was made, and offers to bring it into the new account.
+function endTrial(signup = true) {
+  localStorage.removeItem(TRIAL_KEY);
+  localStorage.setItem(CARRY_KEY, '1');
+  if (signup) localStorage.setItem('pack-list-signup', '1');
+  location.reload();
+}
+function trialBanner() {
+  return h('div', { class: 'banner trial' }, icon('people'),
+    h('div', { class: 'trial-main' },
+      h('strong', { text: 'You’re trying PackTogether' }),
+      h('span', { text: 'Lists stay on this phone. Create a free account to share them with your crew; what you made comes with you.' })),
+    btn('Create account', () => endTrial(), 'primary small'));
+}
+// What was made in the trial, in the same shape as a backup file.
+function trialBackup() {
+  let d;
+  try { d = JSON.parse(localStorage.getItem(LOCAL_DATA) || '{}'); } catch { return null; }
+  const list = (p) => Object.entries(d[p] || {}).map(([id, v]) => ({ ...v, id }));
+  const trips = list('trips').map((t) => { const o = { ...t }; for (const k of TRIP_SUBS) o[k] = list(`trips/${t.id}/${k}`); return o; });
+  return { settings: d.meta?.settings, items: list('items'), templates: list('templates'), trips };
+}
+function carryCard() {
+  if (!localStorage.getItem(CARRY_KEY) || !S.settings || !S.loaded.items || !S.loaded.trips) return null;
+  const data = trialBackup();
+  if (!data || !data.trips.length) { localStorage.removeItem(CARRY_KEY); return null; }
+  const done = () => { localStorage.removeItem(CARRY_KEY); render(); };
+  const n = data.trips.length;
+  return h('section', { class: 'card carry' },
+    h('div', { class: 'card-head' }, h('h3', {}, icon('suitcase'), 'Bring over your trial?')),
+    h('p', { class: 'hint', text: `You made ${n} trip${n > 1 ? 's' : ''} while trying the app. Add ${n > 1 ? 'them' : 'it'} and your Library to this account?` }),
+    h('div', { class: 'btn-row' },
+      btn('Bring it over', () => { mergeBackup(data); localStorage.removeItem(LOCAL_DATA); toast('Your trial lists are here'); done(); }, 'primary small'),
+      btn('No thanks', done, 'small')));
+}
+
 function loginView() {
   const signup = loginMode === 'signup';
   const invited = !!localStorage.getItem('pendingInvite');
@@ -137,7 +177,7 @@ function loginView() {
   return {
     key: 'login-' + loginMode,
     top: () => [
-      h('div', { class: 'login-hero' }, icon('mountain', 'login-ic'), h('h1', { text: 'PackTogether' }),
+      h('div', { class: 'login-hero' }, h('img', { class: 'login-logo', src: 'icons/icon-512.png', alt: '' }), h('h1', { text: 'PackTogether' }),
         h('p', { class: 'tagline', text: 'Get the whole crew packed' }),
         h('p', { text: invited ? 'You’ve been invited. Sign in or create a free account to join.' : 'Shared packing lists and trip plans for your crew.' })),
       h('form', { class: 'card login', onsubmit: submit },
@@ -149,6 +189,9 @@ function loginView() {
         err,
         h('button', { class: 'btn primary', type: 'submit' }, signup ? 'Create account' : 'Sign in'),
         signup ? null : h('button', { class: 'btn link', type: 'button', onclick: reset }, 'Forgot password?')),
+      invited ? null : h('div', { class: 'try-first' },
+        h('p', { text: 'Not ready to sign up?' }),
+        btn('Try it first, no account needed', startTrial, 'small', 'compass')),
       isStandalone() ? null : h('button', { class: 'btn link install-link', type: 'button', onclick: () => installSheet() }, icon('phone'), 'How to add PackTogether to your phone'),
     ],
   };
@@ -349,7 +392,9 @@ function tripsView() {
       h('div', { class: 'page-intro' }, h('span', { class: 'eyebrow', text: hello }),
         h('p', { text: upcoming.length ? `${upcoming.length} trip${upcoming.length > 1 ? 's' : ''} on the calendar.` : 'Where to next?' })),
       reminderBanners(upcoming),
-      st().mode === 'local' ? h('div', { class: 'banner' }, icon('compass'), h('span', { text: 'Demo mode: lists are saved on this device only. See SETUP.md to turn on accounts and sharing.' })) : null,
+      reviewBanners(past),
+      st().trial ? trialBanner() : st().mode === 'local' ? h('div', { class: 'banner' }, icon('compass'), h('span', { text: 'Demo mode: lists are saved on this device only. See SETUP.md to turn on accounts and sharing.' })) : null,
+      carryCard(),
       upcoming.length ? h('div', { class: 'trip-list' }, upcoming.map(tripCard)) : null,
       !S.trips.length && S.loaded.trips ? h('div', { class: 'empty-state' }, icon('tent', 'empty-ic'),
         h('h3', { text: 'No trips yet' }), h('p', { text: 'Create a trip and the packing list builds itself from your Library.' }),
@@ -395,8 +440,7 @@ function libraryView() {
             h('button', { type: 'button', class: 'lib-open', onclick: () => libraryItemSheet(it) },
               h('span', { class: 'item-main' },
                 h('span', { class: 'item-name' }, it.name, it.qty ? h('span', { class: 'qty', text: it.qty }) : null),
-                h('span', { class: 'meta', text: [WHO_SHORT[it.who] || it.who, it.notes].filter(Boolean).join(' · ') })),
-              h('span', { class: 'type-dots' }, (it.tripTypes || []).map((t) => h('span', { class: 'type-dot', title: t, style: `--c:${typeTheme(t).color}` }, icon(typeTheme(t).icon))))),
+                h('span', { class: 'meta', text: [WHO_SHORT[it.who] || it.who, f.type === 'All' ? typesLabel(it.tripTypes) : null, it.notes].filter(Boolean).join(' · ') }))),
             review ? iconBtn('x', `Take ${it.name} off ${f.type}`, () => dropFromType(it, f.type), 'small drop') : null))))),
     ],
   };
@@ -505,9 +549,17 @@ function deleteAccountSheet() {
   ], [btn('Cancel', () => close()), btn('Delete my account', go, 'danger')]);
 }
 
+// Trip types in a Library row as short text (the icons live in the item's sheet).
+function typesLabel(types = []) {
+  if (!types.length) return 'No trip types';
+  if (types.length === S.settings.tripTypes.length && types.length > 2) return 'All trip types';
+  return types.length <= 2 ? types.join(', ') : `${types.slice(0, 2).join(', ')} +${types.length - 2}`;
+}
+
 /* ================= templates (a section of the Library) ================= */
 function templatesCard() {
   const tpls = [...S.templates].sort(byName);
+  if (!tpls.length) return null; // appears once a trip is saved as a template
   const hint = h('p', { class: 'hint', text: 'A template is a trip checklist you’ve tuned and saved. Open a trip, tap •••, then Save as template.' });
   return h('details', { class: 'card tpl-section', open: tpls.length > 0 && tpls.length <= 3 },
     h('summary', {}, h('span', { class: 'cat-ic', style: '--c:var(--slate)' }, icon('layers')), h('span', { class: 'guide-title', text: 'Templates' }),
@@ -573,7 +625,8 @@ function settingsView() {
     top: () => [
       h('section', { class: 'card' },
         h('div', { class: 'card-head' }, h('h3', {}, icon('people'), 'You')),
-        h('p', { class: 'hint', text: st().mode === 'local' ? 'Demo mode: data is saved on this device only.' : `Signed in as ${S.user.email}` }),
+        h('p', { class: 'hint', text: st().trial ? 'Trying it out: lists are saved on this phone only.' : st().mode === 'local' ? 'Demo mode: data is saved on this device only.' : `Signed in as ${S.user.email}` }),
+        st().trial ? h('div', { class: 'btn-row' }, btn('Create a free account', () => endTrial(), 'primary small'), btn('I already have one', () => endTrial(false), 'small')) : null,
         h('div', { class: 'add-line' }, nameInput, btn('Save name', async () => {
           const n = nameInput.value.trim(); if (!n) return;
           await st().setName(n); S.user = { ...S.user, name: n }; toast('Name saved'); render();
@@ -605,21 +658,29 @@ function settingsView() {
           iconBtn('trash', 'Remove ' + p.name, () => { if (confirm(`Remove ${p.name}? Existing trip items keep the name.`)) saveSettings({ people: s.people.filter((_, j) => j !== i) }); }, 'small')))),
         h('div', { class: 'add-person' }, newPerson, h('div', { class: 'add-person-row' }, newKind, btn('Add', addPerson, '', 'plus')))),
       h('section', { class: 'card' },
-        h('div', { class: 'card-head' }, h('h3', {}, icon('list'), 'Categories')),
-        h('p', { class: 'hint', text: `${s.categories.length} categories. Add, rename, reorder or delete them.` }),
-        btn('Manage categories', categoriesSheet, '', 'edit')),
-      listEditor('Trip types', 'trip type', s.tripTypes, 'tripTypes', 'compass'),
-      h('section', { class: 'card' },
-        h('div', { class: 'card-head' }, h('h3', {}, icon('doc'), 'Data')),
+        h('div', { class: 'card-head' }, h('h3', {}, icon('help'), 'Help & account')),
         h('div', { class: 'stack' },
-          btn('Load starter lists (adds anything missing)', loadStarter),
-          btn('Replace Library with latest starter lists', resetLibrary),
           btn('How to use PackTogether', () => guideSheet(), '', 'help'),
           btn('How to install on a phone', () => installSheet(), '', 'phone'),
-          btn('Export backup (JSON)', exportBackup),
-          btn('Import backup', importBackup),
-          st().mode === 'firebase' ? btn('Sign out', () => st().signOut(), 'danger') : null,
-          st().mode === 'firebase' ? btn('Delete account', deleteAccountSheet, 'danger link', 'trash') : null)),
+          st().mode === 'firebase' ? btn('Sign out', () => st().signOut(), 'danger') : null)),
+      h('details', { class: 'advanced', open: S.advancedOpen || null, ontoggle: (ev) => { S.advancedOpen = ev.target.open; } },
+        h('summary', { class: 'card settings-row' },
+          h('span', { class: 'cat-ic', style: '--c:var(--slate)' }, icon('gear')),
+          h('span', { class: 'settings-row-main' }, h('strong', { text: 'Advanced' }), h('span', { class: 'muted', text: 'Categories, trip types, starter lists, backups' })),
+          icon('down', 'chev')),
+        h('section', { class: 'card' },
+          h('div', { class: 'card-head' }, h('h3', {}, icon('list'), 'Categories')),
+          h('p', { class: 'hint', text: `${s.categories.length} categories. Add, rename, reorder or delete them.` }),
+          btn('Manage categories', categoriesSheet, '', 'edit')),
+        listEditor('Trip types', 'trip type', s.tripTypes, 'tripTypes', 'compass'),
+        h('section', { class: 'card' },
+          h('div', { class: 'card-head' }, h('h3', {}, icon('doc'), 'Data')),
+          h('div', { class: 'stack' },
+            btn('Load starter lists (adds anything missing)', loadStarter),
+            btn('Replace Library with latest starter lists', resetLibrary),
+            btn('Export backup (JSON)', exportBackup),
+            btn('Import backup', importBackup),
+            st().mode === 'firebase' ? btn('Delete account', deleteAccountSheet, 'danger link', 'trash') : null))),
       h('p', { class: 'sub center', text: 'PackTogether beta · Weather by Open-Meteo' }),
     ],
   };
@@ -666,38 +727,42 @@ function importBackup() {
     try {
       const data = JSON.parse(await input.files[0].text());
       if (!confirm('Add everything from this backup to your current lists? Nothing is deleted.')) return;
-      const strip = ({ id, ...rest }) => rest;
-      const haveItems = new Set(S.items.map((i) => lc(i.name)));
-      st().addMany('items', (data.items || []).filter((i) => !haveItems.has(lc(i.name))).map(strip));
-      st().addMany('templates', (data.templates || []).map(strip));
-      for (const t of data.trips || []) {
-        const trip = strip(t);
-        const subs = {};
-        for (const k of TRIP_SUBS) { subs[k] = trip[k] || []; delete trip[k]; }
-        const id = st().add('trips', trip);
-        for (const k of ['entries', 'bookings', 'plans', 'notes']) st().addMany(`trips/${id}/${k}`, subs[k].map(strip));
-        // Files keep their ids so each one still matches its data.
-        for (const f of subs.files) {
-          const d = subs.fileData.find((x) => x.id === f.id);
-          if (!d) continue;
-          const fid = st().add(`trips/${id}/files`, strip(f));
-          st().set(`trips/${id}/fileData/${fid}`, strip(d));
-        }
-      }
-      if (data.settings) {
-        const s = S.settings;
-        const ppl = [...s.people];
-        for (const p of data.settings.people || []) if (!ppl.some((x) => x.name === p.name)) ppl.push(p);
-        st().update('meta/settings', {
-          people: ppl,
-          categories: [...new Set([...s.categories, ...(data.settings.categories || [])])],
-          tripTypes: [...new Set([...s.tripTypes, ...(data.settings.tripTypes || [])])],
-        });
-      }
+      mergeBackup(data);
       toast('Backup imported');
     } catch { toast('Could not read that file.'); }
   });
   input.click();
+}
+
+function mergeBackup(data) {
+  const strip = ({ id, ...rest }) => rest;
+  const haveItems = new Set(S.items.map((i) => lc(i.name)));
+  st().addMany('items', (data.items || []).filter((i) => !haveItems.has(lc(i.name))).map(strip));
+  st().addMany('templates', (data.templates || []).map(strip));
+  for (const t of data.trips || []) {
+    const trip = strip(t);
+    const subs = {};
+    for (const k of TRIP_SUBS) { subs[k] = trip[k] || []; delete trip[k]; }
+    const id = st().add('trips', trip);
+    for (const k of ['entries', 'bookings', 'plans', 'notes']) st().addMany(`trips/${id}/${k}`, subs[k].map(strip));
+    // Files keep their ids so each one still matches its data.
+    for (const f of subs.files) {
+      const d = subs.fileData.find((x) => x.id === f.id);
+      if (!d) continue;
+      const fid = st().add(`trips/${id}/files`, strip(f));
+      st().set(`trips/${id}/fileData/${fid}`, strip(d));
+    }
+  }
+  if (data.settings) {
+    const s = S.settings;
+    const ppl = [...s.people];
+    for (const p of data.settings.people || []) if (!ppl.some((x) => x.name === p.name)) ppl.push(p);
+    st().update('meta/settings', {
+      people: ppl,
+      categories: [...new Set([...s.categories, ...(data.settings.categories || [])])],
+      tripTypes: [...new Set([...s.tripTypes, ...(data.settings.tripTypes || [])])],
+    });
+  }
 }
 
 /* ================= boot ================= */

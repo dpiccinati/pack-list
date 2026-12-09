@@ -7,9 +7,16 @@ import { firebaseConfig } from './firebase-config.js';
 
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 
+// "Try it first": with this flag set the app runs on this device only, even
+// when accounts are turned on, so people can look around before signing up.
+export const TRIAL_KEY = 'pack-list-try';
+export const hasAccounts = !!(firebaseConfig && firebaseConfig.apiKey);
+
 export async function createStore() {
-  if (firebaseConfig && firebaseConfig.apiKey) return createFirebaseStore(firebaseConfig);
-  return new LocalStore();
+  if (hasAccounts && !localStorage.getItem(TRIAL_KEY)) return createFirebaseStore(firebaseConfig);
+  const s = new LocalStore();
+  s.trial = hasAccounts;
+  return s;
 }
 
 /* ---------------- Demo / local store ---------------- */

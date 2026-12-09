@@ -15,6 +15,7 @@ const SS = require('path').join(__dirname, 'out', 'bk-');
   // New demo data: skip "Who travels with you?" (the starter Library loads on its own).
   await p.click('button:has-text("Skip for now")'); await p.waitForTimeout(800);
   await p.goto('http://localhost:8124/#/settings'); await p.waitForTimeout(800);
+  await p.click('.advanced summary'); await p.waitForTimeout(300); // Export lives under Advanced
   await p.click('text=Export backup (JSON)'); await p.waitForTimeout(1200);
   console.log('sheet:', await p.locator('.sheet').last().innerText());
   const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }), p.click('.sheet button:has-text("Save backup")')]);

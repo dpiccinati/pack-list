@@ -21,7 +21,7 @@ const SECTIONS = [
     list(
       [b('Crew'), ' trips show up for everyone in your crew.'],
       [b('Just me'), ' trips only show up for you. You can still invite people.'],
-      ['Tick ', b('own bag'), ' to give each traveler a bag their items go into.'],
+      ['Bags are optional: on the Pack tab, tap ', b('Filter'), ' → ', b('Manage bags'), '.'],
       ['Or build it from a ', b('Template'), ' you saved (they’re in the Library), or copy the list from a past trip.'],
       ['A Library quantity like ', b('1 per day'), ' becomes ×5 on a 5-day trip (up to a week’s worth).']),
   ]],
@@ -37,6 +37,8 @@ const SECTIONS = [
   ['calendar', 'Overview, Itinerary, Notes', () => [
     list(
       [b('Overview'), ': countdown, weather, packing progress and what’s next. When rain, freezing nights, heat or snow show up in the forecast, it suggests gear to add.'],
+      [b('Before you leave'), ' on the Overview holds the jobs for the day you go (hold the mail, lock up). On departure day, ', b('Last sweep'), ' shows everything still to pack or do in one big list.'],
+      ['After a trip, ', b('Did you forget anything?'), ' asks what you wished you’d brought and what you never used, and updates your Library.'],
       ['Trip ', b('•••'), ' → ', b('Add to calendar'), ' puts the trip in your phone’s calendar with two packing reminders.'],
       [b('Itinerary'), ': ', b('Day by day'), ' is the schedule; ', b('Reservations'), ' holds flights, lodging and rentals with their confirmations. Tap an address, phone number or email to get directions, call or write.'],
       [b('Notes'), ': anything else. Pinned notes show on the Overview.']),

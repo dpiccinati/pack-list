@@ -48,8 +48,7 @@ David wants friend groups to fit too, so everything people read says **crew**
 this trip"). Code names and stored fields keep "family"/"household" on purpose
 (`households`, `familyNames`, the `family` household id, game mode value
 `'family'`) so existing data keeps working. Use "crew" in all new text.
-Open question: the App Store subtitle still says "Shared family packing lists"
-(kept for search); revisit with David before the store listing.
+App Store subtitle: "Group packing lists for trips" (changed 2026-12-08 so friend groups fit too).
 
 ## 1. Onboarding: DONE 2026-12-08
 
@@ -355,8 +354,8 @@ Apple sign-in is required only if Google (or another social) sign-in is offered.
 App icon DONE: David supplied an illustrated green duffel; the bag was cut out, made smaller (64% wide) and set in a painted mountain scene so it fits inside the rounded corners. icons/icon-192, icon-512 and apple-touch-icon are updated; docs/icon-concepts/app-store-1024.png is the App Store size. The browser-tab icon (icons/icon.svg) is a simple matching duffel. The earlier A/B/C drafts stay in docs/icon-concepts for reference.
 
 - **Tagline: DONE.** "Get the whole crew packed" is on the login screen (above
-  the old line) and at the top of the guide. App Store subtitle: "Shared family
-  packing lists" (for search). Runner-up: "Even the kids pack" (kid mode?).
+  the old line) and at the top of the guide. App Store subtitle: "Group packing lists for trips"
+  (was "Shared family packing lists"). Runner-up: "Even the kids pack" (kid mode?).
 - **Family-first copy: DONE.** Description (manifest, guide intro):
   "Everyone's packing list in one place, so nothing gets left behind." Family
   invite: "Join our crew on PackTogether so we can pack together."
@@ -372,3 +371,39 @@ SETUP.md rewritten: crews and invites, rules publishing (emails only in the cons
 - Update `SETUP.md`: it says the app can't create accounts and describes the
   old two-person setup. Rewrite for family groups, invites, rules publishing
   and the emulator tests.
+
+## 11. Second review (consumer + marketing): DONE 2026-12-08
+
+David asked for a second review once the rebuild was done, then said to work
+through all of it. Built:
+
+- **Simpler first run.** Settings has a "Help & account" card; Categories,
+  Trip types, starter lists, backups and Delete account fold under
+  "Advanced". The Templates card hides until you have a template. Library rows
+  show trip types as short text instead of icon dots. The New trip form drops
+  the "own bag" checkbox (bags live under Pack → Filter → Manage bags) and asks
+  "Who sees it" after Travelers. The login screen shows the app icon.
+- **Pack counts the list you're looking at** ("12 of 30 packed · your list"),
+  and rows don't repeat the name of the one person you're viewing. Empty
+  itinerary days stay quiet; an empty itinerary shows one "Add a plan / Add a
+  booking" card. Snow days no longer also count as rain days.
+- **Try it first.** "Try it first, no account needed" on the login screen runs
+  the app on the phone only. A banner offers "Create account"; after sign-up a
+  "Bring over your trial?" card copies the trips and Library into the account.
+- **Before You Leave is a to-do list.** Those entries live in an Overview card,
+  not on the Pack list, and stay out of packing counts and games. On the day
+  before and the day of departure, a "Leaving today" card opens the **Last
+  sweep**: everything still to pack or do, to-dos first, with big check boxes.
+  The day-of reminder links there.
+- **"Did you forget anything?"** For a month after a trip, a banner on Trips
+  and a card on the Overview ask what you wished you'd packed (added to the
+  Library for that trip type) and what you never used (taken off that trip
+  type; it stays in the Library).
+- **Store listing.** Subtitle "Group packing lists for trips". Five captioned
+  screenshots in `docs/store/` (1290x2796): the list builds itself, everyone's
+  own list, live check-offs, weather tips, kid mode. The itinerary is left out
+  on purpose. `tests/store-shots.js` remakes them.
+
+Deferred: Sign in with Apple/Google (needs a Mac, an Apple developer account
+and provider setup in the Firebase console; after beta). Privacy review waits
+for the App Store submission.

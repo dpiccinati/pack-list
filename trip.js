@@ -55,14 +55,21 @@ export function syncTrip(id) {
   }
 }
 
+// "Before You Leave" entries are to-dos (lock the doors, hold the mail), not
+// things to pack: they live on the Overview and stay out of packing counts.
+export const TODO_CAT = 'Before You Leave';
+export const isTodo = (e) => lc(e.category || '') === lc(TODO_CAT);
+const packables = () => S.t.entries.filter((e) => !isTodo(e));
+
 // Keep a packed/total summary on the trip so the Trips screen can show progress.
 function queueStats(id) {
   clearTimeout(statsTimer);
   statsTimer = setTimeout(() => {
     const trip = S.trips.find((t) => t.id === id);
     if (!trip || S.t.id !== id || !S.t.loaded.entries) return;
-    const total = S.t.entries.length;
-    const packed = S.t.entries.filter((e) => e.status === 'packed').length;
+    const items = packables();
+    const total = items.length;
+    const packed = items.filter((e) => e.status === 'packed').length;
     if (trip.stats?.total !== total || trip.stats?.packed !== packed) st().update(`trips/${id}`, { stats: { total, packed } });
   }, 1000);
 }
@@ -283,7 +290,122 @@ function placesCard(trip) {
 }
 
 function overviewTab(trip) {
-  return { top: () => [slimHero(trip), gnomeCard(trip), placesCard(trip), weatherCard(trip), packingCard(trip), upNextCard(trip), pinnedNotesCard(trip)] };
+  const leaving = trip.startDate && daysBetween(todayStr(), trip.startDate) <= 1 && todayStr() <= (trip.endDate || trip.startDate);
+  return { top: () => [slimHero(trip), reviewCard(trip), leaving ? sweepCard(trip) : null, gnomeCard(trip), placesCard(trip), weatherCard(trip), packingCard(trip), todoCard(trip), upNextCard(trip), pinnedNotesCard(trip)] };
+}
+
+/* ---------- after the trip ---------- */
+// For a month after a trip, ask two questions that tune the Library for next time.
+const tripEnd = (t) => t.endDate || t.startDate;
+const reviewDue = (t) => !!t.startDate && !t.reviewed && tripEnd(t) < todayStr() && daysBetween(tripEnd(t), todayStr()) <= 30;
+export function reviewBanners(trips) {
+  return trips.filter(reviewDue).slice(0, 2).map((t) => h('div', { class: 'banner remind review' }, icon('check'),
+    h('a', { class: 'remind-main', href: `#/trip/${t.id}` }, h('strong', { text: `How did packing go for ${t.name}?` }),
+      h('span', { text: 'Two quick questions make the next list better.' })),
+    iconBtn('x', 'Skip the review', () => st().update(`trips/${t.id}`, { reviewed: true }), 'small')));
+}
+function reviewCard(trip) {
+  if (!reviewDue(trip)) return null;
+  return h('section', { class: 'card review-card' },
+    cardHead('check', 'Did you forget anything?'),
+    h('p', { class: 'muted', text: 'Tell PackTogether what you wished you’d brought and what you never used. Your Library learns for next time.' }),
+    h('div', { class: 'btn-row' },
+      btn('Review this trip', () => reviewSheet(trip), 'primary small'),
+      btn('Not now', () => st().update(`trips/${trip.id}`, { reviewed: true }), 'small')));
+}
+function reviewSheet(trip) {
+  const types = trip.tripTypes || [];
+  const typeText = types.length ? types.join(' / ') : 'these';
+  const libFor = (name) => S.items.find((i) => lc(i.name) === lc(name));
+  // Things packed for this trip that the Library adds to trips like it.
+  const used = [...new Set(S.t.entries.filter((e) => !isTodo(e) && e.status === 'packed').map((e) => e.name))]
+    .filter((n) => (libFor(n)?.tripTypes || []).some((t) => types.includes(t))).sort((a, b) => a.localeCompare(b));
+  const unused = chipPicker(used, [], () => {});
+  const wishes = [];
+  const wishList = h('div', { class: 'wish-list' });
+  const drawWishes = () => wishList.replaceChildren(...wishes.map((w, i) => h('span', { class: 'chip on wish' }, w,
+    h('button', { type: 'button', class: 'wish-x', 'aria-label': `Remove ${w}`, onclick: () => { wishes.splice(i, 1); drawWishes(); } }, icon('x')))));
+  const wish = textInput('', 'e.g. Phone charger');
+  wish.setAttribute('enterkeyhint', 'done');
+  const addWish = () => { const n = wish.value.trim(); if (n && !wishes.some((w) => lc(w) === lc(n))) wishes.push(n); wish.value = ''; drawWishes(); wish.focus(); };
+  wish.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addWish(); } });
+  const cats = (S.settings.categories || []).filter((c) => lc(c) !== lc(TODO_CAT));
+  const cat = selectEl(cats.map((c) => [c, c]), cats.includes('Other') ? 'Other' : cats[0]);
+  const who = segmented([['each', 'Each person'], ['shared', 'Shared']], 'each');
+  const save = () => {
+    if (wish.value.trim()) addWish();
+    for (const n of wishes) {
+      const it = libFor(n);
+      if (it) st().update(`items/${it.id}`, { tripTypes: [...new Set([...(it.tripTypes || []), ...types])] });
+      else st().add('items', { name: n, category: cat.value, who: who.getValue(), qty: '', notes: '', tripTypes: types });
+    }
+    for (const n of unused.getValue()) {
+      const it = libFor(n);
+      if (it) st().update(`items/${it.id}`, { tripTypes: (it.tripTypes || []).filter((t) => !types.includes(t)) });
+    }
+    st().update(`trips/${trip.id}`, { reviewed: true });
+    const changes = wishes.length + unused.getValue().length;
+    toast(changes ? `Library updated (${changes} change${changes > 1 ? 's' : ''})` : 'Thanks! Nothing to change.');
+    close();
+  };
+  const close = openSheet('Did you forget anything?', [
+    field('Wished you’d packed', h('div', { class: 'add-line' }, wish, btn('Add', addWish, 'small')),
+      `Added to your Library for ${typeText} trips.`),
+    wishList,
+    h('div', { class: 'two' }, field('Category', cat), field('For', who)),
+    used.length ? field('Packed but never used', unused, `Tap any to stop adding them to ${typeText} trips. They stay in your Library.`) : null,
+  ], [btn('Not now', () => close()), btn('Save', save, 'primary')]);
+}
+
+/* ---------- before you leave ---------- */
+function todoCard(trip) {
+  const todos = S.t.entries.filter(isTodo).sort((a, b) => (a.status === 'packed') - (b.status === 'packed') || a.name.localeCompare(b.name));
+  const done = todos.filter((e) => e.status === 'packed').length;
+  const bagName = (id) => (trip.bags || []).find((b) => b.id === id)?.name;
+  return h('section', { class: 'card todo-card' },
+    cardHead('check', 'Before you leave', todos.length ? h('span', { class: 'card-sub', text: `${done}/${todos.length} done` }) : null),
+    todos.length ? h('div', { class: 'list' }, todos.map((e) => entryRow(trip, e, bagName)))
+      : h('p', { class: 'muted', text: 'Jobs for the day you go: hold the mail, lock up, charge everything.' }),
+    h('div', { class: 'btn-row' },
+      btn('Add a to-do', () => quickAddSheet(trip, 'category', TODO_CAT, null, todos), 'small', 'plus'),
+      btn('Last sweep', () => sweepSheet(trip), 'small', 'check')));
+}
+
+// Departure day: one big list of what's left, to-dos first.
+function sweepCard(trip) {
+  const left = S.t.entries.filter((e) => e.status !== 'packed').length;
+  const today = trip.startDate === todayStr();
+  return h('section', { class: 'card sweep-card' },
+    h('div', { class: 'sweep-head' }, icon('home', 'sweep-ic'),
+      h('div', {}, h('strong', { text: today ? 'Leaving today' : 'Leaving tomorrow' }),
+        h('span', { class: 'muted', text: left ? `${left} thing${left > 1 ? 's' : ''} left to pack or do.` : 'Everything is packed and done. Have a great trip!' }))),
+    left ? btn('Start the last sweep', () => sweepSheet(trip), 'primary', 'check') : null);
+}
+
+function sweepSheet(trip) {
+  const done = new Set();
+  const listEl = h('div', { class: 'sweep-list' });
+  const rows = () => {
+    const left = S.t.entries.filter((e) => e.status !== 'packed' || done.has(e.id))
+      .sort((a, b) => isTodo(b) - isTodo(a) || personIndex(a.person) - personIndex(b.person) || a.name.localeCompare(b.name));
+    if (!left.length) return [h('p', { class: 'empty', text: 'Nothing left. Lock the door and go!' })];
+    const out = [];
+    let section = null;
+    for (const e of left) {
+      const sec = isTodo(e) ? 'To do before you go' : 'Still to pack';
+      if (sec !== section) { section = sec; out.push(h('h3', { class: 'sweep-sec', text: sec })); }
+      const on = done.has(e.id);
+      out.push(h('button', { type: 'button', class: 'sweep-row' + (on ? ' on' : ''), role: 'checkbox', 'aria-checked': String(on),
+        onclick: () => { if (on) done.delete(e.id); else done.add(e.id); setPacked(trip, e, !on); listEl.replaceChildren(...rows()); } },
+        h('span', { class: 'box' }, on ? icon('check') : null),
+        h('span', { class: 'sweep-name' }, e.name, e.qty ? h('span', { class: 'qty', text: e.qty }) : null,
+          e.person !== 'Shared' ? h('span', { class: 'meta', text: e.person }) : null)));
+    }
+    return out;
+  };
+  listEl.replaceChildren(...rows());
+  const close = openSheet('Last sweep', [h('p', { class: 'hint', text: 'Everything not packed or done yet, for everyone on the trip. Tap to check off.' }), listEl],
+    [btn('Done', () => close(), 'primary')]);
 }
 
 function weatherCard(trip) {
@@ -327,10 +449,10 @@ export function reminderBanners(trips) {
     const left = (s.total || 0) - (s.packed || 0);
     if (days > 0 && left <= 0) return null;
     const title = days === 0 ? `${t.name} starts today` : days === 1 ? `Pack tonight: ${t.name} is tomorrow` : `${t.name} is in ${days} days`;
-    const sub = days === 0 ? (left > 0 ? `${left} items not packed yet. Check Before You Leave too.` : 'All packed. Check Before You Leave on the way out.')
+    const sub = days === 0 ? (left > 0 ? `${left} items not packed yet. Open it for the last sweep.` : 'All packed. Open it for the last sweep before you go.')
       : `${s.packed || 0} of ${s.total || 0} packed.`;
     return h('div', { class: 'banner remind' }, icon('clock'),
-      h('a', { class: 'remind-main', href: `#/trip/${t.id}/pack` }, h('strong', { text: title }), h('span', { text: sub })),
+      h('a', { class: 'remind-main', href: days <= 1 ? `#/trip/${t.id}` : `#/trip/${t.id}/pack` }, h('strong', { text: title }), h('span', { text: sub })),
       iconBtn('x', 'Dismiss reminder', () => {
         const all = remindGone(); for (const k of Object.keys(all)) if (!k.endsWith(today)) delete all[k];
         all[key] = 1; localStorage.setItem(REMIND_KEY, JSON.stringify(all)); render();
@@ -360,15 +482,16 @@ function addToCalendar(trip) {
 }
 
 /* ---------- packing tips from the forecast ---------- */
+const snowDay = (d) => d.snow > 0 || (d.code >= 71 && d.code <= 77) || d.code === 85 || d.code === 86;
 // Thresholds David approved (tune after beta).
 const WX_TIPS = [
-  { key: 'rain', icon: 'rain', test: (d) => (d.pop ?? 0) >= 50, why: (ds) => `Rain likely (up to ${Math.max(...ds.map((d) => d.pop))}%)`,
+  { key: 'rain', icon: 'rain', test: (d) => (d.pop ?? 0) >= 50 && !snowDay(d) && d.hi > 32, why: (ds) => `Rain likely (up to ${Math.max(...ds.map((d) => d.pop))}%)`,
     items: [['Rain jacket', 'Outerwear', 'each'], ['Umbrella', 'Outerwear', 'shared']] },
   { key: 'cold', icon: 'snow', test: (d) => d.lo < 32, why: (ds) => `Below freezing (low ${Math.min(...ds.map((d) => d.lo))}°)`,
     items: [['Warm hat / beanie', 'Outerwear', 'each'], ['Gloves', 'Outerwear', 'each'], ['Puffy insulated jacket', 'Outerwear', 'each']] },
   { key: 'hot', icon: 'sun', test: (d) => d.hi > 85, why: (ds) => `Hot (high ${Math.max(...ds.map((d) => d.hi))}°)`,
     items: [['Sunscreen', 'Toiletries', 'shared'], ['Sun hat / cap', 'Clothing', 'each'], ['Water bottle', 'Food & Water', 'each']] },
-  { key: 'snow', icon: 'snow', test: (d) => d.snow > 0 || (d.code >= 71 && d.code <= 77) || d.code === 85 || d.code === 86, why: () => 'Snow in the forecast',
+  { key: 'snow', icon: 'snow', test: (d) => snowDay(d) || ((d.pop ?? 0) >= 50 && d.hi <= 32), why: () => 'Snow in the forecast',
     items: [['Snow boots', 'Clothing', 'each'], ['Snow chains & ice scraper', 'Car & Luggage', 'shared']] },
 ];
 const WX_KEY = 'pack-list-wx-dismissed';
@@ -429,7 +552,7 @@ function forecastFor(trip, date) {
 }
 
 function packingCard(trip) {
-  const E = S.t.entries;
+  const E = packables();
   const total = E.length;
   const packed = E.filter((e) => e.status === 'packed').length;
   const buy = E.filter((e) => e.status === 'buy').length;
@@ -536,7 +659,7 @@ function openOnMyList(trip) {
 function packTab(trip) {
   openOnMyList(trip);
   const f = S.f;
-  const all = S.t.entries;
+  const all = packables();
   const bags = trip.bags || [];
   const bagName = (id) => bags.find((b) => b.id === id)?.name;
   const q = lc(f.q);
@@ -547,8 +670,12 @@ function packTab(trip) {
     (!q || lc(`${e.name} ${e.notes || ''} ${e.qty || ''}`).includes(q));
   const shown = all.filter((e) => match(e));
   const count = (pred, skip) => all.filter((e) => match(e, skip) && pred(e)).length;
-  const packed = all.filter((e) => e.status === 'packed').length;
-  const toBuy = all.filter((e) => e.status === 'buy').length;
+  // The header counts the list you're looking at (your list, or everyone's).
+  const viewed = f.people.length ? all.filter((e) => f.people.includes(e.person)) : all;
+  const packed = viewed.filter((e) => e.status === 'packed').length;
+  const toBuy = viewed.filter((e) => e.status === 'buy').length;
+  const mineOnly = f.people.filter((p) => p !== 'Shared');
+  const whose = !f.people.length ? '' : mineOnly.length === 1 && mineOnly[0] === myName() ? ' · your list' : mineOnly.length === 1 ? ` · ${mineOnly[0]}` : '';
 
   const personOpts = [...new Set([...all.map((e) => e.person), ...(trip.travelers || [])])].sort((a, b) => personIndex(a) - personIndex(b) || a.localeCompare(b));
   const catOpts = [...new Set(all.map((e) => e.category))].sort((a, b) => catIndex(a) - catIndex(b) || a.localeCompare(b));
@@ -584,8 +711,8 @@ function packTab(trip) {
 
   return {
     top: () => [h('div', { class: 'pack-strip' },
-      ring(all.length ? packed / all.length : 0, 44, 5),
-      h('div', { class: 'pack-strip-text' }, h('strong', { text: `${packed} of ${all.length} packed` }),
+      ring(viewed.length ? packed / viewed.length : 0, 44, 5),
+      h('div', { class: 'pack-strip-text' }, h('strong', { text: `${packed} of ${viewed.length} packed${whose}` }),
         h('span', { class: 'muted', text: toBuy ? `${toBuy} still to buy` : 'Nothing left to buy' }))), gnomeStrip(trip)],
     bottom: () => [
       h('div', { class: 'pack-filter-row' },
@@ -729,8 +856,9 @@ function entryRow(trip, e, bagName) {
   const path = `${tp('entries')}/${e.id}`;
   const isPacked = e.status === 'packed';
   const g = S.f.group;
+  const solo = S.f.people.filter((p) => p !== 'Shared');
   const meta = [
-    g === 'person' ? e.category : e.person,
+    g === 'person' ? e.category : solo.length === 1 && e.person === solo[0] ? null : e.person,
     g !== 'bag' && bagName(e.bagId) ? '▸ ' + bagName(e.bagId) : null,
     e.notes,
     isPacked && e.checkedBy ? 'packed by ' + e.checkedBy : null,
@@ -924,6 +1052,11 @@ function planTab(trip) {
       const ev = tripEvents();
       const undated = S.t.plans.filter((p) => !p.date);
       const parts = [];
+      if (!ev.length && !undated.length) {
+        parts.push(h('section', { class: 'card itin-empty' },
+          h('p', { text: trip.startDate ? 'Nothing planned yet. Add activities, reservations or ideas, and each day shows its weather.' : 'Nothing planned yet.' }),
+          h('div', { class: 'btn-row' }, btn('Add a plan', () => planSheet(null, { date: trip.startDate || '' }), 'small', 'calendar'), btn('Add a booking', () => bookingSheet(), 'small', 'ticket'))));
+      }
       if (!trip.startDate) {
         parts.push(h('section', { class: 'card' }, h('p', { text: 'Add trip dates to see a day-by-day plan.' }), btn('Add dates', () => editTripSheet(trip), 'small', 'calendar')));
         if (ev.length) parts.push(daySection(trip, 'Planned', null, ev, true));
@@ -956,8 +1089,7 @@ function daySection(trip, label, date, events, showDay) {
       date ? h('span', { class: 'day-date', text: fmtDay(date, { weekday: 'long', month: 'short', day: 'numeric' }) }) : null,
       wx ? h('span', { class: 'day-wx', title: w.label }, icon(w.icon), `${wx.hi}° / ${wx.lo}°`) : null,
       date ? iconBtn('plus', 'Add plan for this day', () => planSheet(null, { date }), 'small') : null),
-    events.length ? h('div', { class: 'tl card flat' }, events.map((e) => eventRow(e, showDay)))
-      : h('button', { type: 'button', class: 'empty-day', onclick: () => planSheet(null, { date }) }, 'Nothing planned. Tap to add.'));
+    events.length ? h('div', { class: 'tl card flat' }, events.map((e) => eventRow(e, showDay))) : null);
 }
 
 function planSheet(p, preset = {}) {
@@ -1495,7 +1627,6 @@ export function newTripSheet(preset = {}) {
     if (v === 'me' && myPeople().includes(S.user.name)) travelers.setValue([S.user.name]);
     upd();
   });
-  const ownBag = h('label', { class: 'check-line' }, h('input', { type: 'checkbox' }), h('span', { text: 'Give each traveler their own bag. Their items go into it when you check them off.' }));
   const tpl = () => (src.value.startsWith('tpl:') ? S.templates.find((t) => 'tpl:' + t.id === src.value) : null);
   const compute = (bagMap = {}) => {
     const pt = pastTrip();
@@ -1505,7 +1636,7 @@ export function newTripSheet(preset = {}) {
   function upd() {
     const pt = pastTrip();
     preview.textContent = pt && !pastEntries[pt.id] ? 'Loading that trip’s list…'
-      : `${compute().length} items will go on the checklist${pt ? ', all unchecked' : ''}. You can add or remove items afterward.`;
+      : ((es) => { const td = es.filter(isTodo).length; return `${es.length - td} items will go on the checklist${td ? ` plus ${td} to-do${td > 1 ? 's' : ''} for before you leave` : ''}${pt ? ', all unchecked' : ''}. You can add or remove items afterward.`; })(compute());
   }
   const onSource = () => {
     const t = tpl() || pastTrip();
@@ -1530,9 +1661,6 @@ export function newTripSheet(preset = {}) {
     const who = travelers.getValue();
     const bags = (t?.bags || []).map((n) => (typeof n === 'string' ? { id: uid(), name: n } : { id: uid(), name: n.name, icon: n.icon || '', owner: n.owner || '' }));
     for (const b of bags) if (!b.owner) { const p = who.find((x) => lc(b.name) === lc(`${x}'s bag`)); if (p) b.owner = p; }
-    if (ownBag.querySelector('input').checked) {
-      for (const p of who) if (!ownedBag(bags, p)) bags.push({ id: uid(), name: `${p}'s bag`, owner: p, icon: bagIconFor(p) });
-    }
     const bagMap = Object.fromEntries(bags.map((b) => [b.name, b.id]));
     const entries = scaleForTrip(compute(bagMap).map((e) => (e.bagId ? e : { ...e, bagId: ownedBag(bags, e.person)?.id || null })),
       { startDate: start.value, endDate: end.value || start.value });
@@ -1552,9 +1680,9 @@ export function newTripSheet(preset = {}) {
     location.hash = '#/trip/' + id;
   };
   const close = openSheet('New trip', [
-    field('Trip name', name), scope, dest.el,
+    field('Trip name', name), dest.el,
     h('div', { class: 'two' }, field('Start', start), field('End', end)),
-    field('Trip type(s)', types), field('Travelers', travelers), ownBag,
+    field('Trip type(s)', types), field('Travelers', travelers), scope,
     field('Build the checklist from', src), preview,
   ], [btn('Create trip', create, 'primary')]);
 }

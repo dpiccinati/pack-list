@@ -43,6 +43,7 @@ async function newTrip(p, name, justMe) {
 }
 async function deleteAccount(p, pw = 'secret123') {
   await p.goto(URL0 + '#/settings'); await p.waitForTimeout(800);
+  if (!(await p.locator('.advanced[open]').count())) await p.click('.advanced summary'); // under Advanced
   await p.click('button:has-text("Delete account")'); await p.waitForTimeout(400);
   const text = await p.locator('.sheet').last().innerText();
   await p.fill('.sheet input[placeholder="Type DELETE"]', 'DELETE');

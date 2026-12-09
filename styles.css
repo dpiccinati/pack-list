@@ -664,6 +664,47 @@ body.kid-mode .check { width: 58px; height: 58px; }
 .wx-tip .btn { flex: none; width: auto; }
 /* Games: opt-in for the Savage attitude. */
 .more-attitudes { display: block; margin-top: 6px; background: none; border: 0; padding: 4px 0; color: var(--rust); font: inherit; font-size: 14px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+/* Welcome screens: the app icon. */
+.login-logo { width: 88px; height: 88px; border-radius: 20px; box-shadow: var(--shadow); display: block; margin: 0 auto 6px; }
+/* Settings: Advanced fold-out. */
+.advanced > summary { list-style: none; cursor: pointer; }
+.advanced > summary::-webkit-details-marker { display: none; }
+.advanced > summary .chev { width: 18px; height: 18px; color: var(--muted); transition: transform .15s; }
+.advanced[open] > summary .chev { transform: rotate(180deg); }
+/* Itinerary: one calm empty state; empty days are just their header. */
+.itin-empty p { margin: 0 0 10px; }
 /* Delete account sheet. */
 .plain-list { margin: 0 0 8px; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
 .btn.danger.link { color: var(--danger); }
+
+/* Try it first */
+.try-first { text-align: center; margin: 4px 0 8px; }
+.try-first p { margin: 0 0 6px; color: var(--muted); font-size: 14px; }
+.banner.trial { align-items: center; background: color-mix(in srgb, var(--accent) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); }
+.banner.trial .ic { color: var(--accent); }
+.banner.trial .trial-main { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.card.carry { border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+
+/* Before you leave + last sweep */
+.todo-card .list { margin: 0 -16px 12px; border-width: 1px 0; border-radius: 0; box-shadow: none; }
+.sweep-card { border: 1px solid color-mix(in srgb, var(--rust) 40%, transparent); background: color-mix(in srgb, var(--rust) 8%, var(--card)); }
+.sweep-head { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+.sweep-head > div { display: flex; flex-direction: column; }
+.sweep-head strong { font: 700 19px var(--head); }
+.sweep-ic { width: 34px; height: 34px; color: var(--rust); flex: none; }
+.sweep-sec { font: 800 13px var(--head); letter-spacing: .1em; text-transform: uppercase; color: var(--rust); margin: 16px 0 6px; }
+.sweep-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 8px 4px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; font-size: 18px; color: inherit; cursor: pointer; }
+.sweep-row .box { flex: none; width: 36px; height: 36px; border-radius: 10px; border: 2.5px solid color-mix(in srgb, var(--muted) 70%, transparent); display: grid; place-items: center; color: #fff; }
+.sweep-row .box .ic { width: 24px; height: 24px; stroke-width: 3; }
+.sweep-row.on .box { background: var(--good); border-color: var(--good); }
+.sweep-row.on .sweep-name { text-decoration: line-through; color: var(--muted); }
+.sweep-name { display: flex; flex-direction: column; }
+.sweep-name .meta { font-size: 14px; color: var(--muted); }
+.banner.review { background: color-mix(in srgb, var(--good) 10%, var(--card)); border-color: color-mix(in srgb, var(--good) 35%, transparent); }
+.banner.review .ic { color: var(--good); }
+.review-card { border: 1px solid color-mix(in srgb, var(--good) 35%, transparent); }
+.wish-list { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 12px; }
+.wish-list:empty { display: none; }
+.chip.wish { display: inline-flex; align-items: center; gap: 4px; padding-right: 4px; }
+.wish-x { border: 0; background: none; color: inherit; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; cursor: pointer; }
+.wish-x .ic { width: 14px; height: 14px; }

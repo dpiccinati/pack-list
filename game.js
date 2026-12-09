@@ -65,6 +65,8 @@ export function gnomeImg(mood = 'confident', outfit = 'base', cls = '') {
 
 /* ================= the race ================= */
 const DAY = 864e5;
+// Before You Leave entries are to-dos, not packing; games count packing only.
+const packItems = () => S.t.entries.filter((e) => (e.category || '').toLowerCase() !== 'before you leave');
 const yourEntries = (entries, who) => entries.filter((e) => e.person !== undefined && (who === 'All' || e.person === who));
 const pctOf = (list) => (list.length ? list.filter((e) => e.status === 'packed').length / list.length : 0);
 
@@ -84,8 +86,8 @@ function deadline(trip, level, start) {
 // Current race state for a trip, starting a race the first time it's seen.
 function raceFor(trip) {
   const g = load();
-  const who = g.playAs !== 'All' && !(trip.travelers || []).includes(g.playAs) && !S.t.entries.some((e) => e.person === g.playAs) ? 'All' : g.playAs;
-  const mine = yourEntries(S.t.entries, who);
+  const who = g.playAs !== 'All' && !(trip.travelers || []).includes(g.playAs) && !packItems().some((e) => e.person === g.playAs) ? 'All' : g.playAs;
+  const mine = yourEntries(packItems(), who);
   const you = pctOf(mine);
   let r = g.races[trip.id];
   if (!r || r.level !== g.level) {
@@ -272,10 +274,10 @@ const packed = (e) => e.status === 'packed';
 // their finishing order; everyone else is ranked by score.
 function standings(trip) {
   const fin = trip.raceFinish || {};
-  const names = [...new Set([...(trip.travelers || []), ...S.t.entries.map((e) => e.person)])].filter((n) => n && n !== 'Shared' && !isPet(n));
+  const names = [...new Set([...(trip.travelers || []), ...packItems().map((e) => e.person)])].filter((n) => n && n !== 'Shared' && !isPet(n));
   const list = names.map((name) => {
-    const own = S.t.entries.filter((e) => e.person === name);
-    const jobs = S.t.entries.filter((e) => e.person === 'Shared' && e.claimedBy === name);
+    const own = packItems().filter((e) => e.person === name);
+    const jobs = packItems().filter((e) => e.person === 'Shared' && e.claimedBy === name);
     const done = own.filter(packed).length;
     const jobsDone = jobs.filter(packed).length;
     const p = own.length ? done / own.length : 0;
@@ -417,7 +419,7 @@ function familyStrip(trip) {
 
 // "Claim" button on shared items during a family race.
 export function claimButton(trip, e) {
-  if (modeFor(trip) !== 'family' || e.person !== 'Shared') return null;
+  if (modeFor(trip) !== 'family' || e.person !== 'Shared' || (e.category || '').toLowerCase() === 'before you leave') return null;
   const path = `trips/${trip.id}/entries/${e.id}`;
   const names = standings(trip).map((r) => r.name);
   const pickWho = () => menuSheet('Who’s taking this job?', [
@@ -569,7 +571,7 @@ function phoneOptions(trip, mode) {
       segmented(Object.entries(LEVELS).map(([k, [l]]) => [k, l]), g.level, (v) => setPref({ level: v })),
       h('span', { class: 'hint', text: `${LEVELS[g.level][0]}: ${LEVELS[g.level][1]}. Changing it restarts the race.` })));
     if (trip) {
-      const names = [...new Set([...(trip.travelers || []), ...S.t.entries.map((e) => e.person)])].filter((n) => n && n !== 'Shared');
+      const names = [...new Set([...(trip.travelers || []), ...packItems().map((e) => e.person)])].filter((n) => n && n !== 'Shared');
       const sel = selectEl([['All', 'The whole trip'], ...names.map((n) => [n, n])], names.includes(g.playAs) ? g.playAs : 'All');
       sel.addEventListener('change', () => setPref({ playAs: sel.value }));
       out.push(h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'Racing with' }), sel,

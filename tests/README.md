@@ -34,6 +34,9 @@ Screenshots go to `tests/out/` (not committed).
 | `addr-test.js`, `fix-test-b.js` | Tappable addresses / directions, chip filters |
 | `backup-test.js` | Backup export (download and share sheet) |
 | `caticon-test.js` | Category icon picker |
+| `sweep-test.js` | Before You Leave to-dos on the Overview, departure-day last sweep |
+| `review-test.js` | Post-trip review: wishes go into the Library, unused items leave the trip type |
+| `store-shots.js` | Not a test: makes the App Store screenshots in `docs/store/` |
 
 ### Sharing tests (Firebase emulator)
 
@@ -50,4 +53,5 @@ These use fake accounts on a local emulator; they never touch the real database.
 2. Before **each** run, reset and seed the data: `node emulator/seed.js`
 3. Run `node share-test.js` (family sharing, another family, privacy probes)
    or `node justme-test.js` ("Just me" trips and the rules that protect them).
+   `delete-test.js` checks Delete account; `trial-test.js` checks "Try it first" and bringing the trial into a new account.
    `tour.js` walks a brand-new user through every screen and screenshots it.
