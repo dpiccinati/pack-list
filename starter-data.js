@@ -6,16 +6,18 @@ export const STARTER_SETTINGS = {
   categories: [
     'Before You Leave', 'Documents & Money', 'Clothing', 'Outerwear', 'Ski Gear',
     'Shelter & Sleep', 'Campsite', 'Backpacking Gear', 'Camp Kitchen', 'Food & Water',
-    'Toiletries', 'Health & First Aid', 'Electronics', 'Kids', 'Pets', 'Car & Luggage', 'Beach Gear', 'Fun & Comfort',
+    'Toiletries', 'Health & First Aid', 'Electronics', 'Kids', 'Pets', 'Car & Luggage', 'Beach Gear', 'Water Gear', 'Fun & Comfort',
   ],
-  tripTypes: ['General Travel', 'Ski', 'Backpacking', 'Car Camping', 'Beach & Lake'],
+  tripTypes: ['General Travel', 'Ski', 'Backpacking', 'Car Camping', 'Beach', 'Lake & Boating'],
 };
 
 // who: each = one per person, adults / kids = one per adult / kid,
 //      pets / dogs / cats = one per pet / dog / cat, shared = one for the whole group
 // types: G = General Travel, S = Ski, B = Backpacking (ultralight), C = Car Camping,
-//        W = Beach & Lake
-const T = { G: 'General Travel', S: 'Ski', B: 'Backpacking', C: 'Car Camping', W: 'Beach & Lake' };
+//        W = Beach, L = Lake & Boating. W also means L (towels, sunscreen…)
+//        except for beach-only gear (umbrella, chairs).
+const T = { G: 'General Travel', S: 'Ski', B: 'Backpacking', C: 'Car Camping', W: 'Beach', L: 'Lake & Boating' };
+const BEACH_ONLY = ['Beach umbrella / sun shade', 'Beach chairs'];
 
 // [category, name, who, types, qty, notes]
 const RAW = [
@@ -132,7 +134,7 @@ const RAW = [
   ['Kids', 'Comfort item / stuffed animal', 'kids', 'GSCW'],
   ['Kids', 'Books, games & activities', 'kids', 'GSCW'],
   ['Kids', 'Sand toys', 'shared', 'W'],
-  ['Kids', 'Life jackets', 'kids', 'W', '', 'Lakes & boats'],
+  ['Kids', 'Life jackets', 'kids', 'L', '', 'Lakes & boats'],
 
   ['Pets', 'Pet food & treats', 'pets', 'GSBCW', '', 'Meals for every day + 1 extra'],
   ['Pets', 'Food & water bowls', 'pets', 'GSBCW', '', 'Collapsible for backpacking'],
@@ -156,11 +158,16 @@ const RAW = [
   ['Beach Gear', 'Beach chairs', 'adults', 'W'],
   ['Beach Gear', 'Snorkel gear', 'each', 'W'],
 
+  ['Water Gear', 'Dry bag', 'shared', 'L'],
+  ['Water Gear', 'Water shoes', 'each', 'L'],
+  ['Before You Leave', 'Reserve boat / kayak rental', 'shared', 'L'],
+
   ['Fun & Comfort', 'Cards / board game', 'shared', 'GSCW'],
   ['Fun & Comfort', 'Book / e-reader', 'adults', 'GSCW'],
   ['Fun & Comfort', 'Frisbee / ball', 'shared', 'CW'],
 ];
 
 export const STARTER_ITEMS = RAW.map(([category, name, who, types, qty = '', notes = '']) => ({
-  name, category, who, qty, notes, tripTypes: [...types].map((c) => T[c]),
+  name, category, who, qty, notes,
+  tripTypes: [...new Set([...(types.includes('W') && !BEACH_ONLY.includes(name) ? types + 'L' : types)].map((c) => T[c]))],
 }));

@@ -48,7 +48,7 @@ export const OUTFITS = {
   base: { name: 'Classic Gnome', type: 'any other' },
   pack: { name: 'Trail Gnome', type: 'Backpacking' },
   snow: { name: 'Snow Gnome', type: 'Ski' },
-  beach: { name: 'Beach Gnome', type: 'Beach & Lake' },
+  beach: { name: 'Beach Gnome', type: 'Beach' },
 };
 const outfitFor = (trip) => {
   const t = (trip.tripTypes || [])[0] || '';
@@ -68,6 +68,14 @@ export function gnomeImg(mood = 'confident', outfit = 'base', cls = '') {
 const DAY = 864e5;
 // Before You Leave entries are to-dos, not packing; games count packing only.
 const packItems = () => S.t.entries.filter((e) => !isTodo(e));
+// The little gnome in a trip's header: dressed for the trip, cheering once
+// everything is packed. None when games are hidden on this phone.
+export function headerGnome(trip) {
+  if (load().hide) return null;
+  const list = packItems();
+  const done = S.t.loaded?.entries && list.length && list.every((e) => e.status === 'packed');
+  return `gnomes/${outfitFor(trip)}-${done ? 'winning' : 'happy'}.webp`;
+}
 const yourEntries = (entries, who) => entries.filter((e) => e.person !== undefined && (who === 'All' || e.person === who));
 const pctOf = (list) => (list.length ? list.filter((e) => e.status === 'packed').length / list.length : 0);
 

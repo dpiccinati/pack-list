@@ -457,3 +457,22 @@ landing page, store keywords, pricing, name check) waits for his decisions.
 - **Fix (v11c).** A booking saved without a date was invisible on Itinerary →
   Day by day (only the Reservations count changed). Undated bookings now show
   under "No date yet" with their booking icon.
+
+## 13. Trip themes: DONE 2026-12-09
+
+- **Five looks by trip type** (`themes.js`): Snow (ski), Sand (beach), Earth
+  (camping, backpacking), Water (lake, boating) and Trailhead (everything else,
+  the app's own look). Each sets the page colors and a light background pattern
+  while a trip is open; the trip list and Settings stay Trailhead.
+- **Header scene.** Light mode shows the place by day (sun, clouds), dark mode
+  at night (moon, stars, glowing tent). Title, type and dates sit on the left on
+  one line each; the art sits on the right.
+- **Header gnome.** A small gnome dressed for the trip stands in the scene and
+  switches to his winning pose when everything is packed. Hidden when games are
+  hidden on this phone.
+- **Shrinking header.** Scrolling turns the scene into a slim bar with the trip
+  name, back and menu buttons, and the tabs below it.
+- **Beach & Lake split** into "Beach" and "Lake & Boating", with a Water Gear
+  category (dry bag, water shoes, boat rental). Existing crews are switched
+  over once on load: settings, Library, templates and trips that had the old
+  type get both new ones.

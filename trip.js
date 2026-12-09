@@ -14,7 +14,8 @@ import { K, pref } from './prefs.js';
 import { enjoyPrompt } from './feedback.js';
 import { categoriesSheet } from './categories.js';
 import { STARTER_ITEMS } from './starter-data.js';
-import { gnomeCard, gnomeStrip, onCheck, claimButton, gameSheet } from './game.js';
+import { gnomeCard, gnomeStrip, onCheck, claimButton, gameSheet, headerGnome } from './game.js';
+import { themeKey, sceneNodes } from './themes.js';
 import { inviteText } from './install.js';
 
 import { entryRow, packTab, quickAddSheet, setPacked } from './pack.js';
@@ -262,15 +263,33 @@ export function tripView(id, tab) {
   if (tab === 'plan') { setItinView('day'); tab = 'itinerary'; } else if (tab === 'bookings') { setItinView('res'); tab = 'itinerary'; }
   tab = TABS.some(([k]) => k === tab) ? tab : 'overview';
   const views = { overview: overviewTab, pack: packTab, itinerary: itineraryTab, notes: notesTab };
+  const theme = themeKey(trip);
   return {
     key: `trip-${id}-${tab}`,
+    theme,
     header: () => [
-      bar(trip.name, { back: '#/trips', sub: trip.destination || '', actions: [st().mode === 'firebase' ? iconBtn('people', 'Share trip', () => shareTripSheet(trip)) : null, iconBtn('more', 'Trip options', () => tripMenu(trip))].filter(Boolean) }),
+      tripHead(trip, theme, [st().mode === 'firebase' ? iconBtn('people', 'Share trip', () => shareTripSheet(trip)) : null, iconBtn('more', 'Trip options', () => tripMenu(trip))].filter(Boolean)),
       h('nav', { class: 'trip-tabs' }, TABS.map(([k, label, ic]) =>
         h('a', { href: `#/trip/${id}/${k}`, class: 'trip-tab' + (tab === k ? ' on' : '') }, icon(ic), h('span', { text: label })))),
     ],
     ...views[tab](trip),
   };
+}
+
+// The trip's header: its theme's scene (day or night), the name on one line,
+// and a top row that stays as a slim bar once the page scrolls.
+function tripHead(trip, theme, actions) {
+  const meta = [trip.startDate ? fmtRange(trip.startDate, trip.endDate) : '', trip.destination || ''].filter(Boolean).join(' · ');
+  return h('div', { class: 'th-head' },
+    sceneNodes(theme, headerGnome(trip)),
+    h('div', { class: 'th-top' },
+      h('a', { class: 'icon-btn back', href: '#/trips', 'aria-label': 'Back' }, icon('back')),
+      h('span', { class: 'th-mini', text: trip.name, 'aria-hidden': 'true' }),
+      h('div', { class: 'top-actions' }, actions)),
+    h('div', { class: 'th-big' },
+      (trip.tripTypes || []).length ? h('div', { class: 'th-type', text: trip.tripTypes.join(' · ') }) : null,
+      h('h1', { class: 'th-name', text: trip.name }),
+      meta ? h('div', { class: 'th-meta', text: meta }) : null));
 }
 
 /* ---------- overview ---------- */

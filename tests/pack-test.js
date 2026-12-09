@@ -28,7 +28,8 @@ const SS = require('path').join(__dirname, 'out', 'pk-');
   const onChips = async () => prow.locator('.chip.on').allInnerTexts();
   eq((await onChips()).map((t) => t.split('\n')[0]), ['Shared', 'Me'], 'opens on my list');
   const firstY = await p.locator('.group .item').first().evaluate((el) => el.getBoundingClientRect().top);
-  ok(firstY < (await p.evaluate(() => innerHeight)) / 2, 'first item in the top half (' + Math.round(firstY) + ')');
+  // The trip header's scene takes ~145px until the page scrolls; the list still starts high up.
+  ok(firstY < (await p.evaluate(() => innerHeight)) * 0.6, 'first item in the top 60% (' + Math.round(firstY) + ')');
   await p.screenshot({ path: SS + '1-my-list.png' });
 
   // Everyone: duplicate rows merge into one row with a chip per person.

@@ -32,6 +32,7 @@ Vanilla JavaScript ES modules, no build step. Edit a file, reload the page.
 | `itinerary.js` | Itinerary (day by day + reservations) and Notes & files |
 | `tripsheets.js` | Trip menu, sharing/joining, New trip, Edit trip, templates |
 | `prefs.js` | Every localStorage key in one list; what Sign out forgets |
+| `themes.js` | Trip themes: colors per trip type, day/night header scenes, the shrinking header |
 | `telemetry.js` | Anonymous funnel events, crash reports, feedback (see below) |
 | `feedback.js` | "Enjoying PackTogether?" and the feedback form |
 | `ui.js` | Tiny DOM helper `h()`, sheets, chips, buttons, shared state `S` |
@@ -40,7 +41,7 @@ Vanilla JavaScript ES modules, no build step. Edit a file, reload the page.
 | `guide.js`, `install.js` | "How to use" guide; Add to Home Screen help |
 | `icons.js`, `categories.js` | SVG icons, category icon picker |
 | `weather.js` | Open-Meteo forecast and geocoding (no key) |
-| `starter-data.js` | Starter Library (123 items) and default categories / trip types |
+| `starter-data.js` | Starter Library (126 items) and default categories / trip types |
 | `firestore.rules` | Security rules (template; published by hand in the Firebase console) |
 | `sw.js` | Service worker: caches the files in `SHELL` for offline use |
 
@@ -86,4 +87,8 @@ clicks Publish. Publish rules **before** pushing app code that depends on them.
 - Beta signals: `events`, `errors` and `feedback` are write-only collections (no user
   ids). Read them in the Firebase console → Firestore. They only work once the
   current `firestore.rules` are published; until then the writes fail silently.
+- Trip themes: `themeKey` picks the theme from a trip's first type by keyword, so custom
+  types ("Kayaking", "Winter cabin") get a matching look. The theme is a `<style id=trip-theme>`
+  that overrides the color variables; `app.js` adds it when a view returns `theme` and removes
+  it otherwise. Don't name header classes `.day`: Itinerary already uses it.
 - Trial mode (`pack-list-try` in localStorage) uses the demo store even when Firebase is set up; the trial data stays in `travel-checklist-data-v1` until it is brought over.

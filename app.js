@@ -1,5 +1,6 @@
 import { createStore } from './store.js';
 import { K, pref, forgetPerson } from './prefs.js';
+import { applyTheme, syncCollapse } from './themes.js';
 import { track, watchErrors } from './telemetry.js';
 import { feedbackSheet } from './feedback.js';
 import { STARTER_SETTINGS, STARTER_ITEMS } from './starter-data.js';
@@ -68,11 +69,14 @@ function doRender() {
     ].filter(Boolean));
   }
   const fill = (slot, fn) => $(`[data-slot=${slot}]`, app).replaceChildren(...[fn?.()].flat(Infinity).filter(Boolean));
+  applyTheme(v.theme || null);
+  $('[data-slot=header]', app).classList.toggle('themed', !!v.theme);
   fill('header', v.header);
   fill('top', v.top);
   fill('bottom', v.bottom);
   renderTabs(v.tab);
   window.scrollTo(0, y);
+  syncCollapse();
 }
 
 function currentView() {
@@ -809,11 +813,30 @@ function startData() {
       setCategoryIcons(S.settings.categoryIcons);
       render();
     }),
-    st().watch('items', (l) => { S.items = l; S.loaded.items = true; render(); }),
-    st().watch('templates', (l) => { S.templates = l; S.loaded.templates = true; render(); }),
-    st().watch('trips', (l) => { S.trips = l; S.loaded.trips = true; renameOldCrew(); render(); }),
+    st().watch('items', (l) => { S.items = l; S.loaded.items = true; splitBeachLake(); render(); }),
+    st().watch('templates', (l) => { S.templates = l; S.loaded.templates = true; splitBeachLake(); render(); }),
+    st().watch('trips', (l) => { S.trips = l; S.loaded.trips = true; renameOldCrew(); splitBeachLake(); render(); }),
   );
   if (st().mode === 'firebase') unsubs.push(st().watchDoc(`households/${st().hid}`, (d) => { S.household = d; renameOldCrew(); render(); }));
+}
+
+// "Beach & Lake" became two trip types, "Beach" and "Lake & Boating" (each
+// gets its own look). Once everything has loaded, swap the old type for both
+// in settings, the Library, templates and trips, and add the lake starters.
+let beachSplit = false;
+function splitBeachLake() {
+  const OLD = 'Beach & Lake', NEW = ['Beach', 'Lake & Boating'];
+  if (beachSplit || !S.settings?.tripTypes?.includes(OLD) || !S.loaded.items || !S.loaded.trips || !S.loaded.templates) return;
+  beachSplit = true;
+  const swap = (types) => [...new Set((types || []).flatMap((t) => (t === OLD ? NEW : [t])))];
+  const s = S.settings;
+  st().update('meta/settings', { tripTypes: swap(s.tripTypes), categories: s.categories.includes('Water Gear') ? s.categories : [...s.categories, 'Water Gear'] });
+  for (const it of S.items) if ((it.tripTypes || []).includes(OLD)) st().update('items/' + it.id, { tripTypes: swap(it.tripTypes) });
+  for (const t of S.templates) if ((t.tripTypes || []).includes(OLD)) st().update('templates/' + t.id, { tripTypes: swap(t.tripTypes) });
+  for (const t of S.trips) if ((t.tripTypes || []).includes(OLD)) st().update('trips/' + t.id, { tripTypes: swap(t.tripTypes) });
+  const have = new Set(S.items.map((i) => lc(i.name)));
+  const lake = STARTER_ITEMS.filter((i) => i.tripTypes.length === 1 && i.tripTypes[0] === NEW[1] && !have.has(lc(i.name)));
+  if (lake.length) st().addMany('items', lake);
 }
 
 // The original crew was saved as "Our family" (on the crew and on its shared
@@ -828,7 +851,7 @@ function stopData() {
   unsubs.forEach((u) => u());
   unsubs = [];
   syncTrip(null);
-  settingsCreated = false; deleting = false;
+  settingsCreated = false; deleting = false; beachSplit = false;
   Object.assign(S, { welcome: false, profile: undefined, household: null, settings: null, items: [], templates: [], trips: [], loaded: { items: false, trips: false, templates: false } });
 }
 

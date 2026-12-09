@@ -17,7 +17,7 @@ const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
   await p.click('text=New trip'); await p.fill('.sheet input[placeholder="e.g. Tahoe ski week"]', 'Cabin');
   await p.fill('.sheet input[placeholder="Town or address, e.g. Truckee"]', 'Truckee'); await p.waitForTimeout(1200);
   await p.fill('.sheet input[type=date] >> nth=0', dates[0]); await p.fill('.sheet input[type=date] >> nth=1', dates[4]);
-  await p.locator('.sheet .chip:text-is("Beach & Lake")').tap();
+  await p.locator('.sheet .chip:text-is("Beach")').tap();
   await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(1500);
   const tips = async () => p.locator('.wx-tip').evaluateAll((a) => a.map((x) => x.innerText.replace(/\n+/g, ' | ')));
   eq(await tips(), ['Rain likely (up to 80%) | Umbrella | Add 1', 'Below freezing (low 20°) | Warm hat / beanie, Gloves, Puffy insulated jacket | Add 3'], 'weather tips');

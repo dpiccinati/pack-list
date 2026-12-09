@@ -721,3 +721,30 @@ body.kid-mode .check { width: 58px; height: 58px; }
 .enjoy { display: flex; gap: 14px; align-items: center; }
 .enjoy-ic { width: 40px; height: 40px; color: var(--rust); flex: none; }
 .enjoy p { margin: 0; }
+
+/* ---------- trip header: themed scene that shrinks to a slim bar ---------- */
+/* The bar sticks 96px up, so the scene scrolls away and the last 48px stay;
+   themes.js sets --t (0 → 1) as that happens. */
+.appbar.themed { top: -96px; padding-top: 0; background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.th-head {
+  --t: 0; position: relative; overflow: hidden; color: #fff; background: var(--sky);
+  height: calc(144px + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px);
+}
+.th-scene { position: absolute; inset: 0; pointer-events: none; opacity: calc(1 - var(--t)); }
+.th-scene.th-night { display: none; }
+@media (prefers-color-scheme: dark) { .th-scene.th-day { display: none; } .th-scene.th-night { display: block; } }
+.th-top {
+  position: relative; z-index: 2; display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 10px 0 6px;
+  transform: translateY(calc(var(--t) * 96px));
+}
+.th-top .icon-btn { color: #fff; background: transparent; }
+.th-top .icon-btn .ic { filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+.th-mini {
+  flex: 1; min-width: 0; font: 800 21px/1.1 var(--head); letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  opacity: clamp(0, calc(var(--t) * 1.6 - .6), 1); text-shadow: 0 1px 3px rgba(0,0,0,.35);
+}
+.th-big { position: relative; padding: 0 16px; opacity: clamp(0, calc(1 - var(--t) * 1.4), 1); text-shadow: 0 1px 3px rgba(0,0,0,.4); }
+.th-big > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.th-type { font: 700 12px/15px var(--head); letter-spacing: .1em; text-transform: uppercase; }
+.th-name { margin: 0; font: 800 26px/29px var(--head); letter-spacing: .01em; }
+.th-meta { font-size: 13px; line-height: 18px; font-weight: 600; }

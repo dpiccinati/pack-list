@@ -135,6 +135,8 @@ const TYPE_THEMES = {
   'Ski': { color: '#3d5a73', icon: 'mountain' },
   'Backpacking': { color: '#3f5e3a', icon: 'backpack' },
   'Car Camping': { color: '#8a5530', icon: 'tent' },
+  'Beach': { color: '#2f8299', icon: 'sun' },
+  'Lake & Boating': { color: '#0f4f5c', icon: 'paddle' },
   'Beach & Lake': { color: '#2f7f8f', icon: 'sun' },
   'General Travel': { color: '#2f6866', icon: 'plane' },
 };
