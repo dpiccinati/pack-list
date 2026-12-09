@@ -500,3 +500,8 @@ real limit to plan for is adult accounts per crew.
   doc. Shown in Settings ("1 of 6 adult accounts"), not enforced. When paid
   plans exist, the rules and app check it (needs a payment provider and server
   code; part of the pricing decision in group 4).
+- **Edit every copy (v12d).** On Everyone, tapping an item several people have
+  opened a person picker, so renaming, recategorizing or deleting it meant doing
+  each copy. It now opens one Edit item sheet for all copies: name, category,
+  timing, quantity, notes, and "Who needs it" chips that add or remove copies;
+  Delete for everyone (with Undo); one person's copy is a link away.

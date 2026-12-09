@@ -153,7 +153,7 @@ function mergedRow(trip, es, bagName) {
   const meta = [S.f.group !== 'bag' && bagsUsed.length === 1 ? '▸ ' + bagsUsed[0] : null, es.every((e) => e.notes === first.notes) ? first.notes : null].filter(Boolean).join(' · ');
   const buys = es.filter((e) => e.status === 'buy');
   const toggleAll = () => es.filter((e) => (e.status === 'packed') === allPacked).forEach((e) => setPacked(trip, e, !allPacked));
-  const pickToEdit = () => menuSheet(first.name, es.map((e) => [`${e.person}${e.status === 'packed' ? ' · packed' : e.status === 'buy' ? ' · to buy' : ''}`, () => editEntrySheet(trip, e), false, 'edit']));
+  const pickToEdit = () => editGroupSheet(trip, es);
   return h('div', { class: 'item merged' + (allPacked ? ' packed' : '') },
     h('button', { type: 'button', class: 'check' + (allPacked ? ' on' : ''), role: 'checkbox', 'aria-checked': String(allPacked), 'aria-label': `${first.name} for everyone (${done} of ${es.length} packed)`, onclick: toggleAll },
       h('span', { class: 'box' }, allPacked ? icon('check') : null)),
@@ -324,6 +324,53 @@ function editEntrySheet(trip, e) {
     field('Notes', notes), field('Status', status),
     e.checkedBy && e.status === 'packed' ? h('p', { class: 'hint', text: `Packed by ${e.checkedBy}` }) : null,
   ], [btn('Delete', del, 'danger'), btn('Save', save, 'primary')]);
+}
+
+// Edit an item that several people have (a merged row on "Everyone"): name,
+// category, timing, quantity and notes change on every copy; the people chips
+// add or remove copies. One person's copy (bag, status) is still a tap away.
+function editGroupSheet(trip, es) {
+  const first = es[0];
+  const same = (k) => es.every((e) => (e[k] || '') === (first[k] || ''));
+  const name = textInput(first.name);
+  const cat = selectEl(categoryOptions(first.category), first.category);
+  const when = whenField(cat, isTodo(first) ? todoWhen(first) : 'day');
+  const qty = textInput(same('qty') ? first.qty : '', same('qty') ? 'e.g. 2' : 'Different for each');
+  const notes = textInput(same('notes') ? first.notes : '', same('notes') ? 'Optional' : 'Different for each');
+  const had = es.map((e) => e.person);
+  const opts = [...new Set(['Shared', ...(trip.travelers || []), ...had])];
+  const who = chipPicker(opts, had);
+  const save = () => {
+    const data = { name: name.value.trim() || first.name, category: cat.value, todo: when.value() };
+    if (same('qty') || qty.value.trim()) data.qty = qty.value.trim();
+    if (same('notes') || notes.value.trim()) data.notes = notes.value.trim();
+    const keep = who.getValue();
+    if (!keep.length) { toast('Pick at least one person, or delete the item.'); return; }
+    const stay = es.filter((e) => keep.includes(e.person));
+    const gone = es.filter((e) => !keep.includes(e.person));
+    st().updateMany(tp('entries'), stay.map((e) => ({ id: e.id, data })));
+    if (gone.length) st().removeMany(tp('entries'), gone.map((e) => e.id));
+    const { id, checkedBy, checkedAt, status, bagId, ...base } = first;
+    const add = keep.filter((p) => !had.includes(p)).map((p) => ({ ...base, ...data, person: p, status: 'pack', bagId: ownedBag(trip.bags, p)?.id || null }));
+    if (add.length) st().addMany(tp('entries'), add);
+    close();
+  };
+  const del = () => {
+    const copies = es.map(({ id, ...rest }) => rest);
+    st().removeMany(tp('entries'), es.map((e) => e.id));
+    close();
+    toast(`Removed ${first.name} for everyone`, ['Undo', () => st().addMany(tp('entries'), copies)]);
+  };
+  const one = () => { close(); menuSheet(first.name, es.map((e) => [`${e.person}${e.status === 'packed' ? ' · packed' : e.status === 'buy' ? ' · to buy' : ''}`, () => editEntrySheet(trip, e), false, 'edit'])); };
+  const close = openSheet('Edit item', [
+    h('p', { class: 'hint', text: `Changes apply to all ${es.length} copies.` }),
+    field('Item', name),
+    field('Category', cat),
+    when.el,
+    h('div', { class: 'two' }, field('Quantity', qty), field('Notes', notes)),
+    field('Who needs it', who),
+    btn('Edit one person’s copy (bag, status)…', one, 'link'),
+  ], [btn('Delete for everyone', del, 'danger'), btn('Save', save, 'primary')]);
 }
 
 function bulkMenu(trip, shown) {
