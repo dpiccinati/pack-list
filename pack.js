@@ -23,7 +23,7 @@ const packOpened = new Set();
 function openOnMyList(trip) {
   if (packOpened.has(trip.id) || !S.t.loaded.entries) return;
   packOpened.add(trip.id);
-  const me = S.user?.name;
+  const me = myName();
   if (!S.f.people.length && me && (trip.travelers || []).includes(me)) S.f.people = [me, 'Shared'];
 }
 

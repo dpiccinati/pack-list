@@ -209,7 +209,7 @@ async function createFirebaseStore(cfg) {
       if (hid) {
         onStep(last ? 'Removing your crew’s Library…' : 'Leaving your crew…');
         if (last) {
-          for (const sub of ['items', 'templates', 'meta']) await wipe(`households/${hid}/${sub}`);
+          for (const sub of ['items', 'templates', 'meta', 'devices']) await wipe(`households/${hid}/${sub}`);
           await F.deleteDoc(F.doc(db, 'households', hid));
         } else {
           await F.updateDoc(F.doc(db, 'households', hid), { [`members.${u.uid}`]: F.deleteField() });
@@ -347,6 +347,8 @@ async function createFirebaseStore(cfg) {
     set(p, d) { store._fire(F.setDoc(ref(p), d)); },
     update(p, d) { store._fire(F.updateDoc(ref(p), d)); },
     remove(p) { store._fire(F.deleteDoc(ref(p))); },
+    // Same, but the caller can wait for the server (signing out right after).
+    drop(p) { return F.deleteDoc(ref(p)); },
     addMany(p, arr) { store._batches(arr.map((d) => (b) => b.set(F.doc(col(p)), withOwner(p, d)))); },
     updateMany(p, ups) { store._batches(ups.map(({ id, data }) => (b) => b.update(ref(`${p}/${id}`), data))); },
     removeMany(p, ids) { store._batches(ids.map((id) => (b) => b.delete(ref(`${p}/${id}`)))); },

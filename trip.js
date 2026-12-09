@@ -2,7 +2,7 @@
 // view and its Overview tab. Pack, Itinerary/Notes and the trip sheets live in
 // pack.js, itinerary.js and tripsheets.js.
 import {
-  S, ctx, render, emptyTrip, h, lc, toast, friendlyError, copyText, people, kindOf, KINDS, kindInput, isPet, humans, catIndex, personIndex, myName, initials,
+  S, ctx, render, emptyTrip, h, lc, toast, kidDevice, friendlyError, copyText, people, kindOf, KINDS, kindInput, isPet, humans, catIndex, personIndex, myName, initials,
   btn, iconBtn, field, selectEl, textInput, textArea, chipRow, filterChips, chipPicker, segmented, openSheet, menuSheet, ring, shareLink, inviteUrl,
   todayStr, addDays, daysBetween, fmtDay, fmtRange, fmtTime, fmtWhen, countdown, uid, bar, fab,
   TODO_CAT, isTodo, todoWhen, WHEN_OPTS, packCategories,
@@ -268,7 +268,7 @@ export function tripView(id, tab) {
     key: `trip-${id}-${tab}`,
     theme,
     header: () => [
-      tripHead(trip, theme, [st().mode === 'firebase' ? iconBtn('people', 'Share trip', () => shareTripSheet(trip)) : null, iconBtn('more', 'Trip options', () => tripMenu(trip))].filter(Boolean)),
+      tripHead(trip, theme, [st().mode === 'firebase' && !kidDevice() ? iconBtn('people', 'Share trip', () => shareTripSheet(trip)) : null, iconBtn('more', 'Trip options', () => tripMenu(trip))].filter(Boolean)),
       h('nav', { class: 'trip-tabs' }, TABS.map(([k, label, ic]) =>
         h('a', { href: `#/trip/${id}/${k}`, class: 'trip-tab' + (tab === k ? ' on' : '') }, icon(ic), h('span', { text: label })))),
     ],

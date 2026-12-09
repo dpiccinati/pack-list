@@ -32,6 +32,7 @@ Vanilla JavaScript ES modules, no build step. Edit a file, reload the page.
 | `itinerary.js` | Itinerary (day by day + reservations) and Notes & files |
 | `tripsheets.js` | Trip menu, sharing/joining, New trip, Edit trip, templates |
 | `prefs.js` | Every localStorage key in one list; what Sign out forgets |
+| `device.js` | Who uses this device (kid profiles, PIN) and its id in the crew's device list |
 | `themes.js` | Trip themes: colors per trip type, day/night header scenes, the shrinking header |
 | `telemetry.js` | Anonymous funnel events, crash reports, feedback (see below) |
 | `feedback.js` | "Enjoying PackTogether?" and the feedback form |
@@ -90,6 +91,9 @@ clicks Publish. Publish rules **before** pushing app code that depends on them.
 - Writes aren't awaited, so a new trip is open before the server has it. Rules that look
   up the trip (`tripDoc(t)`) refuse its sub-collections until then; `store.watch` retries
   permission-denied a few times for that reason. Don't remove it.
+- `myName()` is the person using the device (a kid's iPad says "Max"); `S.user.name` is the
+  account holder. Use `myName()` for "who did this", `S.user.name` for account things.
+  `kidDevice()` gates the grown-up parts of the app.
 - Trip themes: `themeKey` picks the theme from a trip's first type by keyword, so custom
   types ("Kayaking", "Winter cabin") get a matching look. The theme is a `<style id=trip-theme>`
   that overrides the color variables; `app.js` adds it when a view returns `theme` and removes

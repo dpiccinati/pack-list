@@ -480,3 +480,23 @@ landing page, store keywords, pricing, name check) waits for his decisions.
   the trip opens before its save reaches the server, and the rules refuse its
   lists until then. The lists now retry for up to ~20 seconds before showing an
   error (`store.js` watch; `tests/race-test.js`).
+
+## 14. Device profiles and the crew device list: DONE 2026-12-09
+
+Decided with David: charge per crew, not per login. Sharing a login across
+families means sharing everything (trips, Library, even Just me trips), so the
+real limit to plan for is adult accounts per crew.
+
+- **This device** (Settings): set a device to anyone on the crew's people list.
+  Their list opens first and check-offs count for them (`myName()`). Set to a
+  kid, it turns on Kid mode, points the gnome race at them and locks: no
+  Library, New trip, Share, edit/delete trip or Settings, behind a 4-digit PIN
+  (hashed, on the device). Forgot the PIN → sign out, which needs the password.
+- **Devices** (Settings → crew): every signed-in device keeps a small doc in
+  `households/{crew}/devices` (label, who it's set to, whose account, last day
+  used). Remove one and it signs itself out next time it opens. Signing out
+  removes the device. No rules change was needed.
+- **Plan field**: each crew gets `plan: 'beta', maxAdults: 6` on its household
+  doc. Shown in Settings ("1 of 6 adult accounts"), not enforced. When paid
+  plans exist, the rules and app check it (needs a payment provider and server
+  code; part of the pricing decision in group 4).

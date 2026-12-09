@@ -20,6 +20,8 @@ const load = () => {
 const save = () => { try { pref.set(KEY, JSON.stringify(G)); } catch { /* private mode */ } };
 const applyKid = () => document.body.classList.toggle('kid-mode', !!load().kid);
 const setPref = (patch) => { Object.assign(load(), patch); save(); applyKid(); render(); };
+// Setting a device to a kid turns on kid mode and points the gnome race at them.
+export const setGamePrefs = setPref;
 applyKid();
 
 export const GAMES = [

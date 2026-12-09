@@ -1,11 +1,12 @@
 import { createStore } from './store.js';
 import { K, pref, forgetPerson } from './prefs.js';
+import { deviceId, profile, setProfile, hashPin, pinMatches, deviceKind, today } from './device.js';
 import { applyTheme, syncCollapse } from './themes.js';
 import { track, watchErrors } from './telemetry.js';
 import { feedbackSheet } from './feedback.js';
 import { STARTER_SETTINGS, STARTER_ITEMS } from './starter-data.js';
 import {
-  S, ctx, render, $, h, lc, toast, friendlyError, catIndex, byName, isTodo, todoWhen, packCategories, shareLink, inviteUrl, KINDS, kindInput, isPetKind,
+  S, ctx, render, $, h, lc, toast, myName, kidDevice, kindOf, humans, friendlyError, catIndex, byName, isTodo, todoWhen, packCategories, shareLink, inviteUrl, KINDS, kindInput, isPetKind,
   btn, iconBtn, field, selectEl, textInput, chipRow, chipPicker, openSheet, menuSheet, bar, fab,
 } from './ui.js';
 import { icon, categoryIcon, catColor, typeTheme, TOPO, setCategoryIcons } from './icons.js';
@@ -13,7 +14,7 @@ import { syncTrip, tripView, tripCard, reminderBanners, reviewBanners } from './
 import { newTripSheet, joinTripSheet } from './tripsheets.js';
 import { whenField } from './pack.js';
 import { categoriesSheet } from './categories.js';
-import { gameSettingsCard, gamesSummary } from './game.js';
+import { gameSettingsCard, gamesSummary, setGamePrefs } from './game.js';
 import { installCard, installSheet, afterJoinInstall, inviteText, isStandalone } from './install.js';
 import { guideSheet, guideCard } from './guide.js';
 
@@ -28,6 +29,7 @@ let settingsCreated = false;
 // True while Delete account runs: the settings doc disappearing then must not
 // look like a brand-new crew (that would write a fresh copy back).
 let deleting = false;
+let leaving = false; // signing out of this device
 
 /* ================= routing & rendering ================= */
 function route() {
@@ -94,10 +96,13 @@ function currentView() {
   if (S.welcome) return welcomeView();
   syncTrip(r.view === 'trip' ? r.id || null : null);
   if (r.view === 'trip' && r.id) return tripView(r.id, r.tab);
-  if (r.view === 'library') return libraryView();
+  if (r.view === 'library') {
+    if (kidDevice()) { history.replaceState(null, '', '#/trips'); return tripsView(); }
+    return libraryView();
+  }
   // Templates live in the Library now; old links still work.
   if (r.view === 'templates') { history.replaceState(null, '', '#/library'); return libraryView(); }
-  if (r.view === 'settings') return r.id === 'games' ? gamesView() : settingsView();
+  if (r.view === 'settings') return r.id === 'games' ? gamesView() : kidDevice() ? kidSettingsView() : settingsView();
   return tripsView();
 }
 
@@ -106,7 +111,7 @@ function renderTabs(active) {
   if (!active) { nav.hidden = true; document.body.classList.remove('has-tabs'); return; }
   nav.hidden = false;
   document.body.classList.add('has-tabs');
-  const tabs = [['trips', 'Trips', 'map'], ['library', 'Library', 'books'], ['settings', 'Settings', 'gear']];
+  const tabs = [['trips', 'Trips', 'map'], kidDevice() ? null : ['library', 'Library', 'books'], ['settings', 'Settings', 'gear']].filter(Boolean);
   nav.replaceChildren(...tabs.map(([k, label, ic]) =>
     h('a', { href: '#/' + k, class: 'tab' + (active === k ? ' active' : '') }, icon(ic), h('span', { text: label }))));
 }
@@ -387,7 +392,14 @@ function pasteInviteSheet() {
 }
 
 // On a shared phone the next person shouldn't inherit this one's settings.
-function signOutHere() { forgetPerson(); st().signOut(); }
+// Signing out also takes this device off the crew's device list.
+async function signOutHere() {
+  leaving = true;
+  if (st().mode === 'firebase' && !st().trial && st().hid) {
+    await Promise.race([st().drop('devices/' + deviceId()).catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
+  }
+  forgetPerson(); st().signOut();
+}
 
 export function familyInvite(message) {
   if (st().mode !== 'firebase') { toast('Sharing needs an account. See SETUP.md.'); return; }
@@ -403,10 +415,10 @@ function tripsView() {
   const upcoming = S.trips.filter((t) => !t.startDate || endOf(t) >= today)
     .sort((a, b) => (a.startDate || '9999').localeCompare(b.startDate || '9999') || (b.createdAt || 0) - (a.createdAt || 0));
   const past = S.trips.filter((t) => t.startDate && endOf(t) < today).sort((a, b) => endOf(b).localeCompare(endOf(a)));
-  const hello = S.user?.name && S.user.name !== 'Me' ? `Hi, ${S.user.name}` : 'Your trips';
+  const hello = S.user?.name && S.user.name !== 'Me' ? `Hi, ${myName()}` : 'Your trips';
   return {
     key: 'trips', tab: 'trips',
-    header: () => bar('Trips', { actions: [iconBtn('help', 'How to use PackTogether', guideSheet), btn('New trip', () => newTripSheet(), 'primary small', 'plus')] }),
+    header: () => bar('Trips', { actions: [iconBtn('help', 'How to use PackTogether', guideSheet), kidDevice() ? null : btn('New trip', () => newTripSheet(), 'primary small', 'plus')].filter(Boolean) }),
     top: () => [
       // In a phone's browser, getting the app comes first; the guide after.
       installCard() || guideCard(),
@@ -614,6 +626,111 @@ function templateMenu(t) {
   ]);
 }
 
+/* ================= this device ================= */
+// Who uses this device. Set to a kid, it locks the grown-up settings with a PIN.
+function deviceCard() {
+  const kind = deviceKind();
+  const others = humans(S.settings.people.map((p) => p.name)).filter((n) => n !== S.user.name);
+  const sel = selectEl([['', `${S.user.name} (you)`], ...others.map((n) => [n, kindOf(n) === 'kid' ? `${n} (kid)` : n])], profile().person);
+  sel.setAttribute('aria-label', 'Who uses this device');
+  sel.addEventListener('change', () => chooseDevicePerson(sel.value));
+  return h('section', { class: 'card' },
+    h('div', { class: 'card-head' }, h('h3', {}, icon('phone'), 'This device')),
+    h('p', { class: 'hint', text: `Who uses this ${kind}? Their list opens first and their check-offs count for them. Set it to a kid and the grown-up settings lock with a PIN, so they can use your account safely.` }),
+    field('Used by', sel));
+}
+
+async function chooseDevicePerson(name) {
+  const kind = deviceKind();
+  if (name && kindOf(name) === 'kid') {
+    const pin = prompt(`Choose a 4-digit PIN. You'll need it to unlock the grown-up settings on this ${kind}.`);
+    if (pin == null) { render(); return; }
+    if (!/^\d{4}$/.test(pin.trim())) { toast('The PIN needs exactly 4 numbers.'); render(); return; }
+    if (prompt('Type the PIN again') !== pin) { toast('The PINs didn’t match. Try again.'); render(); return; }
+    setProfile({ person: name, pin: await hashPin(pin.trim()) });
+    setGamePrefs({ kid: true, playAs: name });
+    toast(`This ${kind} is now ${name}’s. Grown-up settings are locked.`);
+    location.hash = '#/trips';
+  } else {
+    setProfile({ person: name, pin: '' });
+    setGamePrefs({ playAs: name || 'All' });
+    toast(name ? `This ${kind} is now ${name}’s.` : `This ${kind} is yours again.`);
+  }
+  syncDevice(); render();
+}
+
+// Settings on a kid's device: who it belongs to and the way back.
+function kidSettingsView() {
+  const name = profile().person, kind = deviceKind();
+  const unlock = async () => {
+    const pin = prompt('Grown-up PIN');
+    if (pin == null) return;
+    if (!(await pinMatches(pin.trim()))) { toast('That’s not the PIN.'); return; }
+    setProfile({ person: '', pin: '' });
+    setGamePrefs({ kid: false, playAs: 'All' });
+    toast(`Unlocked. This ${kind} is yours again.`);
+    syncDevice(); render();
+  };
+  const forgot = () => {
+    if (confirm(`Sign out of this ${kind}? You’ll need the account password to sign back in. Lists and trips aren’t affected.`)) signOutHere();
+  };
+  return {
+    key: 'settings-kid', tab: 'settings',
+    header: () => bar('Settings'),
+    top: () => [
+      h('section', { class: 'card' },
+        h('div', { class: 'card-head' }, h('h3', {}, icon('lock'), `${name}’s ${kind}`)),
+        h('p', { class: 'hint', text: `Grown-up settings are locked on this ${kind}. Ask a grown-up to unlock them.` }),
+        h('div', { class: 'btn-row' }, btn('Unlock', unlock, 'primary', 'lock'), btn('Forgot the PIN?', forgot, 'link'))),
+      h('a', { class: 'card settings-row', href: '#/settings/games' },
+        h('span', { class: 'cat-ic', style: '--c:var(--rust)' }, icon('star')),
+        h('span', { class: 'settings-row-main' }, h('strong', { text: 'Games' }), h('span', { class: 'muted', text: gamesSummary() })),
+        icon('back', 'chev-right')),
+    ],
+  };
+}
+
+// Each signed-in device keeps a small entry in the crew's device list, updated
+// at most once a day (or when it changes hands).
+function syncDevice() {
+  if (st().mode !== 'firebase' || st().trial || !st().hid || !S.devices || leaving || deleting) return;
+  const id = deviceId(), p = profile();
+  const mine = S.devices.find((d) => d.id === id);
+  const want = { label: `${p.person || S.user.name}’s ${deviceKind()}`, person: p.person || '', kid: kidDevice(), by: S.user.name, kind: deviceKind(), lastSeen: today() };
+  if (!mine) st().set('devices/' + id, { ...want, createdAt: Date.now() });
+  else if (Object.keys(want).some((k) => mine[k] !== want[k])) st().update('devices/' + id, want);
+}
+
+const ago = (day) => {
+  if (!day) return '';
+  const n = Math.round((Date.parse(today()) - Date.parse(day)) / 864e5);
+  return n <= 0 ? 'used today' : n === 1 ? 'used yesterday' : `used ${n} days ago`;
+};
+function devicesList() {
+  const list = [...(S.devices || [])].sort((a, b) => (b.lastSeen || '').localeCompare(a.lastSeen || ''));
+  if (!list.length) return null;
+  const me = deviceId();
+  return h('div', { class: 'devices' },
+    h('h4', { class: 'shelf-head', text: 'Devices' }),
+    list.map((d) => h('div', { class: 'person device' },
+      h('span', { class: 'avatar sm' }, icon(d.kid ? 'kid' : 'phone')),
+      h('span', { class: 'person-name' }, h('span', { text: d.label || 'Device' }),
+        h('span', { class: 'muted small', text: [d.id === me ? 'this device' : '', d.person ? `signed in as ${d.by}` : '', ago(d.lastSeen)].filter(Boolean).join(' · ') })),
+      d.id === me ? null : iconBtn('trash', 'Remove ' + (d.label || 'device'), () => {
+        if (confirm(`Remove “${d.label || 'this device'}”? It’s signed out the next time it opens PackTogether.`)) st().remove('devices/' + d.id);
+      }, 'small'))),
+    h('p', { class: 'hint', text: 'Every phone, tablet or computer signed in to your crew. Remove one you don’t recognize.' }));
+}
+
+// The crew's plan. Nothing is limited during the beta; this is what a paid
+// plan will check later.
+function planLine() {
+  const hh = S.household;
+  if (!hh) return null;
+  const adults = Object.keys(hh.members || {}).length, max = hh.maxAdults || 6;
+  return h('p', { class: 'hint', text: `Beta: free while we test · ${adults} of ${max} adult accounts` });
+}
+
 /* ================= settings ================= */
 function settingsView() {
   const s = S.settings;
@@ -661,7 +778,9 @@ function settingsView() {
           h('span', { class: 'avatar sm', text: n.slice(0, 2).toUpperCase() }), h('span', { class: 'person-name', text: n })))),
         h('div', { class: 'btn-row' },
           btn('Invite to crew', familyInvite, 'primary', 'people'),
-          btn('Rename', () => { const n = prompt('Crew name', S.household?.name || ''); if (n && n.trim()) st().update(`households/${st().hid}`, { name: n.trim() }); }, '', 'edit'))) : null,
+          btn('Rename', () => { const n = prompt('Crew name', S.household?.name || ''); if (n && n.trim()) st().update(`households/${st().hid}`, { name: n.trim() }); }, '', 'edit')),
+        devicesList(), planLine()) : null,
+      deviceCard(),
       h('a', { class: 'card settings-row', href: '#/settings/games' },
         h('span', { class: 'cat-ic', style: '--c:var(--rust)' }, icon('star')),
         h('span', { class: 'settings-row-main' }, h('strong', { text: 'Games' }), h('span', { class: 'muted', text: gamesSummary() })),
@@ -817,7 +936,24 @@ function startData() {
     st().watch('templates', (l) => { S.templates = l; S.loaded.templates = true; splitBeachLake(); render(); }),
     st().watch('trips', (l) => { S.trips = l; S.loaded.trips = true; renameOldCrew(); splitBeachLake(); render(); }),
   );
-  if (st().mode === 'firebase') unsubs.push(st().watchDoc(`households/${st().hid}`, (d) => { S.household = d; renameOldCrew(); render(); }));
+  if (st().mode === 'firebase') unsubs.push(st().watchDoc(`households/${st().hid}`, (d) => {
+    S.household = d;
+    // Every crew is on the beta plan until paid plans exist (see planLine).
+    if (d && !d.plan && !deleting && !st().trial) st().update(`households/${st().hid}`, { plan: 'beta', maxAdults: 6 });
+    renameOldCrew(); render();
+  }));
+  // This crew's devices. If this one disappears from the list, someone removed
+  // it: sign out here.
+  if (st().mode === 'firebase' && !st().trial) {
+    let seen = false;
+    unsubs.push(st().watch('devices', (l) => {
+      const mine = l.some((d) => d.id === deviceId());
+      if (seen && !mine && !leaving && !deleting) { toast('This device was removed from your crew.'); signOutHere(); return; }
+      seen = seen || mine;
+      S.devices = l;
+      syncDevice(); render();
+    }));
+  }
 }
 
 // "Beach & Lake" became two trip types, "Beach" and "Lake & Boating" (each
@@ -851,7 +987,7 @@ function stopData() {
   unsubs.forEach((u) => u());
   unsubs = [];
   syncTrip(null);
-  settingsCreated = false; deleting = false; beachSplit = false;
+  settingsCreated = false; deleting = false; beachSplit = false; leaving = false; S.devices = null;
   Object.assign(S, { welcome: false, profile: undefined, household: null, settings: null, items: [], templates: [], trips: [], loaded: { items: false, trips: false, templates: false } });
 }
 
@@ -866,7 +1002,7 @@ async function boot() {
     $('#app').replaceChildren(h('p', { class: 'empty', text: 'Could not load. Check your connection and reopen the app. (' + (e?.message || e) + ')' }));
     return;
   }
-  st().onError = (e) => toast(friendlyError(e));
+  st().onError = (e) => { if (!leaving) toast(friendlyError(e)); };
   st().onAuth((u) => {
     stopData();
     S.user = u;

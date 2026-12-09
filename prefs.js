@@ -14,6 +14,8 @@ export const K = {
   remindGone: 'pack-list-reminders-dismissed',
   earlyGone: 'pack-list-early-dismissed',
   wxGone: 'pack-list-wx-dismissed',
+  deviceId: 'pack-list-device-id', // this device's id in the crew's device list
+  device: 'pack-list-device', // who uses this device (and the kid PIN)
 };
 
 // localStorage can throw (private browsing, storage full); none of this is worth a crash.
@@ -28,5 +30,5 @@ export const pref = {
 // Signing out on a shared phone: forget what belonged to that person (game
 // settings, dismissed tips, a pending invite) and keep device-level things
 // (the install and guide cards, trial lists that can still be brought over).
-const PERSONAL = [K.game, K.remindGone, K.earlyGone, K.wxGone, K.invite, K.trialCarry, K.signup, K.enjoyAsked];
+const PERSONAL = [K.device, K.game, K.remindGone, K.earlyGone, K.wxGone, K.invite, K.trialCarry, K.signup, K.enjoyAsked];
 export function forgetPerson() { PERSONAL.forEach((k) => pref.remove(k)); }

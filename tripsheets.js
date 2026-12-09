@@ -1,7 +1,7 @@
 // Trip-level sheets: the trip menu, sharing and joining, New trip and Edit trip,
 // syncing with the Library and saving templates.
 import {
-  S, ctx, render, emptyTrip, h, lc, toast, friendlyError, copyText, people, kindOf, KINDS, kindInput, isPet, humans, catIndex, personIndex, myName, initials,
+  S, ctx, render, emptyTrip, h, lc, toast, kidDevice, friendlyError, copyText, people, kindOf, KINDS, kindInput, isPet, humans, catIndex, personIndex, myName, initials,
   btn, iconBtn, field, selectEl, textInput, textArea, chipRow, filterChips, chipPicker, segmented, openSheet, menuSheet, ring, shareLink, inviteUrl,
   todayStr, addDays, daysBetween, fmtDay, fmtRange, fmtTime, fmtWhen, countdown, uid, bar, fab,
   TODO_CAT, isTodo, todoWhen, WHEN_OPTS, packCategories,
@@ -20,6 +20,11 @@ import { bagsSheet } from './pack.js';
 
 /* ================= trip-level sheets ================= */
 export function tripMenu(trip) {
+  // A kid's device only gets the harmless options.
+  if (kidDevice()) {
+    menuSheet(trip.name, [['Game', () => gameSheet(trip), false, 'star'], ['Add to calendar', () => addToCalendar(trip), false, 'calendar']]);
+    return;
+  }
   menuSheet(trip.name, [
     ['Edit trip details', () => editTripSheet(trip), false, 'edit'],
     [isJustMe(trip) ? 'Invite people' : 'Share with another crew', () => shareTripSheet(trip), false, 'people'],

@@ -1,5 +1,6 @@
 // Shared state, DOM helpers, sheets, form controls and date utilities.
 import { icon } from './icons.js';
+import { profile } from './device.js';
 
 export const S = {
   user: undefined, profile: undefined, household: null, settings: null, items: [], templates: [], trips: [],
@@ -115,7 +116,11 @@ export const personIndex = (p) => {
   const i = people().findIndex((x) => x.name === p);
   return i < 0 ? 999 : i;
 };
-export const myName = () => S.user?.name || 'Someone';
+// The person using this device: the account holder, or whoever the device is
+// set to (a kid's iPad signed in to a parent's account).
+export const myName = () => profile().person || S.user?.name || 'Someone';
+// A device set to a kid hides the grown-up parts of the app.
+export const kidDevice = () => { const p = profile().person; return !!p && kindOf(p) === 'kid'; };
 export const initials = (n) => (n || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 
 /* ---------- controls ---------- */
