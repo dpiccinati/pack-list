@@ -27,7 +27,13 @@ Vanilla JavaScript ES modules, no build step. Edit a file, reload the page.
 |---|---|
 | `index.html`, `styles.css` | Shell and all styles (light + dark) |
 | `app.js` | Routing, sign-in, family setup, Trips / Library (with Templates) / Settings (and the Games screen), invites, backup |
-| `trip.js` | Everything inside a trip: Overview, Pack, Itinerary (day by day + reservations), Notes, sharing, new/edit trip sheets |
+| `trip.js` | Inside a trip: live data, list generation, the trip view and Overview (to-dos, sweep, weather, reminders) |
+| `pack.js` | The Pack tab: rows, filters, quick add, edit entry, bags |
+| `itinerary.js` | Itinerary (day by day + reservations) and Notes & files |
+| `tripsheets.js` | Trip menu, sharing/joining, New trip, Edit trip, templates |
+| `prefs.js` | Every localStorage key in one list; what Sign out forgets |
+| `telemetry.js` | Anonymous funnel events, crash reports, feedback (see below) |
+| `feedback.js` | "Enjoying PackTogether?" and the feedback form |
 | `ui.js` | Tiny DOM helper `h()`, sheets, chips, buttons, shared state `S` |
 | `store.js` | Data layer: `localStorage` demo mode, or Firebase (Auth + Firestore, offline cache) |
 | `game.js` | Packing gnome race, family race, kid mode, medals (sprites in `gnomes/`) |
@@ -56,7 +62,8 @@ Vanilla JavaScript ES modules, no build step. Edit a file, reload the page.
 2. Bump `VERSION` in `sw.js` (e.g. `pack-list-v10p` → `pack-list-v10q`). Add any
    new file to `SHELL`.
 3. Commit to `main` and push. GitHub Pages updates in a few minutes.
-4. Phones need to close and reopen the app (sometimes twice) to pick it up.
+4. Open apps show "A new version is ready. Refresh" once the new service worker
+   installs (they check each time the app comes back to the foreground).
 
 **Rules changes** are not deployed by pushing. David copies `firestore.rules`
 into Firebase console → Firestore → Rules, swaps in the two real emails and
@@ -73,5 +80,10 @@ clicks Publish. Publish rules **before** pushing app code that depends on them.
   the parent document too.
 - The Firebase emulator's rules hot reload was unreliable: restart it after
   rule changes.
-- "Before You Leave" is matched by category name (`isTodo` in trip.js, `packItems` in game.js). Renaming that category turns its entries back into packing items.
+- To-dos: an entry or Library item is a to-do if it has `todo: 'early'|'day'` or sits in the
+  "Before You Leave" category (`isTodo`/`todoWhen` in ui.js). Older data has no `todo`
+  field; the timing is guessed from the name.
+- Beta signals: `events`, `errors` and `feedback` are write-only collections (no user
+  ids). Read them in the Firebase console → Firestore. They only work once the
+  current `firestore.rules` are published; until then the writes fail silently.
 - Trial mode (`pack-list-try` in localStorage) uses the demo store even when Firebase is set up; the trial data stays in `travel-checklist-data-v1` until it is brought over.

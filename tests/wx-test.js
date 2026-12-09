@@ -1,6 +1,7 @@
 // Weather packing tips: a rainy, freezing forecast suggests rain and cold gear,
 // adds it once, and doesn't suggest it again.
 const { chromium, devices } = require('playwright');
+const { ok, eq, done } = require('./lib');
 const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 (async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ ...devices['iPhone 13'] }); const p = await ctx.newPage();
@@ -19,13 +20,14 @@ const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
   await p.locator('.sheet .chip:text-is("Beach & Lake")').tap();
   await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(1500);
   const tips = async () => p.locator('.wx-tip').evaluateAll((a) => a.map((x) => x.innerText.replace(/\n+/g, ' | ')));
-  console.log('tips:', await tips());
+  eq(await tips(), ['Rain likely (up to 80%) | Umbrella | Add 1', 'Below freezing (low 20°) | Warm hat / beanie, Gloves, Puffy insulated jacket | Add 3'], 'weather tips');
   await p.screenshot({ path: __dirname + '/out/wx-1.png', fullPage: true });
   const count = async (n) => p.evaluate((n) => { const s = JSON.parse(localStorage.getItem('travel-checklist-data-v1')); let c = 0; const walk = (o) => { if (o && typeof o === 'object') { if (o.name === n && o.person) c++; Object.values(o).forEach(walk); } }; walk(s); return c; }, n);
-  console.log('before: rain jackets', await count('Rain jacket'), 'gloves', await count('Gloves'));
+  ok(await count('Gloves') === 0, 'no gloves before');
   await p.click('.wx-tip:has-text("Rain") button:has-text("Add")'); await p.waitForTimeout(600);
-  console.log('after rain add: rain jackets', await count('Rain jacket'), 'umbrellas', await count('Umbrella'), '| tips now:', await tips());
+  ok(await count('Umbrella') === 1 && (await tips()).length === 1, 'rain gear added once, tip gone');
   await p.click('.wx-tip:has-text("freezing") [aria-label="Not needed"]'); await p.waitForTimeout(400);
-  console.log('after dismiss:', await tips());
-  console.log('errors', errs); await b.close();
+  eq(await tips(), [], 'dismissed tip stays gone');
+  await b.close();
+  done(errs);
 })();

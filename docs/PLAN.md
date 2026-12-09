@@ -407,3 +407,50 @@ through all of it. Built:
 Deferred: Sign in with Apple/Google (needs a Mac, an Apple developer account
 and provider setup in the Firebase console; after beta). Privacy review waits
 for the App Store submission.
+
+## 12. Third review (consumer, marketing, programmer): DONE 2026-12-08
+
+David picked groups 1–3 and 5 of the third review; group 4 (push reminders,
+landing page, store keywords, pricing, name check) waits for his decisions.
+
+- **Fixes.** Add item no longer defaults to the "Before You Leave" category
+  (new items were vanishing from Pack into the to-dos). The login icon is in
+  the offline cache. "Try it first" sits under the logo, above the sign-in
+  form. To-dos sort last in the Library. The Pack header only mentions buying
+  when something is left to buy.
+- **To-do timing.** Library items and trip entries carry `todo: 'early'`
+  (weeks before: book, arrange, hold the mail) or `'day'` (the day you go).
+  Older data is recognized by its category and the timing is guessed from the
+  name. The Overview card splits "Weeks before" / "Day you leave"; the last
+  sweep shows "Not done yet", "On the way out", "Still to pack". Trips 4–21
+  days away with early to-dos left get a nudge on the Trips screen. Editing a
+  to-do (in a trip or the Library) shows a "When" picker.
+- **Growth prompts.** After making a crew trip with adults who aren't in the
+  crew yet: "Pack together with Sam?" with a one-tap invite. "Enjoying
+  PackTogether?" is asked once, after a post-trip review or a finished last
+  sweep: Love it → share the app; Could be better → feedback form. Settings
+  has "Send feedback" too.
+- **Beta signals** (`telemetry.js`). Anonymous funnel events (trial start,
+  trial carried over, sign-up, trip created, invite sent/joined, all packed,
+  review done, enjoy yes/no), crash reports (message, stack, which tab) and
+  feedback text, written to `events`, `errors` and `feedback`. No user ids,
+  emails or list contents. The rules only accept those exact shapes and
+  nobody can read them from the app; read them in the Firebase console.
+  privacy.html must mention this before the App Store review.
+- **Update bar.** When a new version installs in the background, "A new
+  version of PackTogether is ready. Refresh" appears; the app also checks for
+  updates each time it comes back to the foreground.
+- **Tests.** Every test now asserts (PASS/FAIL, exit code) through
+  `tests/lib.js`. `tests/run-all.js` runs the suite and starts its own static
+  servers; `--emulator` adds the account tests. GitHub Actions runs everything,
+  emulator included, on each push. New: `beta-test.js`.
+- **Housekeeping.** `prefs.js` lists every localStorage key; signing out
+  forgets the person's game settings, dismissed tips and pending invite.
+  `trip.js` is split into `trip.js` (core + Overview), `pack.js`,
+  `itinerary.js` and `tripsheets.js`. The Firebase bundle drops the unused
+  sign-in popup code (520 KB → 409 KB raw; about 5 KB less over the wire).
+  Rules size-check trip entries, files and Library items.
+- **Bug found by the tests.** Delete account (last member of a crew) could leave
+  a fresh copy of the crew settings behind, people names included: the settings
+  listener saw the doc disappear and treated it as a brand-new crew. It now
+  stands down while the deletion runs.

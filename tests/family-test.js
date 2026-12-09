@@ -1,4 +1,5 @@
 const { chromium, devices } = require('playwright');
+const { ok, eq, done } = require('./lib');
 require('fs').mkdirSync(require('path').join(__dirname, 'out', 'tour'), { recursive: true });
 const SS = require('path').join(__dirname, 'out', 'fr-');
 (async () => {
@@ -47,10 +48,12 @@ const SS = require('path').join(__dirname, 'out', 'fr-');
   await p.locator('.chip-row[aria-label="Person"] .chip:has-text("Everyone")').click(); await p.waitForTimeout(300);
   await p.evaluate(() => scrollTo(0, 0));
   await p.screenshot({ path: SS + '3-pack.png' });
-  console.log('strip:', await p.locator('.gnome-strip').innerText());
+  const strip = await p.locator('.gnome-strip').innerText();
+  ok(/🥇 Leo 100%/.test(strip), 'race strip: Leo first at 100%');
   await p.locator('text=OVERVIEW').first().click(); await p.waitForTimeout(600);
   await p.locator('.gnome-card').screenshot({ path: SS + '4-board.png' });
-  console.log('board:', (await p.locator('.score-row').allInnerTexts()).map((t) => t.replace(/\n/g, ' ')));
+  const board = (await p.locator('.score-row').allInnerTexts()).map((t) => t.replace(/\n/g, ' '));
+  ok(board[0].includes('Leo') && board[0].includes('100%') && board.some((r) => r.includes('Max') && r.includes('shared jobs') && r.includes('+2')), 'scoreboard: ' + board.join(' | '));
   // kid mode burst
   await p.click('.gnome-card [aria-label="Game settings"]'); await p.waitForTimeout(400);
   await p.click('.sheet .check-line:has-text("Kid mode") input'); await p.waitForTimeout(300);
@@ -61,11 +64,11 @@ const SS = require('path').join(__dirname, 'out', 'fr-');
   await p.locator('.check.on').first().click(); await p.waitForTimeout(300);
   await p.locator('.check:not(.on)').first().click(); await p.waitForTimeout(450);
   await p.screenshot({ path: SS + '5-kid.png' });
-  console.log('celebrate:', await p.locator('.celebrate').count(), 'burst:', await p.locator('.burst').count());
+  ok(await p.locator('.celebrate').count() === 1 && await p.locator('.burst').count() > 0, 'kid mode celebrates');
   await p.waitForTimeout(3300);
   await p.goto('http://localhost:8124/#/settings'); await p.waitForTimeout(800);
-  console.log('medals:', (await p.locator('.medal-row').allInnerTexts()).map((t) => t.replace(/\n/g, ' ')));
+
   await p.locator('.card:has-text("Games")').first().screenshot({ path: SS + '6-settings.png' });
-  console.log('errors', errs);
   await b.close();
+  done(errs);
 })();

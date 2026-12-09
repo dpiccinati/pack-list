@@ -1,4 +1,5 @@
 const { chromium, devices } = require('playwright');
+const { ok, eq, done } = require('./lib');
 require('fs').mkdirSync(require('path').join(__dirname, 'out', 'tour'), { recursive: true });
 const SS = require('path').join(__dirname, 'out', 'addr-');
 (async () => {
@@ -25,12 +26,13 @@ const SS = require('path').join(__dirname, 'out', 'addr-');
   await p.click('.menu-item:has-text("Apple Maps")'); await p.waitForTimeout(200);
   await p.click('.addr-link'); await p.waitForTimeout(400);
   await p.click('.menu-item:has-text("Google Maps")'); await p.waitForTimeout(200);
-  console.log('opened:', await p.evaluate(() => window.__opened));
+  const opened = await p.evaluate(() => window.__opened);
+  ok(opened.length === 2 && opened[0].startsWith('https://maps.apple.com/?daddr=1234%20Pine') && opened[1].startsWith('https://www.google.com/maps/dir/'), 'directions open Apple and Google Maps');
   // edit trip with label
   await p.click('[aria-label="Trip options"]'); await p.click('text=Edit trip details'); await p.waitForTimeout(400);
   await p.fill('.sheet input[placeholder="e.g. Cabin, Trailhead"]', 'Cabin');
   await p.click('.sheet button:text-is("Save")'); await p.waitForTimeout(600);
-  console.log('labels:', await p.locator('.addr-row .field-label').allTextContents());
-  console.log('errors', errs);
+  eq(await p.locator('.addr-row .field-label').allTextContents(), ['Cabin'], 'address label');
   await b.close();
+  done(errs);
 })();

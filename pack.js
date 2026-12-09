@@ -1,0 +1,403 @@
+// The Pack tab: rows, filters, quick add, editing entries and bags.
+import {
+  S, ctx, render, emptyTrip, h, lc, toast, friendlyError, copyText, people, kindOf, KINDS, kindInput, isPet, humans, catIndex, personIndex, myName, initials,
+  btn, iconBtn, field, selectEl, textInput, textArea, chipRow, filterChips, chipPicker, segmented, openSheet, menuSheet, ring, shareLink, inviteUrl,
+  todayStr, addDays, daysBetween, fmtDay, fmtRange, fmtTime, fmtWhen, countdown, uid, bar, fab,
+  TODO_CAT, isTodo, todoWhen, WHEN_OPTS, packCategories,
+} from './ui.js';
+import { icon, categoryIcon, catColor, tripTheme, typeTheme, bookingType, BOOKING_TYPES, BAG_ICONS, bagIcon } from './icons.js';
+import { getForecast, geocode, wxInfo } from './weather.js';
+import { track } from './telemetry.js';
+import { enjoyPrompt } from './feedback.js';
+import { categoriesSheet } from './categories.js';
+import { STARTER_ITEMS } from './starter-data.js';
+import { gnomeCard, gnomeStrip, onCheck, claimButton, gameSheet } from './game.js';
+import { inviteText } from './install.js';
+
+import { bagIconFor, entry, ownedBag, packables, st, tp } from './trip.js';
+
+/* ---------- pack ---------- */
+// The Pack tab opens on "My list" (you + Shared) the first time a trip is
+// opened in this session; after that your chosen filter stays.
+const packOpened = new Set();
+function openOnMyList(trip) {
+  if (packOpened.has(trip.id) || !S.t.loaded.entries) return;
+  packOpened.add(trip.id);
+  const me = S.user?.name;
+  if (!S.f.people.length && me && (trip.travelers || []).includes(me)) S.f.people = [me, 'Shared'];
+}
+
+export function packTab(trip) {
+  openOnMyList(trip);
+  const f = S.f;
+  const all = packables();
+  const bags = trip.bags || [];
+  const bagName = (id) => bags.find((b) => b.id === id)?.name;
+  const q = lc(f.q);
+  const match = (e, skip) =>
+    (skip === 'person' || !f.people.length || f.people.includes(e.person)) &&
+    (skip === 'category' || !f.cats.length || f.cats.includes(e.category)) &&
+    (skip === 'status' || f.status === 'all' || e.status === f.status) &&
+    (!q || lc(`${e.name} ${e.notes || ''} ${e.qty || ''}`).includes(q));
+  const shown = all.filter((e) => match(e));
+  const count = (pred, skip) => all.filter((e) => match(e, skip) && pred(e)).length;
+  // The header counts the list you're looking at (your list, or everyone's).
+  const viewed = f.people.length ? all.filter((e) => f.people.includes(e.person)) : all;
+  const packed = viewed.filter((e) => e.status === 'packed').length;
+  const toBuy = viewed.filter((e) => e.status === 'buy').length;
+  const mineOnly = f.people.filter((p) => p !== 'Shared');
+  const whose = !f.people.length ? '' : mineOnly.length === 1 && mineOnly[0] === myName() ? ' · your list' : mineOnly.length === 1 ? ` · ${mineOnly[0]}` : '';
+
+  const personOpts = [...new Set([...all.map((e) => e.person), ...(trip.travelers || [])])].sort((a, b) => personIndex(a) - personIndex(b) || a.localeCompare(b));
+  const catOpts = [...new Set(all.map((e) => e.category))].sort((a, b) => catIndex(a) - catIndex(b) || a.localeCompare(b));
+
+  const NOBAG = 'No bag yet';
+  const keyOf = (e) => (f.group === 'person' ? e.person : f.group === 'bag' ? bagName(e.bagId) || NOBAG : e.category || 'Other');
+  const order = (k) => (f.group === 'person' ? personIndex(k) : f.group === 'bag' ? (k === NOBAG ? 999 : bags.findIndex((b) => b.name === k)) : catIndex(k));
+  const groups = new Map();
+  for (const e of shown) { const k = keyOf(e); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
+  const names = [...groups.keys()].sort((a, b) => order(a) - order(b) || a.localeCompare(b));
+  const rank = { buy: 0, pack: 1, packed: 2 };
+
+  // Same item for several people (e.g. "Lift tickets" x4) shows as one row
+  // with a check chip per person, unless the list is grouped by person or
+  // narrowed to one person.
+  const merge = f.group !== 'person' && f.people.length !== 1;
+  const rowsFor = (list) => {
+    if (!merge) return list.map((e) => entryRow(trip, e, bagName));
+    const clusters = new Map();
+    for (const e of list) { const k = lc(e.name) + '|' + e.category; if (!clusters.has(k)) clusters.set(k, []); clusters.get(k).push(e); }
+    const st8 = (es) => (es.every((e) => e.status === 'packed') ? 'packed' : es.some((e) => e.status === 'buy') ? 'buy' : 'pack');
+    return [...clusters.values()]
+      .sort((a, b) => rank[st8(a)] - rank[st8(b)] || a[0].name.localeCompare(b[0].name))
+      .map((es) => (es.length === 1 ? entryRow(trip, es[0], bagName) : mergedRow(trip, es.sort((a, b) => personIndex(a.person) - personIndex(b.person)), bagName)));
+  };
+  const activeFilters = (f.q ? 1 : 0) + (f.cats.length ? 1 : 0) + (f.status !== 'all' ? 1 : 0);
+
+  const groupBadge = (g) => {
+    if (f.group === 'person') return h('span', { class: 'avatar sm', text: g === 'Shared' ? '★' : initials(g) });
+    if (f.group === 'bag') return h('span', { class: 'cat-ic', style: '--c:var(--rust)' }, icon(g === NOBAG ? 'x' : bagIcon(bags.find((b) => b.name === g))));
+    return h('span', { class: 'cat-ic', style: `--c:${catColor(g)}` }, icon(categoryIcon(g)));
+  };
+
+  return {
+    top: () => [h('div', { class: 'pack-strip' },
+      ring(viewed.length ? packed / viewed.length : 0, 44, 5),
+      h('div', { class: 'pack-strip-text' }, h('strong', { text: `${packed} of ${viewed.length} packed${whose}` }),
+        toBuy ? h('span', { class: 'muted', text: `${toBuy} still to buy` }) : null)), gnomeStrip(trip)],
+    bottom: () => [
+      h('div', { class: 'pack-filter-row' },
+        filterChips('Person', 'Everyone', personOpts.map((p) => [p, p, count((e) => e.person === p, 'person')]), f.people, (v) => { f.people = v; }),
+        h('button', { type: 'button', class: 'chip filter-btn' + (activeFilters ? ' on' : ''), onclick: () => packFilterSheet(trip, catOpts, () => all.filter((e) => match(e))) },
+          icon('filter'), activeFilters ? `Filter · ${activeFilters}` : 'Filter')),
+      !S.t.loaded.entries ? h('p', { class: 'empty', text: 'Loading…' })
+        : !shown.length ? h('p', { class: 'empty', text: all.length ? 'Nothing matches these filters.' : 'No items yet. Tap + to add some.' })
+        : names.map((g) => {
+          const list = groups.get(g).sort((a, b) => rank[a.status] - rank[b.status] || a.name.localeCompare(b.name) || personIndex(a.person) - personIndex(b.person));
+          const done = list.filter((e) => e.status === 'packed').length;
+          return h('section', { class: 'group' },
+            h('h3', { class: 'group-head' }, groupBadge(g), h('span', { class: 'group-name', text: g }), h('span', { class: 'group-count', text: `${done}/${list.length}` }),
+              iconBtn('plus', `Add to ${g}`, () => quickAddSheet(trip, f.group, g, g === NOBAG ? null : bags.find((b) => b.name === g)?.id || null, groups.get(g)), 'small add-here')),
+            h('div', { class: 'list' }, rowsFor(list)));
+        }),
+      fab('Add item', () => addEntrySheet(trip)),
+    ],
+  };
+}
+
+// Everything but the person chips lives here: search, categories, status,
+// grouping, bags and the bulk actions. Changes apply live behind the sheet.
+function packFilterSheet(trip, catOpts, shownNow) {
+  const f = S.f;
+  const search = h('input', { class: 'search', type: 'search', placeholder: 'Search this trip', value: f.q, autocomplete: 'off',
+    oninput: (e) => { S.f.q = e.target.value; render(); } });
+  const cats = chipPicker(catOpts, f.cats, () => { S.f.cats = cats.getValue(); render(); }, categoryIcon);
+  const status = segmented([['all', 'All'], ['pack', 'To pack'], ['buy', 'To buy'], ['packed', 'Packed']], f.status, (v) => { S.f.status = v; render(); });
+  const group = segmented([['category', 'Category'], ['person', 'Person'], ['bag', 'Bag']], f.group, (v) => { S.f.group = v; render(); });
+  const clear = () => {
+    Object.assign(S.f, { q: '', cats: [], status: 'all' });
+    close();
+    render();
+  };
+  const close = openSheet('Filter', [
+    h('div', { class: 'search-wrap in-sheet' }, icon('search', 'search-ic'), search),
+    field('Categories', catOpts.length ? cats : h('p', { class: 'hint', text: 'No items yet.' })),
+    field('Show', status),
+    field('Group by', group),
+    h('div', { class: 'btn-row' },
+      btn('Manage bags', () => { close(); bagsSheet(trip); }, 'small', 'bag'),
+      btn('Actions for shown items', () => { close(); bulkMenu(trip, shownNow()); }, 'small', 'more')),
+  ], [btn('Clear filters', clear), btn('Done', () => close(), 'primary')]);
+}
+
+// Pack or unpack one entry (also from the per-person chips on merged rows).
+export function setPacked(trip, e, on) {
+  const path = `${tp('entries')}/${e.id}`;
+  if (!on) { st().update(path, { status: 'pack', checkedBy: null, checkedAt: null }); onCheck(trip, false, e); return; }
+  const patch = { status: 'packed', checkedBy: myName(), checkedAt: Date.now() };
+  // Checked-off items for someone with their own bag go into that bag.
+  const own = !e.bagId && ownedBag(trip.bags, e.person);
+  if (own) patch.bagId = own.id;
+  st().update(path, patch);
+  onCheck(trip, true, e);
+}
+
+// One row for the same item across several people: the box packs/unpacks
+// everyone at once, each chip packs one person's entry.
+function mergedRow(trip, es, bagName) {
+  const allPacked = es.every((e) => e.status === 'packed');
+  const done = es.filter((e) => e.status === 'packed').length;
+  const first = es[0];
+  const sameQty = es.every((e) => (e.qty || '') === (first.qty || '')) ? first.qty : '';
+  const bagsUsed = [...new Set(es.map((e) => bagName(e.bagId)).filter(Boolean))];
+  const meta = [S.f.group !== 'bag' && bagsUsed.length === 1 ? '▸ ' + bagsUsed[0] : null, es.every((e) => e.notes === first.notes) ? first.notes : null].filter(Boolean).join(' · ');
+  const buys = es.filter((e) => e.status === 'buy');
+  const toggleAll = () => es.filter((e) => (e.status === 'packed') === allPacked).forEach((e) => setPacked(trip, e, !allPacked));
+  const pickToEdit = () => menuSheet(first.name, es.map((e) => [`${e.person}${e.status === 'packed' ? ' · packed' : e.status === 'buy' ? ' · to buy' : ''}`, () => editEntrySheet(trip, e), false, 'edit']));
+  return h('div', { class: 'item merged' + (allPacked ? ' packed' : '') },
+    h('button', { type: 'button', class: 'check' + (allPacked ? ' on' : ''), role: 'checkbox', 'aria-checked': String(allPacked), 'aria-label': `${first.name} for everyone (${done} of ${es.length} packed)`, onclick: toggleAll },
+      h('span', { class: 'box' }, allPacked ? icon('check') : null)),
+    h('div', { class: 'item-main' },
+      h('button', { type: 'button', class: 'item-name-btn', onclick: pickToEdit },
+        h('span', { class: 'item-name' }, first.name, sameQty ? h('span', { class: 'qty', text: sameQty }) : null),
+        meta ? h('span', { class: 'meta', text: meta }) : null),
+      h('div', { class: 'pchips' }, es.map((e) => {
+        const on = e.status === 'packed';
+        return h('button', { type: 'button', class: 'pchip' + (on ? ' on' : '') + (e.status === 'buy' ? ' buy' : ''), 'aria-pressed': String(on),
+          'aria-label': `${first.name} for ${e.person}${on ? ', packed' : ''}`, title: on && e.checkedBy ? 'packed by ' + e.checkedBy : '', onclick: () => setPacked(trip, e, !on) },
+          on ? icon('check') : null, e.person);
+      }))),
+    es.map((e) => claimButton(trip, e)),
+    buys.length ? h('button', { type: 'button', class: 'buy-pill', title: 'Mark as bought', onclick: () => buys.forEach((e) => st().update(`${tp('entries')}/${e.id}`, { status: 'pack' })) }, 'To buy') : null);
+}
+
+// Single-choice chip row.
+function choiceChips(options, value) {
+  let cur = value;
+  const wrap = h('div', { class: 'chip-row wrap' });
+  const draw = () => wrap.replaceChildren(...options.map(([v, label]) =>
+    h('button', { type: 'button', class: 'chip' + (cur === v ? ' on' : ''), onclick: () => { cur = v; draw(); } }, label)));
+  draw();
+  wrap.getValue = () => cur;
+  return wrap;
+}
+
+// Fast add straight into one section: only a name, plus whichever detail the
+// section doesn't already decide. Enter adds and keeps the keyboard up.
+export function quickAddSheet(trip, kind, label, bagId, sectionEntries) {
+  const travelers = trip.travelers || [];
+  const name = textInput('', 'Item name');
+  name.setAttribute('enterkeyhint', 'done');
+  const added = h('div', { class: 'qa-added' });
+  let whoPick = null;
+  if (kind !== 'person') {
+    const perPerson = sectionEntries.filter((e) => e.person !== 'Shared').length;
+    const guess = S.f.people.length === 1 ? S.f.people[0] : perPerson > sectionEntries.length / 2 && travelers.length > 1 ? '__each' : 'Shared';
+    whoPick = choiceChips([['Shared', 'Shared'], ...(travelers.length > 1 ? [['__each', 'Each traveler']] : []), ...travelers.map((p) => [p, p])], guess);
+  }
+  let catSel = null;
+  if (kind !== 'category') {
+    const counts = {};
+    sectionEntries.forEach((e) => { counts[e.category] = (counts[e.category] || 0) + 1; });
+    const common = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
+    catSel = selectEl(categoryOptions(), S.f.cats.length === 1 ? S.f.cats[0] : common || packCategories()[0] || 'Other');
+  }
+  const add = () => {
+    const n = name.value.trim();
+    if (!n) { name.focus(); return; }
+    const category = kind === 'category' ? label : catSel.value;
+    const who = kind === 'person' ? label : whoPick.getValue();
+    const persons = who === '__each' ? humans(travelers) : [who];
+    st().addMany(tp('entries'), persons.map((p) => entry({ name: n, category }, p, kind === 'bag' ? bagId : null)));
+    added.prepend(h('span', { class: 'qa-chip' }, icon('check'), n));
+    name.value = '';
+    name.focus();
+  };
+  name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+  const close = openSheet(`Add to ${label}`, [
+    h('div', { class: 'add-line tight' }, name, btn('Add', add, 'primary', 'plus')),
+    whoPick ? field('For', whoPick) : null,
+    catSel ? field('Category', catSel) : null,
+    added,
+  ], [btn('Done', () => close())]);
+  setTimeout(() => name.focus(), 250);
+}
+
+export function entryRow(trip, e, bagName) {
+  const path = `${tp('entries')}/${e.id}`;
+  const isPacked = e.status === 'packed';
+  const g = S.f.group;
+  const solo = S.f.people.filter((p) => p !== 'Shared');
+  const meta = [
+    g === 'person' ? e.category : solo.length === 1 && e.person === solo[0] ? null : e.person,
+    g !== 'bag' && bagName(e.bagId) ? '▸ ' + bagName(e.bagId) : null,
+    e.notes,
+    isPacked && e.checkedBy ? 'packed by ' + e.checkedBy : null,
+  ].filter(Boolean).join(' · ');
+  const toggle = () => setPacked(trip, e, !isPacked);
+  return h('div', { class: 'item' + (isPacked ? ' packed' : '') },
+    h('button', { type: 'button', class: 'check' + (isPacked ? ' on' : ''), role: 'checkbox', 'aria-checked': String(isPacked), 'aria-label': `${e.name} for ${e.person}`, onclick: toggle },
+      h('span', { class: 'box' }, isPacked ? icon('check') : null)),
+    h('button', { type: 'button', class: 'item-main', onclick: () => editEntrySheet(trip, e) },
+      h('span', { class: 'item-name' }, e.name, e.qty ? h('span', { class: 'qty', text: e.qty }) : null),
+      meta ? h('span', { class: 'meta', text: meta }) : null),
+    claimButton(trip, e),
+    e.status === 'buy' ? h('button', { type: 'button', class: 'buy-pill', title: 'Mark as bought', onclick: () => st().update(path, { status: 'pack' }) }, 'To buy') : null);
+}
+
+function personOptions(trip, { includeEach } = {}) {
+  const names = [...new Set([...(trip.travelers || []), ...people().map((p) => p.name)])];
+  return [...(includeEach ? [['__each', 'Each traveler (one per person)']] : []), ['Shared', 'Shared'], ...names.map((n) => [n, n])];
+}
+const categoryOptions = (extra) => [...new Set([...(S.settings.categories || []), ...(extra ? [extra] : [])])].map((c) => [c, c]);
+const bagOptions = (trip) => [['', 'No bag'], ...(trip.bags || []).map((b) => [b.id, b.name])];
+
+function addEntrySheet(trip) {
+  const name = textInput('', 'Item name');
+  const cat = selectEl(categoryOptions(), S.f.cats.length === 1 ? S.f.cats[0] : (packCategories()[0] || 'Other'));
+  const person = selectEl(personOptions(trip, { includeEach: true }), S.f.people.length === 1 ? S.f.people[0] : 'Shared');
+  const bag = selectEl(bagOptions(trip), '');
+  const qty = textInput('', 'e.g. 2');
+  const notes = textInput('', 'Optional');
+  const status = segmented([['pack', 'To pack'], ['buy', 'To buy']], 'pack');
+  const toLib = h('input', { type: 'checkbox' });
+  const save = (again) => {
+    const n = name.value.trim();
+    if (!n) { toast('Enter an item name.'); name.focus(); return; }
+    const base = { name: n, category: cat.value, qty: qty.value.trim(), notes: notes.value.trim() };
+    const persons = person.value === '__each' ? humans(trip.travelers) : [person.value];
+    st().addMany(tp('entries'), persons.map((p) => ({ ...entry(base, p, bag.value || null), status: status.getValue() })));
+    if (toLib.checked) {
+      const who = person.value === '__each' ? 'each' : person.value === 'Shared' ? 'shared' : person.value;
+      st().add('items', { ...base, who, tripTypes: trip.tripTypes || [] });
+    }
+    toast(`Added ${n}`);
+    if (again) { name.value = ''; qty.value = ''; notes.value = ''; name.focus(); } else close();
+  };
+  const close = openSheet('Add item', [
+    field('Item', name),
+    h('div', { class: 'two' }, field('Category', cat), field('For', person)),
+    h('div', { class: 'two' }, field('Quantity', qty), field('Bag', bag)),
+    field('Notes', notes), field('Status', status),
+    h('label', { class: 'check-line' }, toLib, h('span', { text: `Also save to Library for ${(trip.tripTypes || []).join(', ') || 'this trip type'}` })),
+  ], [btn('Add & next', () => save(true)), btn('Add', () => save(false), 'primary')]);
+  setTimeout(() => name.focus(), 250);
+}
+
+// "When" picker shown only while the category is the to-do one. value() is
+// the todo field to save: 'early', 'day' or null for a packing item.
+export function whenField(catSelect, initial) {
+  const seg = segmented(WHEN_OPTS, initial);
+  const el = field('When', seg, 'Weeks before shows up as a nudge while there’s time to book. Day you leave is in the last sweep.');
+  const sync = () => { el.style.display = lc(catSelect.value) === lc(TODO_CAT) ? '' : 'none'; };
+  catSelect.addEventListener('change', sync);
+  sync();
+  return { el, value: () => (lc(catSelect.value) === lc(TODO_CAT) ? seg.getValue() : null) };
+}
+
+function editEntrySheet(trip, e) {
+  const path = `${tp('entries')}/${e.id}`;
+  const name = textInput(e.name);
+  const cat = selectEl(categoryOptions(e.category), e.category);
+  const opts = personOptions(trip);
+  if (!opts.some(([v]) => v === e.person)) opts.push([e.person, e.person]);
+  const person = selectEl(opts, e.person);
+  const bag = selectEl(bagOptions(trip), e.bagId || '');
+  const qty = textInput(e.qty, 'e.g. 2');
+  const notes = textInput(e.notes, 'Optional');
+  const status = segmented([['pack', 'To pack'], ['buy', 'To buy'], ['packed', 'Packed']], e.status);
+  const when = whenField(cat, isTodo(e) ? todoWhen(e) : 'day');
+  const save = () => {
+    const s = status.getValue();
+    const data = { name: name.value.trim() || e.name, category: cat.value, person: person.value, bagId: bag.value || null, qty: qty.value.trim(), notes: notes.value.trim(), status: s, todo: when.value() };
+    if (s === 'packed' && e.status !== 'packed') Object.assign(data, { checkedBy: myName(), checkedAt: Date.now() });
+    if (s !== 'packed') Object.assign(data, { checkedBy: null, checkedAt: null });
+    st().update(path, data);
+    close();
+  };
+  const del = () => { st().remove(path); close(); toast(`Removed ${e.name}`); };
+  const close = openSheet('Edit item', [
+    field('Item', name),
+    h('div', { class: 'two' }, field('Category', cat), field('For', person)),
+    when.el,
+    h('div', { class: 'two' }, field('Quantity', qty), field('Bag', bag)),
+    field('Notes', notes), field('Status', status),
+    e.checkedBy && e.status === 'packed' ? h('p', { class: 'hint', text: `Packed by ${e.checkedBy}` }) : null,
+  ], [btn('Delete', del, 'danger'), btn('Save', save, 'primary')]);
+}
+
+function bulkMenu(trip, shown) {
+  if (!shown.length) { toast('No items shown.'); return; }
+  const ups = (data) => st().updateMany(tp('entries'), shown.map((e) => ({ id: e.id, data })));
+  menuSheet(`${shown.length} items shown`, [
+    ['Move shown items to a bag…', () => chooseBag(trip, (bagId) => { ups({ bagId }); toast('Moved'); }), false, 'bag'],
+    ['Mark shown items packed', () => ups({ status: 'packed', checkedBy: myName(), checkedAt: Date.now() }), false, 'check'],
+    ['Mark shown items not packed', () => ups({ status: 'pack', checkedBy: null, checkedAt: null }), false, 'list'],
+    ['Delete shown items', () => {
+      if (!confirm(`Delete these ${shown.length} items from this trip?`)) return;
+      st().removeMany(tp('entries'), shown.map((e) => e.id));
+    }, true, 'trash'],
+  ]);
+}
+
+function chooseBag(trip, cb) {
+  const bags = trip.bags || [];
+  if (!bags.length) { toast('Add a bag first.'); bagsSheet(trip); return; }
+  menuSheet('Move to bag', [...bags.map((b) => [b.name, () => cb(b.id), false, bagIcon(b)]), ['No bag', () => cb(null), false, 'x']]);
+}
+
+function pickBagIcon(bag, onPick) {
+  const current = bagIcon(bag);
+  let close;
+  const grid = h('div', { class: 'icon-grid' }, BAG_ICONS.map(([k, label]) =>
+    h('button', { type: 'button', class: 'icon-choice' + (k === current ? ' on' : ''), 'aria-label': label, onclick: () => { close(); onPick(k); } },
+      h('span', { class: 'cat-ic lg', style: '--c:var(--rust)' }, icon(k)), h('span', { text: label }))));
+  close = openSheet(`Icon for ${bag.name}`, grid);
+}
+
+export function bagsSheet(trip) {
+  const bags = [...(trip.bags || [])];
+  const save = () => st().update(`trips/${trip.id}`, { bags });
+  const list = h('div', { class: 'bag-list' });
+  const sugg = h('div', { class: 'chip-row wrap' });
+  const draw = () => {
+    list.replaceChildren(...(bags.length ? bags.map((b, i) => h('div', { class: 'bag-row' },
+      h('button', { type: 'button', class: 'cat-ic lg bag-ic-btn', style: '--c:var(--rust)', 'aria-label': `Change icon for ${b.name}`, title: 'Change icon',
+        onclick: () => pickBagIcon(b, (ic) => { b.icon = ic; save(); draw(); }) }, icon(bagIcon(b))),
+      h('div', { class: 'bag-fields' },
+        h('input', { type: 'text', value: b.name, 'aria-label': 'Bag name', onchange: (ev) => { b.name = ev.target.value.trim() || b.name; save(); draw(); } }),
+        (() => {
+          const sel = selectEl([['', 'Not assigned to anyone'], ...(trip.travelers || []).map((p) => [p, `Belongs to ${p}`])], b.owner || '');
+          sel.setAttribute('aria-label', `Who ${b.name} belongs to`);
+          sel.addEventListener('change', () => {
+            const prev = bags.find((x) => x !== b && x.owner === sel.value);
+            if (prev && sel.value) prev.owner = '';
+            b.owner = sel.value; save(); draw();
+            if (b.owner) toast(`${b.owner}\u2019s items go into ${b.name} when checked off`);
+          });
+          return sel;
+        })()),
+      h('span', { class: 'muted small', text: `${S.t.entries.filter((e) => e.bagId === b.id).length} items` }),
+      iconBtn('trash', 'Delete bag', () => {
+        if (!confirm(`Delete “${b.name}”? Its items stay on the list without a bag.`)) return;
+        const gone = S.t.entries.filter((e) => e.bagId === b.id);
+        if (gone.length) st().updateMany(tp('entries'), gone.map((e) => ({ id: e.id, data: { bagId: null } })));
+        bags.splice(i, 1); save(); draw();
+      }, 'small'))) : [h('p', { class: 'muted', text: 'No bags yet.' })]));
+    const ideas = ['Carry-on', 'Ski bag', 'Boot bags', 'Car bin', 'Cooler', ...(trip.travelers || []).map((t) => `${t}'s bag`)]
+      .filter((n) => !bags.some((b) => lc(b.name) === lc(n)));
+    sugg.replaceChildren(...ideas.map((n) => h('button', { type: 'button', class: 'chip', onclick: () => {
+      const owner = (trip.travelers || []).find((p) => lc(n) === lc(`${p}'s bag`)) || '';
+      bags.push({ id: uid(), name: n, owner, icon: owner ? bagIconFor(owner) : '' }); save(); draw();
+    } }, icon('plus'), n)));
+  };
+  const newName = textInput('', 'New bag name');
+  const add = () => { const n = newName.value.trim(); if (!n) return; bags.push({ id: uid(), name: n }); save(); newName.value = ''; draw(); };
+  newName.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') add(); });
+  draw();
+  openSheet('Bags', [
+    h('p', { class: 'hint', text: 'Bags show what goes where. Tap a bag’s icon to change it. Give a bag to a traveler and their items go into it as you check them off. You can also set an item’s bag when you edit it.' }),
+    list, h('div', { class: 'add-line' }, newName, btn('Add', add)),
+    h('span', { class: 'field-label', text: 'Quick add' }), sugg,
+  ]);
+}

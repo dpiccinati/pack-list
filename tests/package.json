@@ -4,5 +4,9 @@
   "description": "Browser tests for PackTogether (Playwright). See README.md.",
   "devDependencies": {
     "playwright": "^1.49.0"
+  },
+  "scripts": {
+    "test": "node run-all.js",
+    "test:all": "node run-all.js --emulator"
   }
 }

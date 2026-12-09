@@ -1,6 +1,7 @@
 // Pack tab (plan section 2): opens on "My list", person chips + Filter sheet,
 // one row per item with a check chip per person. Demo mode, no Firebase needed.
 const { chromium, devices } = require('playwright');
+const { ok, eq, done } = require('./lib');
 require('fs').mkdirSync(require('path').join(__dirname, 'out'), { recursive: true });
 const SS = require('path').join(__dirname, 'out', 'pk-');
 (async () => {
@@ -25,29 +26,30 @@ const SS = require('path').join(__dirname, 'out', 'pk-');
 
   const prow = p.locator('.chip-row[aria-label="Person"]');
   const onChips = async () => prow.locator('.chip.on').allInnerTexts();
-  console.log('opens on:', await onChips());
+  eq((await onChips()).map((t) => t.split('\n')[0]), ['Shared', 'Me'], 'opens on my list');
   const firstY = await p.locator('.group .item').first().evaluate((el) => el.getBoundingClientRect().top);
-  console.log('first item top:', Math.round(firstY), 'of', await p.evaluate(() => innerHeight), '(want top half)');
+  ok(firstY < (await p.evaluate(() => innerHeight)) / 2, 'first item in the top half (' + Math.round(firstY) + ')');
   await p.screenshot({ path: SS + '1-my-list.png' });
 
   // Everyone: duplicate rows merge into one row with a chip per person.
   await prow.locator('.chip:has-text("Everyone")').click(); await p.waitForTimeout(400);
   const merged = p.locator('.item.merged');
-  console.log('merged rows:', await merged.count());
+  ok(await merged.count() > 10, 'duplicate rows merge: ' + await merged.count());
   const row = merged.first();
   const name = await row.locator('.item-name').innerText();
-  console.log('first merged:', name.split('\n')[0], 'chips:', await row.locator('.pchip').allInnerTexts());
+  ok((await row.locator('.pchip').allInnerTexts()).length >= 2, 'merged row has a chip per person');
   const before = await p.locator('.pack-strip strong').innerText();
   await row.locator('.pchip').first().click(); await p.waitForTimeout(400);
   const same = p.locator('.item.merged', { has: p.locator(`.item-name:text-is("${name.split('\n')[0]}")`) }).first();
-  console.log('after one chip:', before, '->', await p.locator('.pack-strip strong').innerText(), 'on chips:', await same.locator('.pchip.on').count());
+  const n0 = parseInt(before, 10);
+  ok(parseInt(await p.locator('.pack-strip strong').innerText(), 10) === n0 + 1 && await same.locator('.pchip.on').count() === 1, 'one chip packs one person');
   await same.locator('.check').click(); await p.waitForTimeout(400);
-  console.log('after box (all):', await p.locator('.pack-strip strong').innerText(), 'row packed:', await same.evaluate((el) => el.classList.contains('packed')));
+  ok(parseInt(await p.locator('.pack-strip strong').innerText(), 10) === n0 + 2 && await same.evaluate((el) => el.classList.contains('packed')), 'box packs everyone on the row');
   await p.screenshot({ path: SS + '2-merged.png' });
 
   // One person chosen: normal rows again.
   await prow.locator('.chip:has-text("Sam")').click(); await p.waitForTimeout(400);
-  console.log('Sam only -> merged rows:', await p.locator('.item.merged').count());
+  eq(await p.locator('.item.merged').count(), 0, 'one person: no merged rows');
   await prow.locator('.chip:has-text("Everyone")').click(); await p.waitForTimeout(300);
 
   // Filter sheet: search, status, group by.
@@ -56,20 +58,21 @@ const SS = require('path').join(__dirname, 'out', 'pk-');
   await p.fill('.sheet input[type=search]', 'sock'); await p.waitForTimeout(300);
   await p.click('.sheet .segmented button:text-is("Packed")'); await p.waitForTimeout(300);
   await p.click('.sheet button:text-is("Done")'); await p.waitForTimeout(400);
-  console.log('filter button:', await p.locator('.filter-btn').innerText(), '| rows:', await p.locator('.group .item').count());
+  eq(await p.locator('.filter-btn').innerText(), 'Filter · 2', 'filter count');
   await p.click('.filter-btn'); await p.waitForTimeout(400);
   await p.click('.sheet button:text-is("Clear filters")'); await p.waitForTimeout(400);
-  console.log('after clear:', await p.locator('.filter-btn').innerText(), '| rows:', await p.locator('.group .item').count());
+  ok(await p.locator('.filter-btn').innerText() === 'Filter' && await p.locator('.group .item').count() > 20, 'clear filters');
   await p.click('.filter-btn'); await p.waitForTimeout(400);
   await p.click('.sheet .segmented button:text-is("Person")'); await p.waitForTimeout(300);
   await p.click('.sheet button:text-is("Done")'); await p.waitForTimeout(400);
-  console.log('grouped by person -> merged rows:', await p.locator('.item.merged').count(), 'groups:', (await p.locator('.group-name').allInnerTexts()).join(', '));
+  ok(await p.locator('.item.merged').count() === 0, 'group by person: no merged rows');
+  eq(await p.locator('.group-name').allInnerTexts(), ['SHARED', 'ME', 'SAM', 'MIA'], 'person groups');
 
   // Switching tabs keeps the chosen filter.
   await prow.locator('.chip:has-text("Mia")').click(); await p.waitForTimeout(300);
   await p.locator('.trip-tab:has-text("Overview")').click(); await p.waitForTimeout(400);
   await p.locator('.trip-tab:has-text("Pack")').click(); await p.waitForTimeout(400);
-  console.log('back on Pack:', await onChips());
-  console.log('errors', errs);
+  eq((await onChips()).map((t) => t.split('\n')[0]), ['Mia'], 'person filter kept across tabs');
   await b.close();
+  done(errs);
 })();

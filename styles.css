@@ -678,7 +678,7 @@ body.kid-mode .check { width: 58px; height: 58px; }
 .btn.danger.link { color: var(--danger); }
 
 /* Try it first */
-.try-first { text-align: center; margin: 4px 0 8px; }
+.try-first { text-align: center; margin: -4px 0 4px; }
 .try-first p { margin: 0 0 6px; color: var(--muted); font-size: 14px; }
 .banner.trial { align-items: center; background: color-mix(in srgb, var(--accent) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); }
 .banner.trial .ic { color: var(--accent); }
@@ -708,3 +708,16 @@ body.kid-mode .check { width: 58px; height: 58px; }
 .chip.wish { display: inline-flex; align-items: center; gap: 4px; padding-right: 4px; }
 .wish-x { border: 0; background: none; color: inherit; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; cursor: pointer; }
 .wish-x .ic { width: 14px; height: 14px; }
+.todo-when { font: 800 12px var(--head); letter-spacing: .1em; text-transform: uppercase; color: var(--rust); margin: 10px 0 6px; }
+.todo-when .muted { font: 500 13px var(--body, inherit); letter-spacing: 0; text-transform: none; }
+.banner.early { background: color-mix(in srgb, var(--slate, #4a6a8a) 10%, var(--card)); border-color: color-mix(in srgb, var(--slate, #4a6a8a) 35%, transparent); }
+.banner.early .ic { color: var(--slate, #4a6a8a); }
+
+/* New version ready */
+.update-bar { position: fixed; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 60; display: flex; align-items: center; gap: 10px; padding: 14px 16px; border: 0; border-radius: 14px; background: var(--forest); color: #fff; font-size: 15px; text-align: left; box-shadow: var(--shadow); cursor: pointer; }
+.update-bar span { flex: 1; }
+.update-bar .ic { width: 20px; height: 20px; }
+/* Enjoying PackTogether? */
+.enjoy { display: flex; gap: 14px; align-items: center; }
+.enjoy-ic { width: 40px; height: 40px; color: var(--rust); flex: none; }
+.enjoy p { margin: 0; }

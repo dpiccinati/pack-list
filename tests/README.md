@@ -1,13 +1,14 @@
 # PackTogether tests
 
 Browser tests that drive the app on an emulated iPhone 13 (Playwright + Chromium).
-Each script prints what it saw and ends with `errors []` when nothing broke.
-Screenshots go to `tests/out/` (not committed).
+Each test prints `PASS`/`FAIL` lines, ends with `ALL PASS` or `N FAILED`, and
+exits 1 on any failure. Screenshots go to `tests/out/` (not committed).
+GitHub Actions runs the whole suite on every push (`.github/workflows/tests.yml`).
 
 ## One-time setup (Windows, macOS or Linux)
 
-1. Install **Node.js** (LTS) and **Python 3** (or use any static file server).
-2. For the sharing tests only: install a **Java JDK** (21 is a safe choice; the
+1. Install **Node.js** (LTS).
+2. For the account tests only: install a **Java JDK** (21 is a safe choice; the
    Firebase emulator needs Java).
 3. In this `tests` folder:
    ```
@@ -15,13 +16,19 @@ Screenshots go to `tests/out/` (not committed).
    npx playwright install chromium
    ```
 
-## Every time
+## Run everything
 
-1. Serve the app from the repo root on port 8124 (leave it running):
-   ```
-   python -m http.server 8124
-   ```
-2. Run a test from the `tests` folder, e.g. `node guide-test.js`.
+From the `tests` folder:
+
+```
+node run-all.js              # demo-mode tests, no Firebase needed
+node run-all.js --emulator   # plus the account tests (start the emulator first, below)
+node run-all.js wx pack      # just the tests whose names contain "wx" or "pack"
+```
+
+`run-all.js` starts the two static servers it needs if they aren't running:
+8124 serves the app as is, 8125 serves it in demo mode (`node serve.js <root> <port> [demo]`).
+A single test also runs on its own, e.g. `node guide-test.js` (servers running).
 
 ### Demo-mode tests (no Firebase needed)
 
@@ -29,16 +36,19 @@ Screenshots go to `tests/out/` (not committed).
 |---|---|
 | `guide-test.js` | How-to guide card, ? button, Settings entry |
 | `install-test.js` | "Get the app" card and iPhone/Android steps |
-| `family-test.js` | Family race scoring, claims, kid mode, medals |
-| `gnome-test.js` | Packing gnome race and quips |
-| `addr-test.js`, `fix-test-b.js` | Tappable addresses / directions, chip filters |
+| `pack-test.js` | My list first, merged rows, filters, group by person |
+| `features-test.js` | Per-day quantities, calendar file, reminders, copy from a past trip |
+| `wx-test.js` | Weather packing tips: add once, dismiss |
+| `family-test.js` | Crew race scoring, claims, kid mode |
+| `gnome-test.js` | Packing gnome race and the victory sheet |
+| `addr-test.js`, `fix-test-b.js` | Tappable addresses / directions, chip filters, booking links |
 | `backup-test.js` | Backup export (download and share sheet) |
 | `caticon-test.js` | Category icon picker |
-| `sweep-test.js` | Before You Leave to-dos on the Overview, departure-day last sweep |
-| `review-test.js` | Post-trip review: wishes go into the Library, unused items leave the trip type |
+| `sweep-test.js` | Before You Leave to-dos (weeks before / day you leave), last sweep, early nudge |
+| `review-test.js` | Post-trip review, then "Enjoying PackTogether?" |
 | `store-shots.js` | Not a test: makes the App Store screenshots in `docs/store/` |
 
-### Sharing tests (Firebase emulator)
+### Account tests (Firebase emulator)
 
 These use fake accounts on a local emulator; they never touch the real database.
 
@@ -48,10 +58,16 @@ These use fake accounts on a local emulator; they never touch the real database.
    npx -y firebase-tools@13 emulators:start --only auth,firestore --project demo-pack
    ```
    `prepare-rules.js` copies `../../firestore.rules` and swaps the placeholder
-   emails for the test accounts. Rerun it (and restart the emulator) after
-   changing the rules: the emulator's hot reload was unreliable in testing.
-2. Before **each** run, reset and seed the data: `node emulator/seed.js`
-3. Run `node share-test.js` (family sharing, another family, privacy probes)
-   or `node justme-test.js` ("Just me" trips and the rules that protect them).
-   `delete-test.js` checks Delete account; `trial-test.js` checks "Try it first" and bringing the trial into a new account.
-   `tour.js` walks a brand-new user through every screen and screenshots it.
+   emails for the test accounts. Rerun it after changing the rules (restart the
+   emulator if the change doesn't show up).
+2. `node run-all.js --emulator` reseeds the data before each account test. To run
+   one by hand, seed first: `node emulator/seed.js`, then e.g. `node share-test.js`.
+
+| Test | Checks |
+|---|---|
+| `share-test.js` | Crew sharing, a trip shared with another crew, privacy probes |
+| `justme-test.js` | "Just me" trips and the rules that protect them |
+| `delete-test.js` | Delete account (last member vs. not) |
+| `trial-test.js` | "Try it first" and bringing the trial into a new account |
+| `beta-test.js` | Funnel events, error reports, feedback, invite prompt, rules size checks |
+| `tour.js` | Not a test: walks a new user through every screen and screenshots it |

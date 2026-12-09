@@ -1,4 +1,5 @@
 const { chromium, devices } = require('playwright');
+const { ok, eq, done } = require('./lib');
 require('fs').mkdirSync(require('path').join(__dirname, 'out', 'tour'), { recursive: true });
 const SS = require('path').join(__dirname, 'out', 'sh-');
 const CFG = 'export const firebaseConfig = { apiKey: "fake-key", authDomain: "demo-pack.firebaseapp.com", projectId: "demo-pack", emulator: "127.0.0.1" }; export const HOUSEHOLD_ID = "family";';
@@ -31,17 +32,17 @@ const texts = async (p, sel) => (await p.locator(sel).allTextContents()).map((s)
   const d = await user(b, 'David');
   await signup(d, 'David', 'david@test.com');
   await d.waitForSelector('.trip-card', { timeout: 20000 });
-  log('David trips:', await texts(d, '.trip-card .hero-name'));
+  eq(await texts(d, '.trip-card .hero-name'), ['JMT'], 'legacy email claims the original crew and its trip');
   await d.click('.trip-card'); await d.waitForTimeout(800);
   await d.click('.trip-tab:has-text("Pack")'); await d.waitForTimeout(800);
-  log('David JMT items:', await d.locator('.item').count());
+  eq(await d.locator('.item').count(), 5, 'trip entries migrate');
   await d.screenshot({ path: SS + '1-david.png' });
 
   // 2. Regan: legacy email -> same family
   const r = await user(b, 'Regan');
   await signup(r, 'Regan', 'regan@test.com');
   await r.waitForSelector('.trip-card', { timeout: 20000 });
-  log('Regan trips:', await texts(r, '.trip-card .hero-name'));
+  eq(await texts(r, '.trip-card .hero-name'), ['JMT'], 'second legacy email joins the same crew');
 
   // 3. Kyle: new user -> family setup
   const k = await user(b, 'Kyle');
@@ -51,7 +52,7 @@ const texts = async (p, sel) => (await p.locator(sel).allTextContents()).map((s)
   await k.screenshot({ path: SS + '2-setup.png' });
   await k.click('button:has-text("Skip for now")');
   await k.waitForSelector('text=No trips yet', { timeout: 20000 });
-  log('Kyle sees trips:', await k.locator('.trip-card').count());
+  eq(await k.locator('.trip-card').count(), 0, 'a new user sees nothing of other crews');
   await k.waitForTimeout(1500); // starter Library loads on its own
   // Kyle adds wife Jen as a traveler
   await k.goto(URL0 + '#/settings'); await k.waitForTimeout(800);
@@ -61,7 +62,7 @@ const texts = async (p, sel) => (await p.locator(sel).allTextContents()).map((s)
   await d.click('[aria-label="Share trip"]'); await d.waitForTimeout(400);
   await d.click('text=Send invite link'); await d.waitForFunction(() => window.__shared, null, { timeout: 10000 });
   const tripLink = await d.evaluate(() => window.__shared);
-  log('trip link:', tripLink.replace(/^.*#/, '#'));
+  ok(/#\/join\/\w+$/.test(tripLink), 'trip invite link');
   await d.screenshot({ path: SS + '3-share.png' });
   await d.locator('.sheet [aria-label=Close]').last().click();
 
@@ -72,24 +73,25 @@ const texts = async (p, sel) => (await p.locator(sel).allTextContents()).map((s)
   if (await joinBtn.count()) {
     await k.click('.sheet .chip:text-is("Jen")');
     await joinBtn.click(); await k.waitForTimeout(1200);
-  } else log('!! no join sheet');
-  log('Kyle trips:', await texts(k, '.trip-card .hero-name'), 'url', k.url().replace(/^.*#/, '#'));
-  log('Kyle JMT items:', await k.locator('.item').count(), 'person chips:', (await k.locator('.chip-row >> nth=0').innerText()).replace(/\n/g, ' '));
+  } else ok(false, 'join sheet shown');
+  ok(k.url().endsWith('#/trip/jmt/pack'), 'Kyle lands on the shared trip');
+  const kChips = (await k.locator('.chip-row >> nth=0').innerText()).replace(/\n/g, ' ');
+  ok(await k.locator('.item').count() > 30 && kChips.includes('Kyle') && kChips.includes('Jen'), 'Kyle and Jen get their lists: ' + kChips);
   await k.screenshot({ path: SS + '5-kyle-pack.png' });
   await d.waitForTimeout(1500);
   await d.goto(URL0 + '#/trip/jmt/pack'); await d.waitForTimeout(1500);
-  log('David now sees chips:', (await d.locator('.chip-row >> nth=0').innerText()).replace(/\n/g, ' '));
-  log('David library count still:', await d.evaluate(() => 0));
+  const dChips = (await d.locator('.chip-row >> nth=0').innerText()).replace(/\n/g, ' ');
+  ok(dChips.includes('Kyle') && dChips.includes('Jen'), 'David sees the new people live: ' + dChips);
   // family race on the shared trip
   await d.click('[aria-label="Trip options"]'); await d.click('.menu-item:has-text("Game")'); await d.waitForTimeout(400);
   await d.click('.sheet .mode-opt:has-text("Crew race")'); await d.waitForTimeout(500);
   await d.locator('.sheet [aria-label=Close]').last().click(); await d.waitForTimeout(400);
   for (let i = 0; i < 3; i++) { await d.locator('.check:not(.on)').first().click(); await d.waitForTimeout(200); }
   await d.goto(URL0 + '#/trip/jmt'); await d.waitForTimeout(1200);
-  log('David team race:', (await d.locator('.team-race').innerText().catch(() => 'none')).replace(/\n/g, ' '));
+  ok(/Kyle’s crew/.test(await d.locator('.team-race').innerText().catch(() => '')), 'crew race shows both crews');
   await d.locator('.gnome-card').screenshot({ path: SS + '7-family-race.png' }).catch(() => {});
   await k.goto(URL0 + '#/trip/jmt'); await k.waitForTimeout(1500);
-  log('Kyle team race:', (await k.locator('.team-race').innerText().catch(() => 'none')).replace(/\n/g, ' '));
+  ok((await k.locator('.team-race').innerText().catch(() => '')).length > 0, 'Kyle sees the crew race');
 
   // 6. Kyle invites Jen into his family
   await k.goto(URL0 + '#/settings'); await k.waitForTimeout(800);
@@ -101,9 +103,9 @@ const texts = async (p, sel) => (await p.locator(sel).allTextContents()).map((s)
   await j.goto(famLink); await j.waitForTimeout(500);
   await signup(j, 'Jen', 'jen@test.com', famLink);
   await j.waitForSelector('.trip-card', { timeout: 20000 });
-  log('Jen trips:', await texts(j, '.trip-card .hero-name'));
+  eq(await texts(j, '.trip-card .hero-name'), ['JMT'], 'Jen joins Kyle’s crew and sees its trips');
   await j.goto(URL0 + '#/library'); await j.waitForTimeout(800);
-  log('Jen library eyebrow:', await j.locator('.eyebrow').first().textContent());
+  ok(/^\d{3} items$/.test(await j.locator('.eyebrow').first().textContent()), 'Jen shares the crew Library');
 
   // 7. Stranger: cannot see anything
   const x = await user(b, 'Stranger');
@@ -118,7 +120,7 @@ const texts = async (p, sel) => (await p.locator(sel).allTextContents()).map((s)
     }
     return out;
   });
-  log('Stranger (no family) probe:', probe);
+  ok(Object.values(probe).every((v) => v === 'permission-denied'), 'stranger can read nothing: ' + JSON.stringify(probe));
   // Kyle probes David's private data
   const probe2 = await k.evaluate(async () => {
     const F = await import('./vendor/firebase.js');
@@ -130,7 +132,7 @@ const texts = async (p, sel) => (await p.locator(sel).allTextContents()).map((s)
     try { await F.setDoc(F.doc(db, 'users/' + 'zzz'), { householdId: 'family' }); out.spoof = 'WROTE'; } catch (e) { out.spoof = e.code; }
     return out;
   });
-  log('Kyle probe:', probe2);
-  for (const p of [d, r, k, j, x]) if (p.errs.length) log(p.label, 'errors:', p.errs);
+  eq(probe2, { 'households/family/items/i1': 'permission-denied', 'households/family/meta/settings': 'permission-denied', 'trips/jmt': 'READ', spoof: 'permission-denied' }, 'other crew sees only the shared trip');
   await b.close();
-})().catch((e) => { console.error('FAIL', e.message); process.exit(1); });
+  done([d, r, k, j, x].map((p) => p.errs));
+})().catch((e) => { console.log('FAIL crashed: ' + e.message.split('\n')[0]); process.exit(1); });

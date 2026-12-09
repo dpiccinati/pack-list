@@ -1,4 +1,5 @@
 const { chromium, devices } = require('playwright');
+const { ok, eq, done } = require('./lib');
 require('fs').mkdirSync(require('path').join(__dirname, 'out', 'tour'), { recursive: true });
 const SS = require('path').join(__dirname, 'out', 'fx-');
 (async () => {
@@ -29,9 +30,9 @@ const SS = require('path').join(__dirname, 'out', 'fx-');
   await prow.locator('.chip').nth(2).click(); await p.waitForTimeout(200);
   // Categories are in the Filter sheet now.
   await p.click('.filter-btn'); await p.click('.sheet .chip:has-text("Toiletries")'); await p.click('.sheet button:text-is("Done")'); await p.waitForTimeout(300);
-  console.log('person chips:', (await prow.locator('.chip').allTextContents()).slice(0, 4));
-  console.log('filter button:', await p.locator('.filter-btn').innerText());
-  console.log('people shown:', [...new Set(await p.locator('.item .meta').allTextContents())].slice(0, 6));
+  ok((await prow.locator('.chip').allTextContents())[0] === 'Everyone', 'person chips start with Everyone');
+  eq(await p.locator('.filter-btn').innerText(), 'Filter · 1', 'category filter counted');
+  ok((await p.locator('.item .meta').allTextContents()).every((m) => m.startsWith('Shared')), 'Shared only after toggling the chips');
   await p.screenshot({ path: SS + '3-filters.png' });
   // plan with location
   await p.locator('text=ITINERARY').first().click(); await p.waitForTimeout(500);
@@ -41,7 +42,7 @@ const SS = require('path').join(__dirname, 'out', 'fx-');
   await p.click('.sheet button:text-is("Save")'); await p.waitForTimeout(600);
   await p.screenshot({ path: SS + '4-plan.png' });
   await p.click('.tl-row .addr-link'); await p.waitForTimeout(400);
-  console.log('plan addr sheet:', await p.locator('.sheet h2').last().innerText());
+  eq(await p.locator('.sheet h2').last().innerText(), 'Dinner', 'plan address opens directions');
   await p.click('.menu-item:has-text("Google Maps")'); await p.waitForTimeout(300);
   // booking
   await p.click('.itin-switch button:has-text("Reservations")'); await p.waitForTimeout(500);
@@ -52,11 +53,12 @@ const SS = require('path').join(__dirname, 'out', 'fx-');
   await p.locator('.sheet textarea').fill('Gate code 4411. Call 530-555-0199 or email host@example.com');
   await p.click('.sheet button:text-is("Save")'); await p.waitForTimeout(700);
   await p.screenshot({ path: SS + '5-bookings.png' });
-  console.log('card links:', await p.locator('.booking .contact-link').evaluateAll((a) => a.map((x) => x.getAttribute('href'))));
+  eq(await p.locator('.booking .contact-link').evaluateAll((a) => a.map((x) => x.getAttribute('href'))), ['tel:5305550142', 'mailto:frontdesk@example.com'], 'booking card links');
   await p.click('.booking .bk-title'); await p.waitForTimeout(500);
-  console.log('detail links:', await p.locator('.sheet a').evaluateAll((a) => a.map((x) => x.getAttribute('href'))));
+  const links = await p.locator('.sheet a').evaluateAll((a) => a.map((x) => x.getAttribute('href')));
+  ok(links.includes('tel:5305550199') && links.includes('mailto:host@example.com'), 'phone and email in notes become links');
   await p.screenshot({ path: SS + '6-detail.png' });
-  console.log('opened:', await p.evaluate(() => window.__opened));
-  console.log('errors', errs);
+  ok((await p.evaluate(() => window.__opened))[0]?.includes('10%20Main%20St'), 'plan directions opened');
   await b.close();
+  done(errs);
 })();

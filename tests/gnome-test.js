@@ -1,4 +1,5 @@
 const { chromium, devices } = require('playwright');
+const { ok, eq, done } = require('./lib');
 require('fs').mkdirSync(require('path').join(__dirname, 'out', 'tour'), { recursive: true });
 const SS = require('path').join(__dirname, 'out', 'gn-');
 (async () => {
@@ -30,12 +31,12 @@ const SS = require('path').join(__dirname, 'out', 'gn-');
   for (let i = 0; i < 8; i++) { await p.locator('.check:not(.on)').first().click(); await p.waitForTimeout(150); }
   await p.waitForTimeout(500);
   await p.screenshot({ path: SS + '3-pack.png' });
-  console.log('strip:', await p.locator('.gnome-strip').innerText());
+  ok(/Gnome \d+%/.test(await p.locator('.gnome-strip').innerText()), 'gnome race strip shows the gnome');
   await p.click('.filter-btn'); await p.click('.sheet button:has-text("Actions for shown items")'); await p.click('text=Mark shown items packed'); await p.waitForTimeout(1500);
   await p.screenshot({ path: SS + '4-victory.png' });
-  console.log('sheet:', await p.locator('.victory').innerText().catch(() => 'none'));
+  ok((await p.locator('.victory').innerText().catch(() => '')).includes('unlocked'), 'victory unlocks a gnome');
   await p.click('.sheet [aria-label="Close"]'); await p.waitForTimeout(400); await p.goto('http://localhost:8124/#/settings'); await p.waitForTimeout(800);
   await p.locator('.card:has-text("Games")').screenshot({ path: SS + '5-settings.png' });
-  console.log('errors', errs);
   await b.close();
+  done(errs);
 })();

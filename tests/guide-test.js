@@ -1,4 +1,5 @@
 const { chromium, devices } = require('playwright');
+const { ok, eq, done } = require('./lib');
 require('fs').mkdirSync(require('path').join(__dirname, 'out', 'tour'), { recursive: true });
 const SS = require('path').join(__dirname, 'out', 'gd-');
 (async () => {
@@ -12,23 +13,24 @@ const SS = require('path').join(__dirname, 'out', 'gd-');
   await p.goto('http://localhost:8124/'); await p.waitForTimeout(800);
   // New demo data: skip "Who travels with you?" (the starter Library loads on its own).
   await p.click('button:has-text("Skip for now")'); await p.waitForTimeout(800);
-  console.log('card (browser):', (await p.locator('.install-card strong').allInnerTexts()));
+  eq(await p.locator('.install-card strong').allInnerTexts(), ['Get the app'], 'browser shows Get the app first');
   await p.click('.install-card [aria-label=Hide]'); await p.waitForTimeout(300);
-  console.log('card after hiding install:', (await p.locator('.install-card strong').allInnerTexts()));
+  eq(await p.locator('.install-card strong').allInnerTexts(), ['New to PackTogether?'], 'then the guide card');
   await p.screenshot({ path: SS + '1-trips.png' });
   await p.click('.install-card button:has-text("Read the guide")'); await p.waitForTimeout(500);
-  console.log('sections:', await p.locator('.guide-sec summary').allInnerTexts());
+  eq(await p.locator('.guide-sec summary').allInnerTexts(), ['The big idea', 'Start a trip', 'Pack', 'Overview, Itinerary, Notes', 'Sharing', 'Games', 'Get the app on your phone'], 'guide sections');
   await p.screenshot({ path: SS + '2-guide.png' });
   await p.click('.guide-sec summary:has-text("Sharing")'); await p.waitForTimeout(300);
   await p.locator('.guide-sec:has-text("Sharing")').screenshot({ path: SS + '3-sharing.png' });
   await p.locator('.sheet [aria-label=Close]').last().click(); await p.waitForTimeout(300);
   await p.click('.install-card [aria-label=Hide]'); await p.waitForTimeout(300);
-  console.log('cards after hiding both:', await p.locator('.install-card').count());
+  eq(await p.locator('.install-card').count(), 0, 'cards after hiding both');
   await p.click('[aria-label="How to use PackTogether"]'); await p.waitForTimeout(400);
-  console.log('header ? opens:', await p.locator('.sheet h2').last().innerText());
+  eq(await p.locator('.sheet h2').last().innerText(), 'How to use PackTogether', 'header ? opens the guide');
   await p.locator('.sheet [aria-label=Close]').last().click(); await p.waitForTimeout(300);
   await p.goto('http://localhost:8124/#/settings'); await p.waitForTimeout(600);
   await p.click('.card button:has-text("How to use PackTogether")'); await p.waitForTimeout(400);
-  console.log('settings button opens:', await p.locator('.sheet h2').last().innerText());
-  console.log('errors', errs); await b.close();
+  eq(await p.locator('.sheet h2').last().innerText(), 'How to use PackTogether', 'Settings button opens the guide');
+  await b.close();
+  done(errs);
 })();

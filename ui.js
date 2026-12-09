@@ -98,7 +98,18 @@ export function kindInput(value = 'adult') {
   el.getValue = () => (sw.getValue() === 'pet' ? petType.value : sw.getValue());
   return el;
 }
-export const catIndex = (c) => { const i = (S.settings?.categories || []).indexOf(c); return i < 0 ? 999 : i; };
+export const catIndex = (c) => { if (lc(c) === lc(TODO_CAT)) return 1000; const i = (S.settings?.categories || []).indexOf(c); return i < 0 ? 999 : i; };
+
+// "Before You Leave" entries are to-dos (hold the mail, lock up), not things to
+// pack. New ones carry todo: 'early' (weeks before) or 'day' (the day you go);
+// older ones are recognized by their category and their timing is guessed.
+export const TODO_CAT = 'Before You Leave';
+export const isTodo = (e) => !!e?.todo || lc(e?.category) === lc(TODO_CAT);
+const EARLY = /^(book|arrange|hold|share|reserve|renew|order|schedule|buy|apply|request|confirm|print|check fire|find)/i;
+export const todoWhen = (e) => (e.todo === 'early' || e.todo === 'day' ? e.todo : EARLY.test(e.name || '') ? 'early' : 'day');
+export const WHEN_OPTS = [['early', 'Weeks before'], ['day', 'Day you leave']];
+// Categories for things you pack (the to-do category left out).
+export const packCategories = () => (S.settings?.categories || []).filter((c) => lc(c) !== lc(TODO_CAT));
 export const personIndex = (p) => {
   if (p === 'Shared') return -1;
   const i = people().findIndex((x) => x.name === p);

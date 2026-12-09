@@ -63,7 +63,9 @@ service cloud.firestore {
       // Library, templates and settings. ({sub} keeps this from matching the
       // family document itself, so only the rules above can change or delete it.)
       match /{sub}/{document=**} {
-        allow read, write: if familyAccess(h);
+        allow read, delete: if familyAccess(h);
+        allow create, update: if familyAccess(h) && (sub != 'items' || (
+          request.resource.data.name is string && request.resource.data.name.size() <= 200));
       }
     }
 
@@ -102,8 +104,36 @@ service cloud.firestore {
       // The checklist, plan, bookings, notes and files. ({sub} makes sure this
       // never matches the trip document itself.)
       match /{sub}/{document=**} {
-        allow read, write: if onTrip(tripDoc(t));
+        allow read, delete: if onTrip(tripDoc(t));
+        allow create, update: if onTrip(tripDoc(t)) && validTripDoc(sub, request.resource.data);
       }
+    }
+
+    // Size checks on what's written into a trip (Firestore's own cap is 1 MiB).
+    function validTripDoc(sub, d) {
+      return (sub != 'entries' || (d.name is string && d.name.size() <= 200
+                && (!('notes' in d) || d.notes is string && d.notes.size() <= 1000)))
+        && (sub != 'files' || (d.name is string && d.name.size() <= 300
+                && (!('thumb' in d) || d.thumb == null || (d.thumb is string && d.thumb.size() <= 80000))))
+        && (sub != 'fileData' || (d.data is string && d.data.size() <= 960000));
+    }
+
+    // Anonymous beta signals (telemetry.js). Anyone may add one small document;
+    // nobody can read, change or delete them from the app (only the console).
+    function shortStr(v, n) { return v is string && v.size() <= n; }
+    function stamp(d) { return shortStr(d.v, 20) && d.d is string && d.d.size() == 10; }
+    match /events/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['e', 'm', 'v', 'd']) && stamp(request.resource.data)
+        && request.resource.data.e in ['trial_start', 'trial_carry', 'signup', 'trip_create', 'invite_send', 'invite_join', 'packed_all', 'review_done', 'enjoy_yes', 'enjoy_no']
+        && request.resource.data.m in ['trial', 'account'];
+    }
+    match /errors/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['m', 's', 'p', 'v', 'd']) && stamp(request.resource.data)
+        && shortStr(request.resource.data.m, 300) && shortStr(request.resource.data.s, 1500) && shortStr(request.resource.data.p, 20);
+    }
+    match /feedback/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['t', 'r', 'v', 'd']) && stamp(request.resource.data)
+        && shortStr(request.resource.data.t, 2000) && request.resource.data.t.size() > 0 && shortStr(request.resource.data.r, 20);
     }
   }
 }

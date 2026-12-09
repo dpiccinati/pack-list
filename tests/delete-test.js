@@ -3,6 +3,7 @@
 // Jen deletes first (crew survives), then Kyle, the last member (crew goes).
 // Ann's shared trip must survive both.
 const { chromium, devices } = require('playwright');
+const { ok, eq, done } = require('./lib');
 const CFG = 'export const firebaseConfig = { apiKey: "fake-key", authDomain: "demo-pack.firebaseapp.com", projectId: "demo-pack", emulator: "127.0.0.1" }; export const HOUSEHOLD_ID = "family";';
 const URL0 = 'http://localhost:8124/';
 const DB = 'http://127.0.0.1:8080/v1/projects/demo-pack/databases/(default)/documents';
@@ -29,16 +30,20 @@ async function signup(p, name, email, url = URL0) {
 }
 async function skipWelcome(p) {
   await p.waitForSelector('text=Who travels with you?', { timeout: 20000 });
+  await p.waitForTimeout(1500); // the first settings sync redraws this screen
   await p.click('button:has-text("Skip for now")'); await p.waitForTimeout(1500);
 }
 async function newTrip(p, name, justMe) {
-  await p.goto(URL0 + '#/trips'); await p.waitForTimeout(600);
-  await p.evaluate(() => document.querySelectorAll('.sheet-backdrop').forEach((x) => x.remove()));
+  await p.goto(URL0 + '#/trips'); await p.waitForTimeout(1500);
+  // Close whatever popped up ("Now get the app" after joining by link, tips).
+  for (let i = 0; i < 3 && await p.locator('.sheet [aria-label=Close]').count(); i++) { await p.locator('.sheet [aria-label=Close]').last().click(); await p.waitForTimeout(400); }
   await p.click('header button:has-text("New trip")'); await p.waitForTimeout(400);
   await p.fill('.sheet input[placeholder="e.g. Tahoe ski week"]', name);
   if (justMe) await p.click('.sheet .segmented button:has-text("Just me")');
   await p.locator('.sheet .chip:text-is("Ski")').tap();
   await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(1500);
+  // A crew trip with people not in the crew yet offers an invite.
+  if (await p.locator('.sheet button:text-is("Not now")').count()) { await p.click('.sheet button:text-is("Not now")'); await p.waitForTimeout(300); }
   return p.url().match(/#\/trip\/([^/]+)/)[1];
 }
 async function deleteAccount(p, pw = 'secret123') {
@@ -55,6 +60,8 @@ async function deleteAccount(p, pw = 'secret123') {
   await p.waitForSelector('form.login', { timeout: 30000 });
   return { text, wrong };
 }
+// The signed-in user's id, from Firebase Auth's saved session in IndexedDB.
+const uidOf = (p) => p.evaluate(() => new Promise((res, rej) => { const r = indexedDB.open('firebaseLocalStorageDb'); r.onerror = rej; r.onsuccess = () => { const q = r.result.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').getAll(); q.onerror = rej; q.onsuccess = () => res(q.result.find((x) => String(x.fbase_key).startsWith('firebase:authUser:'))?.value?.uid); }; }));
 (async () => {
   const b = await chromium.launch();
   const k = await user(b, 'Kyle'); await signup(k, 'Kyle', 'kyle@test.com'); await skipWelcome(k);
@@ -76,36 +83,41 @@ async function deleteAccount(p, pw = 'secret123') {
   await k.goto(tripLink); await k.waitForTimeout(3000);
   const joinBtn = k.locator('.sheet button:text-is("Add to the list")');
   if (await joinBtn.count()) { await joinBtn.click(); await k.waitForTimeout(1200); } else log('!! no join sheet');
-  const kHid = (await admin(`users/${await k.evaluate(async () => (await import('./vendor/firebase.js')).getAuth().currentUser.uid)}`)).fields.householdId.stringValue;
-  const jUid = await j.evaluate(async () => (await import('./vendor/firebase.js')).getAuth().currentUser.uid);
+  const kHid = (await admin(`users/${await uidOf(k)}`)).fields.householdId.stringValue;
+  const jUid = await uidOf(j);
   const kUid = kHid;
   const households = async (id) => ((await admin(`trips/${id}`))?.fields.households.arrayValue.values || []).map((v) => v.stringValue);
-  log('before: Ann trip households has Kyle crew:', (await households(annTrip)).includes(kHid), '| crew items:', await count(`households/${kHid}/items`));
+  ok((await households(annTrip)).includes(kHid) && await count(`households/${kHid}/items`) > 100, 'setup: Kyle’s crew is on Ann’s trip and has a Library');
 
   const tryDelete = (p, path) => p.evaluate(async (path) => { const F = await import('./vendor/firebase.js'); try { await F.deleteDoc(F.doc(F.getFirestore(), path)); return 'DELETED'; } catch (e) { return e.code; } }, path);
-  log('Jen deletes the crew while Kyle is in it:', await tryDelete(j, `households/${kHid}`), '| Ann deletes Kyle profile:', await tryDelete(a, `users/${kUid}`));
+  eq([await tryDelete(j, `households/${kHid}`), await tryDelete(a, `users/${kUid}`)], ['permission-denied', 'permission-denied'], 'no deleting a shared crew or someone else’s profile');
   // 1. Jen deletes (Kyle stays)
   const jd = await deleteAccount(j);
-  log('Jen sheet says:', jd.text.split('\n').filter((l) => /crew|Just me|other crews/.test(l)));
-  log('wrong password toast:', jd.wrong);
-  log('after Jen: user doc', !!(await admin(`users/${jUid}`)), '| Jen solo trip', !!(await admin(`trips/${jenSolo}`)),
-    '| crew doc', !!(await admin(`households/${kHid}`)), '| members', Object.keys((await admin(`households/${kHid}`))?.fields.members.mapValue.fields || {}).length,
-    '| crew items', await count(`households/${kHid}/items`), '| crew trip', !!(await admin(`trips/${crewTrip}`)));
+  ok(jd.text.includes('You’re removed from the crew'), 'Jen is told the crew keeps its things');
+  eq(jd.wrong, 'That password isn’t right.', 'wrong password toast');
+  eq([!!(await admin(`users/${jUid}`)), !!(await admin(`trips/${jenSolo}`)), !!(await admin(`households/${kHid}`)),
+    Object.keys((await admin(`households/${kHid}`))?.fields.members.mapValue.fields || {}).length, await count(`households/${kHid}/items`) > 100, !!(await admin(`trips/${crewTrip}`))],
+    [false, false, true, 1, true, true], 'after Jen: profile and solo trip gone; crew, Library and crew trip kept');
   // Jen can't sign in any more
+  await j.waitForTimeout(1500); // sign-out finishes redrawing the login screen
   await j.click('.segmented button:text-is("Sign in")');
-  await j.fill('input[type=email]', 'jen@test.com'); await j.fill('input[type=password]', 'secret123'); await j.click('form button[type=submit]'); await j.waitForTimeout(1500);
-  log('Jen sign-in after delete: still on login =', await j.locator('form.login').count() === 1, '| message:', await j.locator('form.login .error, form.login [role=alert], form.login p').allTextContents());
+  for (let i = 0; i < 5; i++) { // the login form can redraw once more after sign-out
+    await j.fill('input[type=email]', 'jen@test.com'); await j.fill('input[type=password]', 'secret123'); await j.waitForTimeout(500);
+    if (await j.inputValue('input[type=email]') === 'jen@test.com') break;
+  }
+  await j.click('form button[type=submit]');
+  await j.waitForSelector('form.login .error:not(:empty)', { timeout: 10000 }).catch(() => {});
+  eq(await j.locator('form.login .error').allTextContents(), ['Email or password is incorrect.'], 'Jen can’t sign in after deleting');
 
   // 2. Kyle deletes (last member)
   const kd = await deleteAccount(k);
-  log('Kyle sheet says:', kd.text.split('\n').filter((l) => /crew|Just me|other crews/.test(l)));
-  log('after Kyle: user doc', !!(await admin(`users/${kUid}`)), '| crew doc', !!(await admin(`households/${kHid}`)),
-    '| crew items', await count(`households/${kHid}/items`), '| crew settings', await count(`households/${kHid}/meta`),
-    '| crew trip', !!(await admin(`trips/${crewTrip}`)), '| crew trip entries', await count(`trips/${crewTrip}/entries`),
-    '| solo trip', !!(await admin(`trips/${soloTrip}`)));
-  log('Ann trip survives:', !!(await admin(`trips/${annTrip}`)), '| households now:', (await households(annTrip)).length, '| Ann entries', await count(`trips/${annTrip}/entries`));
+  ok(kd.text.includes('You’re the last one in your crew'), 'Kyle is told the crew goes too');
+  eq([!!(await admin(`users/${kUid}`)), !!(await admin(`households/${kHid}`)), await count(`households/${kHid}/items`), await count(`households/${kHid}/meta`),
+    !!(await admin(`trips/${crewTrip}`)), await count(`trips/${crewTrip}/entries`), !!(await admin(`trips/${soloTrip}`))],
+    [false, false, 0, 0, false, 0, false], 'after Kyle: everything of his crew is gone');
+  ok(!!(await admin(`trips/${annTrip}`)) && (await households(annTrip)).length === 1 && await count(`trips/${annTrip}/entries`) > 0, 'Ann’s trip survives without Kyle’s crew');
   await a.goto(URL0 + '#/trips'); await a.waitForTimeout(1500);
-  log('Ann still sees:', await a.locator('.trip-card .hero-name').allTextContents());
-  log('errors', [k, j, a].map((p) => p.errs));
+  eq(await a.locator('.trip-card .hero-name').allTextContents(), ['Ann trip'], 'Ann still sees her trip');
   await b.close();
+  done([k, j, a].map((p) => p.errs));
 })();

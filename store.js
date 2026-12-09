@@ -4,16 +4,17 @@
 // Paths are relative, e.g. 'items', 'trips/abc/entries', 'meta/settings'.
 
 import { firebaseConfig } from './firebase-config.js';
+import { K, pref } from './prefs.js';
 
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 
 // "Try it first": with this flag set the app runs on this device only, even
 // when accounts are turned on, so people can look around before signing up.
-export const TRIAL_KEY = 'pack-list-try';
+export const TRIAL_KEY = K.trial;
 export const hasAccounts = !!(firebaseConfig && firebaseConfig.apiKey);
 
 export async function createStore() {
-  if (hasAccounts && !localStorage.getItem(TRIAL_KEY)) return createFirebaseStore(firebaseConfig);
+  if (hasAccounts && !pref.get(TRIAL_KEY)) return createFirebaseStore(firebaseConfig);
   const s = new LocalStore();
   s.trial = hasAccounts;
   return s;
@@ -23,7 +24,7 @@ export async function createStore() {
 class LocalStore {
   constructor() {
     this.mode = 'local';
-    this.key = 'travel-checklist-data-v1';
+    this.key = K.data;
     this.data = this._read();
     this.listeners = new Map();
     this.onError = () => {};
@@ -41,10 +42,10 @@ class LocalStore {
   _coll(p) { return (this.data[p] ||= {}); }
 
   onAuth(cb) {
-    queueMicrotask(() => cb({ name: localStorage.getItem('travel-checklist-name') || 'Me', email: null }));
+    queueMicrotask(() => cb({ name: pref.get(K.name) || 'Me', email: null }));
     return () => {};
   }
-  async setName(name) { localStorage.setItem('travel-checklist-name', name); }
+  async setName(name) { pref.set(K.name, name); }
   async signOut() {}
   // Demo mode is a single family on one device; sharing needs Firebase.
   hid = 'local';
@@ -97,7 +98,8 @@ async function createFirebaseStore(cfg) {
   // Firebase SDK (v10.14.1) bundled locally in vendor/firebase.js.
   const F = await import('./vendor/firebase.js');
   const app = F.initializeApp(cfg);
-  const auth = F.getAuth(app);
+  // initializeAuth (not getAuth) leaves out the popup/redirect sign-in code we don't use.
+  const auth = F.initializeAuth(app, { persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence] });
   let db;
   try {
     db = F.initializeFirestore(app, {

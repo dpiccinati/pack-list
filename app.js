@@ -1,11 +1,16 @@
-import { createStore, TRIAL_KEY } from './store.js';
+import { createStore } from './store.js';
+import { K, pref, forgetPerson } from './prefs.js';
+import { track, watchErrors } from './telemetry.js';
+import { feedbackSheet } from './feedback.js';
 import { STARTER_SETTINGS, STARTER_ITEMS } from './starter-data.js';
 import {
-  S, ctx, render, $, h, lc, toast, friendlyError, catIndex, byName, shareLink, inviteUrl, KINDS, kindInput, isPetKind,
+  S, ctx, render, $, h, lc, toast, friendlyError, catIndex, byName, isTodo, todoWhen, packCategories, shareLink, inviteUrl, KINDS, kindInput, isPetKind,
   btn, iconBtn, field, selectEl, textInput, chipRow, chipPicker, openSheet, menuSheet, bar, fab,
 } from './ui.js';
 import { icon, categoryIcon, catColor, typeTheme, TOPO, setCategoryIcons } from './icons.js';
-import { syncTrip, tripView, tripCard, newTripSheet, joinTripSheet, reminderBanners, reviewBanners } from './trip.js';
+import { syncTrip, tripView, tripCard, reminderBanners, reviewBanners } from './trip.js';
+import { newTripSheet, joinTripSheet } from './tripsheets.js';
+import { whenField } from './pack.js';
 import { categoriesSheet } from './categories.js';
 import { gameSettingsCard, gamesSummary } from './game.js';
 import { installCard, installSheet, afterJoinInstall, inviteText, isStandalone } from './install.js';
@@ -19,6 +24,9 @@ const WHO_SHORT = { each: 'Each', adults: 'Adults', kids: 'Kids', shared: 'Share
 const st = () => ctx.store;
 let unsubs = [];
 let settingsCreated = false;
+// True while Delete account runs: the settings doc disappearing then must not
+// look like a brand-new crew (that would write a fresh copy back).
+let deleting = false;
 
 /* ================= routing & rendering ================= */
 function route() {
@@ -72,7 +80,7 @@ function currentView() {
   if (r.view === 'join' && r.id) {
     history.replaceState(null, '', '#/trips');
     if (S.profile && S.settings) setTimeout(() => acceptInvite(r.id), 0);
-    else localStorage.setItem('pendingInvite', r.id);
+    else pref.set(K.invite, r.id);
   }
   if (S.user === undefined) return loadingView();
   if (S.user === null) return loginView();
@@ -104,16 +112,20 @@ function loadingView(msg) {
   return { key: 'loading', top: () => h('div', { class: 'splash' }, icon('mountain', 'splash-ic'), h('p', { text: msg || 'Loading your lists…' })) };
 }
 
-let loginMode = localStorage.getItem('pack-list-signup') ? 'signup' : 'signin';
-localStorage.removeItem('pack-list-signup');
-const LOCAL_DATA = 'travel-checklist-data-v1';
-const CARRY_KEY = 'pack-list-trial-carry';
-function startTrial() { localStorage.setItem(TRIAL_KEY, '1'); location.reload(); }
+let loginMode = pref.get(K.signup) ? 'signup' : 'signin';
+pref.remove(K.signup);
+const LOCAL_DATA = K.data;
+const CARRY_KEY = K.trialCarry;
+const TRIAL_KEY = K.trial;
+function startTrial() {
+  pref.set(TRIAL_KEY, '1');
+  Promise.race([track('trial_start', 'trial'), new Promise((r) => setTimeout(r, 1500))]).then(() => location.reload());
+}
 // Leaving the trial keeps what was made, and offers to bring it into the new account.
 function endTrial(signup = true) {
-  localStorage.removeItem(TRIAL_KEY);
-  localStorage.setItem(CARRY_KEY, '1');
-  if (signup) localStorage.setItem('pack-list-signup', '1');
+  pref.remove(TRIAL_KEY);
+  pref.set(CARRY_KEY, '1');
+  if (signup) pref.set(K.signup, '1');
   location.reload();
 }
 function trialBanner() {
@@ -126,28 +138,28 @@ function trialBanner() {
 // What was made in the trial, in the same shape as a backup file.
 function trialBackup() {
   let d;
-  try { d = JSON.parse(localStorage.getItem(LOCAL_DATA) || '{}'); } catch { return null; }
+  try { d = JSON.parse(pref.get(LOCAL_DATA) || '{}'); } catch { return null; }
   const list = (p) => Object.entries(d[p] || {}).map(([id, v]) => ({ ...v, id }));
   const trips = list('trips').map((t) => { const o = { ...t }; for (const k of TRIP_SUBS) o[k] = list(`trips/${t.id}/${k}`); return o; });
   return { settings: d.meta?.settings, items: list('items'), templates: list('templates'), trips };
 }
 function carryCard() {
-  if (!localStorage.getItem(CARRY_KEY) || !S.settings || !S.loaded.items || !S.loaded.trips) return null;
+  if (!pref.get(CARRY_KEY) || !S.settings || !S.loaded.items || !S.loaded.trips) return null;
   const data = trialBackup();
-  if (!data || !data.trips.length) { localStorage.removeItem(CARRY_KEY); return null; }
-  const done = () => { localStorage.removeItem(CARRY_KEY); render(); };
+  if (!data || !data.trips.length) { pref.remove(CARRY_KEY); return null; }
+  const done = () => { pref.remove(CARRY_KEY); render(); };
   const n = data.trips.length;
   return h('section', { class: 'card carry' },
     h('div', { class: 'card-head' }, h('h3', {}, icon('suitcase'), 'Bring over your trial?')),
     h('p', { class: 'hint', text: `You made ${n} trip${n > 1 ? 's' : ''} while trying the app. Add ${n > 1 ? 'them' : 'it'} and your Library to this account?` }),
     h('div', { class: 'btn-row' },
-      btn('Bring it over', () => { mergeBackup(data); localStorage.removeItem(LOCAL_DATA); toast('Your trial lists are here'); done(); }, 'primary small'),
+      btn('Bring it over', () => { mergeBackup(data); pref.remove(LOCAL_DATA); track('trial_carry'); toast('Your trial lists are here'); done(); }, 'primary small'),
       btn('No thanks', done, 'small')));
 }
 
 function loginView() {
   const signup = loginMode === 'signup';
-  const invited = !!localStorage.getItem('pendingInvite');
+  const invited = !!pref.get(K.invite);
   const email = textInput('', 'you@example.com', 'email');
   email.autocomplete = 'username';
   const pw = textInput('', signup ? 'At least 6 characters' : 'Password', 'password');
@@ -163,6 +175,7 @@ function loginView() {
       if (signup) {
         if (!n) { err.textContent = 'Enter your name.'; return; }
         await st().signUp(email.value.trim(), pw.value, n);
+        track('signup');
         S.user = { ...(S.user || {}), name: n };
       } else {
         await st().signIn(email.value.trim(), pw.value);
@@ -180,6 +193,8 @@ function loginView() {
       h('div', { class: 'login-hero' }, h('img', { class: 'login-logo', src: 'icons/icon-512.png', alt: '' }), h('h1', { text: 'PackTogether' }),
         h('p', { class: 'tagline', text: 'Get the whole crew packed' }),
         h('p', { text: invited ? 'You’ve been invited. Sign in or create a free account to join.' : 'Shared packing lists and trip plans for your crew.' })),
+      invited ? null : h('div', { class: 'try-first' },
+        btn('Try it first, no account needed', startTrial, 'small', 'compass')),
       h('form', { class: 'card login', onsubmit: submit },
         h('div', { class: 'segmented full' },
           h('button', { type: 'button', class: signup ? '' : 'on', onclick: () => signup && swap() }, 'Sign in'),
@@ -189,9 +204,6 @@ function loginView() {
         err,
         h('button', { class: 'btn primary', type: 'submit' }, signup ? 'Create account' : 'Sign in'),
         signup ? null : h('button', { class: 'btn link', type: 'button', onclick: reset }, 'Forgot password?')),
-      invited ? null : h('div', { class: 'try-first' },
-        h('p', { text: 'Not ready to sign up?' }),
-        btn('Try it first, no account needed', startTrial, 'small', 'compass')),
       isStandalone() ? null : h('button', { class: 'btn link install-link', type: 'button', onclick: () => installSheet() }, icon('phone'), 'How to add PackTogether to your phone'),
     ],
   };
@@ -214,7 +226,7 @@ function familySetupView() {
   const join = () => {
     const c = code.value.trim().split('/').pop();
     if (!c) { err.textContent = 'Paste the link or code you were sent.'; return; }
-    localStorage.setItem('pendingInvite', c);
+    pref.set(K.invite, c);
     resolveProfile();
   };
   return {
@@ -230,7 +242,7 @@ function familySetupView() {
         h('p', { class: 'hint', text: 'Ask them for an invite link from Settings → Your crew, then open it or paste it here.' }),
         h('div', { class: 'add-line' }, code, btn('Join', join))),
       err,
-      h('button', { class: 'btn link', type: 'button', onclick: () => st().signOut() }, 'Sign out'),
+      h('button', { class: 'btn link', type: 'button', onclick: signOutHere }, 'Sign out'),
     ],
   };
 }
@@ -238,19 +250,19 @@ function familySetupView() {
 // After sign-in: find the user's family (joining or claiming one if needed).
 async function resolveProfile() {
   S.profile = undefined; render();
-  const pending = localStorage.getItem('pendingInvite');
+  const pending = pref.get(K.invite);
   let profile;
   try {
     profile = await st().getProfile();
     let invite = null;
     if (pending && st().mode === 'firebase') {
       invite = await st().getInvite(pending);
-      if (!invite) { localStorage.removeItem('pendingInvite'); toast('That invite link isn’t valid anymore.'); }
+      if (!invite) { pref.remove(K.invite); toast('That invite link isn’t valid anymore.'); }
     }
     if (invite?.type === 'household' && profile?.householdId !== invite.householdId) {
       const ok = !profile || confirm('Join this crew? You’ll switch from your current crew’s Library and trips to theirs.');
       if (ok) { await st().joinHousehold(pending, invite); profile = { householdId: invite.householdId }; toast('You joined the crew'); afterJoinInstall(); }
-      localStorage.removeItem('pendingInvite');
+      pref.remove(K.invite);
     }
     if (!profile) {
       // The original family's two accounts carry over automatically.
@@ -284,7 +296,7 @@ async function afterProfile(profile) {
   S.profile = profile;
   startData();
   render();
-  const pending = localStorage.getItem('pendingInvite');
+  const pending = pref.get(K.invite);
   if (pending && !S.welcome) setTimeout(() => acceptInvite(pending), 600);
 }
 
@@ -305,7 +317,7 @@ function welcomeView() {
   newPerson.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
   const done = () => {
     S.welcome = false; shellKey = null; render();
-    const pending = localStorage.getItem('pendingInvite');
+    const pending = pref.get(K.invite);
     if (pending) setTimeout(() => acceptInvite(pending), 300);
   };
   const others = s.people.length > 1;
@@ -332,20 +344,22 @@ function welcomeView() {
 }
 
 async function acceptInvite(code) {
-  localStorage.removeItem('pendingInvite');
+  pref.remove(K.invite);
   if (st().mode !== 'firebase') { toast('Invites need an account. See SETUP.md.'); return; }
   try {
     const invite = await st().getInvite(code);
     if (!invite) { toast('That invite link isn’t valid anymore.'); return; }
     if (invite.type === 'household') {
       if (invite.householdId === st().hid) { toast('You’re already in this crew'); return; }
-      localStorage.setItem('pendingInvite', code);
+      pref.set(K.invite, code);
+      track('invite_join');
       stopData(); resolveProfile();
       return;
     }
     if (S.trips.some((t) => t.id === invite.tripId)) { location.hash = `#/trip/${invite.tripId}/pack`; return; }
     await st().joinTrip(code, invite, invite.personal ? S.user.name : S.household?.name || `${S.user.name}’s crew`, !!invite.personal);
     toast('You joined the trip');
+    track('invite_join');
     afterJoinInstall();
     location.hash = `#/trip/${invite.tripId}/pack`;
     setTimeout(() => joinTripSheet(invite.tripId), 900);
@@ -368,10 +382,13 @@ function pasteInviteSheet() {
   setTimeout(() => input.focus(), 250);
 }
 
-export function familyInvite() {
+// On a shared phone the next person shouldn't inherit this one's settings.
+function signOutHere() { forgetPerson(); st().signOut(); }
+
+export function familyInvite(message) {
   if (st().mode !== 'firebase') { toast('Sharing needs an account. See SETUP.md.'); return; }
   st().createInvite({ type: 'household' })
-    .then((code) => shareLink(inviteUrl(code), inviteText('Join our crew on PackTogether so we can pack together.')))
+    .then((code) => { track('invite_send'); return shareLink(inviteUrl(code), inviteText(message || 'Join our crew on PackTogether so we can pack together.')); })
     .catch((ex) => toast(friendlyError(ex)));
 }
 
@@ -463,7 +480,7 @@ function dropFromType(it, type) {
 
 function libraryItemSheet(it) {
   const isNew = !it;
-  it = it || { name: '', category: S.lf.category !== 'All' ? S.lf.category : S.settings.categories[0], who: 'each', qty: '', notes: '', tripTypes: S.lf.type !== 'All' ? [S.lf.type] : [] };
+  it = it || { name: '', category: S.lf.category !== 'All' ? S.lf.category : packCategories()[0], who: 'each', qty: '', notes: '', tripTypes: S.lf.type !== 'All' ? [S.lf.type] : [] };
   const name = textInput(it.name, 'Item name');
   const cat = selectEl([...new Set([...S.settings.categories, it.category])].map((c) => [c, c]), it.category);
   const whoOpts = [...Object.entries(WHO), ...S.settings.people.map((p) => [p.name, 'Only ' + p.name])];
@@ -472,17 +489,18 @@ function libraryItemSheet(it) {
   const qty = textInput(it.qty, 'e.g. 2, or 1 per day');
   const notes = textInput(it.notes, 'Optional');
   const types = chipPicker(S.settings.tripTypes, it.tripTypes || [], null, (t) => typeTheme(t).icon);
+  const when = whenField(cat, isTodo(it) ? todoWhen(it) : 'day');
   const save = () => {
     const n = name.value.trim();
     if (!n) { toast('Enter an item name.'); return; }
     if (!types.getValue().length) { toast('Pick at least one trip type.'); return; }
-    const data = { name: n, category: cat.value, who: who.value, qty: qty.value.trim(), notes: notes.value.trim(), tripTypes: types.getValue() };
+    const data = { name: n, category: cat.value, who: who.value, qty: qty.value.trim(), notes: notes.value.trim(), tripTypes: types.getValue(), todo: when.value() };
     if (isNew) st().add('items', data); else st().update('items/' + it.id, data);
     close();
   };
   const del = () => { if (!confirm(`Delete “${it.name}” from the library? Existing trips are not affected.`)) return; st().remove('items/' + it.id); close(); };
   const close = openSheet(isNew ? 'New library item' : 'Edit library item', [
-    field('Item', name), field('Category', cat),
+    field('Item', name), field('Category', cat), when.el,
     field('Who needs it', who, 'Each traveler adds one per person on the trip. Shared adds one for the group.'),
     h('div', { class: 'two' }, field('Quantity', qty), field('Notes', notes)),
     field('Trip types', types),
@@ -525,13 +543,13 @@ function deleteAccountSheet() {
     if (busy) return;
     if (typed.value.trim().toUpperCase() !== 'DELETE') { toast('Type DELETE to confirm.'); typed.focus(); return; }
     if (!pw.value) { toast('Enter your password.'); pw.focus(); return; }
-    busy = true;
+    busy = true; deleting = true;
     try {
       await st().deleteAccount(pw.value, (t) => { status.textContent = t; });
       close();
       toast('Your account is deleted.');
     } catch (e) {
-      busy = false;
+      busy = false; deleting = false;
       status.textContent = '';
       toast(e?.code === 'auth/wrong-password' || e?.code === 'auth/invalid-credential' ? 'That password isn’t right.' : friendlyError(e));
     }
@@ -662,7 +680,8 @@ function settingsView() {
         h('div', { class: 'stack' },
           btn('How to use PackTogether', () => guideSheet(), '', 'help'),
           btn('How to install on a phone', () => installSheet(), '', 'phone'),
-          st().mode === 'firebase' ? btn('Sign out', () => st().signOut(), 'danger') : null)),
+          btn('Send feedback', () => feedbackSheet(), '', 'note'),
+          st().mode === 'firebase' ? btn('Sign out', signOutHere, 'danger') : null)),
       h('details', { class: 'advanced', open: S.advancedOpen || null, ontoggle: (ev) => { S.advancedOpen = ev.target.open; } },
         h('summary', { class: 'card settings-row' },
           h('span', { class: 'cat-ic', style: '--c:var(--slate)' }, icon('gear')),
@@ -771,7 +790,7 @@ function startData() {
   unsubs.push(
     st().watchDoc('meta/settings', (d, meta) => {
       if (!d) {
-        if (!meta?.fromCache && !settingsCreated) {
+        if (!meta?.fromCache && !settingsCreated && !deleting) {
           settingsCreated = true;
           st().set('meta/settings', { ...STARTER_SETTINGS, people: [{ name: S.user.name, kind: 'adult' }] });
           // Only a brand-new crew has no settings yet: load the starter Library
@@ -809,11 +828,13 @@ function stopData() {
   unsubs.forEach((u) => u());
   unsubs = [];
   syncTrip(null);
-  settingsCreated = false;
+  settingsCreated = false; deleting = false;
   Object.assign(S, { welcome: false, profile: undefined, household: null, settings: null, items: [], templates: [], trips: [], loaded: { items: false, trips: false, templates: false } });
 }
 
 async function boot() {
+  watchErrors();
+  ctx.familyInvite = familyInvite;
   document.documentElement.style.setProperty('--topo', TOPO);
   render();
   try {
@@ -829,7 +850,21 @@ async function boot() {
     if (u) resolveProfile();
     render();
   });
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    // A new version installs in the background; offer a one-tap refresh
+    // instead of asking people to close the app (twice).
+    const hadOne = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    }).catch(() => {});
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadOne) showUpdateBar(); });
+  }
+}
+
+function showUpdateBar() {
+  if (document.querySelector('.update-bar')) return;
+  document.body.append(h('button', { type: 'button', class: 'update-bar', onclick: () => location.reload() },
+    icon('check'), h('span', { text: 'A new version of PackTogether is ready.' }), h('strong', { text: 'Refresh' })));
 }
 
 boot();

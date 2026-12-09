@@ -2,6 +2,7 @@
 // people need steps for installing the app on iPhone and Android.
 import { h, openSheet, segmented, btn, render } from './ui.js';
 import { icon } from './icons.js';
+import { K, pref } from './prefs.js';
 
 export const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const ua = navigator.userAgent;
@@ -61,14 +62,14 @@ export function afterJoinInstall() {
 }
 
 // Card for the Trips screen when someone is using a phone's browser.
-const DISMISS = 'pack-list-install-dismissed';
+const DISMISS = K.installSeen;
 export function installCard() {
-  if (isStandalone() || !isPhone() || localStorage.getItem(DISMISS)) return null;
+  if (isStandalone() || !isPhone() || pref.get(DISMISS)) return null;
   return h('section', { class: 'card install-card' },
     h('div', { class: 'install-card-row' },
       h('span', { class: 'cat-ic lg', style: '--c:var(--moss)' }, icon('phone')),
       h('div', { class: 'install-card-text' }, h('strong', { text: 'Get the app' }), h('span', { class: 'muted', text: 'Add PackTogether to your Home Screen.' })),
-      h('button', { type: 'button', class: 'icon-btn small', 'aria-label': 'Hide', onclick: () => { localStorage.setItem(DISMISS, '1'); render(); } }, icon('x'))),
+      h('button', { type: 'button', class: 'icon-btn small', 'aria-label': 'Hide', onclick: () => { pref.set(DISMISS, '1'); render(); } }, icon('x'))),
     btn('Show me how', () => installSheet(), 'primary small'));
 }
 

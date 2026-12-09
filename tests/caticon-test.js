@@ -1,4 +1,5 @@
 const { chromium, devices } = require('playwright');
+const { ok, eq, done } = require('./lib');
 require('fs').mkdirSync(require('path').join(__dirname, 'out', 'tour'), { recursive: true });
 const SS = require('path').join(__dirname, 'out', 'ci-');
 (async () => {
@@ -30,13 +31,14 @@ const SS = require('path').join(__dirname, 'out', 'ci-');
   await p.screenshot({ path: SS + '2-list.png' });
   const st = await p.evaluate(() => JSON.parse(localStorage.getItem('travel-checklist-data-v1')));
   const find = (o) => { if (o && typeof o === 'object') { if (o.categoryIcons) return o.categoryIcons; for (const v of Object.values(o)) { const r = find(v); if (r) return r; } } };
-  console.log('saved icons:', find(st));
+  eq(find(st), { Clothing: 'fish', 'Climbing Gear': 'rope' }, 'saved category icons');
   // rename keeps icon
   const inp = p.locator('.cat-row input[aria-label="Rename Clothing"]'); await inp.fill('Clothes'); await inp.press('Enter'); await p.waitForTimeout(500);
-  console.log('after rename:', find(JSON.parse(await p.evaluate(() => localStorage.getItem('travel-checklist-data-v1')))));
+  const after = find(JSON.parse(await p.evaluate(() => localStorage.getItem('travel-checklist-data-v1'))));
+  ok(after.Clothes === 'fish' && !after.Clothing, 'rename keeps the icon');
   await p.reload(); await p.waitForTimeout(1200);
   await p.locator('text=PACK').first().click().catch(e=>console.log('nopack')); await p.waitForTimeout(700);
   await p.screenshot({ path: SS + '3-pack.png' });
-  console.log('errors', errs);
   await b.close();
+  done(errs);
 })();

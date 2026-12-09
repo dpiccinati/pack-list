@@ -1,6 +1,7 @@
 // "How to use PackTogether": a short guide for people new to the app.
 import { h, openSheet, btn, render } from './ui.js';
 import { icon } from './icons.js';
+import { K, pref } from './prefs.js';
 import { installSheet } from './install.js';
 
 const b = (t) => h('b', { text: t });
@@ -78,10 +79,10 @@ export function guideSheet() {
 }
 
 // One-time card on the Trips screen for people new to the app.
-const SEEN = 'pack-list-guide-dismissed';
+const SEEN = K.guideSeen;
 export function guideCard() {
-  if (localStorage.getItem(SEEN)) return null;
-  const hide = () => { localStorage.setItem(SEEN, '1'); render(); };
+  if (pref.get(SEEN)) return null;
+  const hide = () => { pref.set(SEEN, '1'); render(); };
   return h('section', { class: 'card install-card' },
     h('div', { class: 'install-card-row' },
       h('span', { class: 'cat-ic lg', style: '--c:var(--rust)' }, icon('help')),

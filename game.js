@@ -3,20 +3,21 @@
 //  - "family": a shared scoreboard of who's most packed; the gnome announces.
 // Trips with no game picked use this phone's default. Attitude, kid mode and
 // gnome trophies are per phone.
-import { S, ctx, h, render, toast, segmented, selectEl, openSheet, menuSheet, iconBtn, parseDate, fmtDay, isPet, people, myName } from './ui.js';
+import { S, ctx, h, render, toast, segmented, selectEl, openSheet, menuSheet, iconBtn, parseDate, fmtDay, isPet, people, myName, isTodo } from './ui.js';
+import { K, pref } from './prefs.js';
 import { icon } from './icons.js';
 
 /* ================= device prefs ================= */
-const KEY = 'pack-list-game-v1';
+const KEY = K.game;
 const DEF = { def: null, hide: false, kid: false, level: 'normal', tone: 'cheeky', playAs: 'All', races: {}, trophies: {} };
 let G = null;
 const load = () => {
   if (G) return G;
-  try { G = { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { G = { ...DEF }; }
+  try { G = { ...DEF, ...JSON.parse(pref.get(KEY) || '{}') }; } catch { G = { ...DEF }; }
   if (G.def == null) G.def = G.mode === 'gnome' ? 'gnome' : 'none'; // older single "mode" setting
   return G;
 };
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch { /* private mode */ } };
+const save = () => { try { pref.set(KEY, JSON.stringify(G)); } catch { /* private mode */ } };
 const applyKid = () => document.body.classList.toggle('kid-mode', !!load().kid);
 const setPref = (patch) => { Object.assign(load(), patch); save(); applyKid(); render(); };
 applyKid();
@@ -66,7 +67,7 @@ export function gnomeImg(mood = 'confident', outfit = 'base', cls = '') {
 /* ================= the race ================= */
 const DAY = 864e5;
 // Before You Leave entries are to-dos, not packing; games count packing only.
-const packItems = () => S.t.entries.filter((e) => (e.category || '').toLowerCase() !== 'before you leave');
+const packItems = () => S.t.entries.filter((e) => !isTodo(e));
 const yourEntries = (entries, who) => entries.filter((e) => e.person !== undefined && (who === 'All' || e.person === who));
 const pctOf = (list) => (list.length ? list.filter((e) => e.status === 'packed').length / list.length : 0);
 
@@ -419,7 +420,7 @@ function familyStrip(trip) {
 
 // "Claim" button on shared items during a family race.
 export function claimButton(trip, e) {
-  if (modeFor(trip) !== 'family' || e.person !== 'Shared' || (e.category || '').toLowerCase() === 'before you leave') return null;
+  if (modeFor(trip) !== 'family' || e.person !== 'Shared' || isTodo(e)) return null;
   const path = `trips/${trip.id}/entries/${e.id}`;
   const names = standings(trip).map((r) => r.name);
   const pickWho = () => menuSheet('Who’s taking this job?', [
