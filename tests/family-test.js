@@ -24,7 +24,7 @@ const SS = require('path').join(__dirname, 'out', 'fr-');
   await p.click('text=New trip'); await p.waitForTimeout(700);
   await p.fill('.sheet input[placeholder="e.g. Tahoe ski week"]', 'Tahoe');
   await p.locator('.sheet .chip:text-is("Ski")').tap();
-  await p.waitForTimeout(300); await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(900);
+  await p.waitForTimeout(300); await p.click('.sheet button:text-is("Next: review list")'); await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(900);
   await p.click('[aria-label="Trip options"]'); await p.click('.menu-item:has-text("Game")'); await p.waitForTimeout(400);
   await p.click('.sheet .mode-opt:has-text("Crew race")'); await p.waitForTimeout(400);
   await p.screenshot({ path: SS + '1-sheet.png' });

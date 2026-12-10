@@ -15,7 +15,7 @@ import { STARTER_ITEMS } from './starter-data.js';
 import { gnomeCard, gnomeStrip, onCheck, claimButton, gameSheet } from './game.js';
 import { inviteText } from './install.js';
 
-import { addToCalendar, entriesFromLibrary, entriesFromTemplate, entry, isJustMe, isOwner, isShared, myPeople, ownedBag, removeTripDeep, rescaleEntries, savePetItems, scaleForTrip, scopePicker, st, tp, travelerPicker } from './trip.js';
+import { addToCalendar, entriesFromLibrary, entriesFromTemplate, entry, isJustMe, isOwner, isShared, myPeople, ownedBag, packForHome, removeTripDeep, rescaleEntries, savePetItems, scaleForTrip, scopePicker, st, tp, travelerPicker } from './trip.js';
 import { bagsSheet } from './pack.js';
 
 /* ================= trip-level sheets ================= */
@@ -33,10 +33,9 @@ export function tripMenu(trip) {
     ['Refresh list from Library', () => syncListWithTrip(trip), false, 'books'],
     ['Save as template', () => saveTemplateSheet(trip), false, 'layers'],
     ['Add to calendar', () => addToCalendar(trip), false, 'calendar'],
-    ['Uncheck everything', () => {
-      if (!confirm('Mark every packed item as not packed?')) return;
-      st().updateMany(tp('entries'), S.t.entries.filter((e) => e.status === 'packed').map((e) => ({ id: e.id, data: { status: 'pack', checkedBy: null, checkedAt: null } })));
-    }, false, 'list'],
+    ['Share list as text', () => shareListText(trip), false, 'note'],
+    ['Print list', () => printList(trip), false, 'doc'],
+    ['Pack for home', () => packForHome(trip), false, 'home'],
     isOwner(trip) ? ['Delete trip', async () => {
       if (!confirm(`Delete “${trip.name}” with its checklist, bookings, plans, notes and files? This can’t be undone${isShared(trip) ? ', and it disappears for the other crews too' : ''}.`)) return;
       location.hash = '#/trips';
@@ -49,6 +48,60 @@ export function tripMenu(trip) {
       toast('You left the trip');
     }, true, 'x'],
   ].filter(Boolean));
+}
+
+/* ================= share or print the list ================= */
+// For someone without the app: by person (Shared first), then category.
+function listByPerson() {
+  const es = S.t.entries;
+  const todos = es.filter(isTodo);
+  const by = new Map();
+  for (const e of es.filter((x) => !isTodo(x)).sort((a, b) => personIndex(a.person) - personIndex(b.person) || catIndex(a.category) - catIndex(b.category) || a.name.localeCompare(b.name))) {
+    if (!by.has(e.person)) by.set(e.person, new Map());
+    const cats = by.get(e.person);
+    if (!cats.has(e.category)) cats.set(e.category, []);
+    cats.get(e.category).push(e);
+  }
+  const people = [...by.keys()].sort((a, b) => (b === 'Shared') - (a === 'Shared') || personIndex(a) - personIndex(b));
+  return { todos, people: people.map((p) => ({ person: p, cats: [...by.get(p)].map(([cat, items]) => ({ cat, items })) })) };
+}
+const itemLabel = (e) => e.name + (e.qty ? ` (${e.qty})` : '');
+const tripLine = (trip) => [trip.startDate ? fmtRange(trip.startDate, trip.endDate) : '', trip.destination || ''].filter(Boolean).join(' · ');
+export function listText(trip) {
+  const { todos, people: groups } = listByPerson();
+  const box = (e) => (e.status === 'packed' ? '☑' : '☐');
+  const out = [trip.name, tripLine(trip)].filter(Boolean);
+  if (todos.length) out.push('', 'BEFORE YOU LEAVE', ...todos.map((e) => `${box(e)} ${itemLabel(e)}`));
+  for (const g of groups) {
+    out.push('', g.person.toUpperCase());
+    for (const c of g.cats) out.push(`${c.cat}:`, ...c.items.map((e) => `${box(e)} ${itemLabel(e)}`));
+  }
+  out.push('', 'Made with PackTogether');
+  return out.join('\n');
+}
+async function shareListText(trip) {
+  const text = listText(trip);
+  if (navigator.share) {
+    try { await navigator.share({ title: trip.name, text }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+  }
+  copyText(text, 'List copied');
+}
+// Print: a plain page laid over the app only while printing.
+export function printList(trip) {
+  const { todos, people: groups } = listByPerson();
+  const box = (e) => h('span', { class: 'pbox' + (e.status === 'packed' ? ' on' : '') });
+  const items = (list) => h('ul', {}, list.map((e) => h('li', {}, box(e), itemLabel(e))));
+  const page = h('div', { class: 'print-page' },
+    h('h1', { text: trip.name }), tripLine(trip) ? h('p', { class: 'print-sub', text: tripLine(trip) }) : null,
+    todos.length ? h('section', {}, h('h2', { text: 'Before you leave' }), items(todos)) : null,
+    groups.map((g) => h('section', {}, h('h2', { text: g.person }), g.cats.map((c) => h('div', { class: 'print-cat' }, h('h3', { text: c.cat }), items(c.items))))),
+    h('p', { class: 'print-sub', text: 'Made with PackTogether' }));
+  document.querySelector('.print-page')?.remove();
+  document.body.append(page);
+  document.body.classList.add('printing');
+  const done = () => { document.body.classList.remove('printing'); page.remove(); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  setTimeout(() => window.print(), 50);
 }
 
 /* ================= sharing ================= */
@@ -329,7 +382,7 @@ export function newTripSheet(preset = {}) {
   if (preset.fromTrip) setTimeout(onSource, 0);
   upd();
   start.addEventListener('change', () => { if (!end.value || end.value < start.value) end.value = start.value; });
-  const create = () => {
+  const create = (reviewed) => {
     if (!name.value.trim()) { toast('Give the trip a name.'); name.focus(); return; }
     if (!types.getValue().length) { toast('Pick at least one trip type.'); return; }
     if (!travelers.getValue().length) { toast('Pick at least one traveler.'); return; }
@@ -339,8 +392,11 @@ export function newTripSheet(preset = {}) {
     const bags = (t?.bags || []).map((n) => (typeof n === 'string' ? { id: uid(), name: n } : { id: uid(), name: n.name, icon: n.icon || '', owner: n.owner || '' }));
     for (const b of bags) if (!b.owner) { const p = who.find((x) => lc(b.name) === lc(`${x}'s bag`)); if (p) b.owner = p; }
     const bagMap = Object.fromEntries(bags.map((b) => [b.name, b.id]));
-    const entries = scaleForTrip(compute(bagMap).map((e) => (e.bagId ? e : { ...e, bagId: ownedBag(bags, e.person)?.id || null })),
+    let entries = scaleForTrip(compute(bagMap).map((e) => (e.bagId ? e : { ...e, bagId: ownedBag(bags, e.person)?.id || null })),
       { startDate: start.value, endDate: end.value || start.value });
+    // First press: show the list by category to untick what this trip doesn't need.
+    if (!reviewed) { if (entries.length) { reviewListSheet(entries, (skip) => create(skip)); return; } }
+    else entries = entries.filter((e) => !reviewed.has(e.category));
     const d = dest.get();
     const id = st().add('trips', {
       name: name.value.trim(), destination: d.destination, place: d.place || null,
@@ -353,6 +409,7 @@ export function newTripSheet(preset = {}) {
     st().addMany(`trips/${id}/entries`, entries);
     if (!t) savePetItems(who);
     if (d.destination && !d.place) autoPlace(id, d.destination);
+    closeReview?.();
     close();
     location.hash = '#/trip/' + id;
     track('trip_create');
@@ -363,5 +420,40 @@ export function newTripSheet(preset = {}) {
     h('div', { class: 'two' }, field('Start', start), field('End', end)),
     field('Trip type(s)', types), field('Travelers', travelers), scope,
     field('Build the checklist from', src), preview,
-  ], [btn('Create trip', create, 'primary')]);
+  ], [btn('Next: review list', () => create(), 'primary')]);
+}
+
+// After "Next" on New trip: the list by category, each with a tick box, so
+// whole categories this trip doesn't need can go before it's made.
+let closeReview = null;
+function reviewListSheet(entries, onCreate) {
+  const skip = new Set();
+  const cats = [...new Set(entries.map((e) => e.category))].sort((a, b) => catIndex(a) - catIndex(b));
+  const summary = h('p', { class: 'hint strong review-sum' });
+  const upd = () => {
+    const keep = entries.filter((e) => !skip.has(e.category));
+    const by = {};
+    for (const e of keep) if (!isTodo(e)) by[e.person] = (by[e.person] || 0) + 1;
+    const td = keep.filter(isTodo).length;
+    const parts = Object.entries(by).sort(([a], [b]) => (a === 'Shared') - (b === 'Shared') || personIndex(a) - personIndex(b)).map(([p, n]) => `${p} ${n}`);
+    summary.textContent = `${keep.length - td} items${td ? ` and ${td} to-do${td > 1 ? 's' : ''}` : ''}${parts.length ? ': ' + parts.join(' · ') : ''}`;
+  };
+  const rows = cats.map((c) => {
+    const es = entries.filter((e) => e.category === c);
+    const names = [...new Set(es.map((e) => e.name))];
+    const box = h('input', { type: 'checkbox', checked: true, onchange: () => { if (box.checked) skip.delete(c); else skip.add(c); row.classList.toggle('off', !box.checked); upd(); } });
+    const row = h('label', { class: 'review-row' }, box,
+      h('span', { class: 'cat-ic', style: `--c:${catColor(c)}` }, icon(categoryIcon(c))),
+      h('span', { class: 'review-main' },
+        h('strong', { text: c }),
+        h('span', { class: 'muted small', text: names.slice(0, 4).join(', ') + (names.length > 4 ? ` and ${names.length - 4} more` : '') })),
+      h('span', { class: 'review-n', text: String(names.length) }));
+    return row;
+  });
+  upd();
+  closeReview = openSheet('Review list', [
+    h('p', { class: 'hint', text: 'Untick anything this trip doesn’t need. You can still add or remove single items once the trip is made.' }),
+    h('div', { class: 'review-list' }, rows),
+    summary,
+  ], [btn('Back', () => closeReview(), ''), btn('Create trip', () => onCreate(skip), 'primary')]);
 }

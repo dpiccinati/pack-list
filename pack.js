@@ -72,7 +72,13 @@ export function packTab(trip) {
       .sort((a, b) => rank[st8(a)] - rank[st8(b)] || a[0].name.localeCompare(b[0].name))
       .map((es) => (es.length === 1 ? entryRow(trip, es[0], bagName) : mergedRow(trip, es.sort((a, b) => personIndex(a.person) - personIndex(b.person)), bagName)));
   };
-  const activeFilters = (f.q ? 1 : 0) + (f.cats.length ? 1 : 0) + (f.status !== 'all' ? 1 : 0);
+  const activeFilters = (f.cats.length ? 1 : 0) + (f.status !== 'all' ? 1 : 0);
+  const searching = f.searchOpen || !!f.q;
+  const toggleSearch = () => {
+    if (searching) { f.searchOpen = false; f.q = ''; } else f.searchOpen = true;
+    render();
+    if (f.searchOpen) setTimeout(() => document.getElementById('pack-search')?.focus(), 0);
+  };
 
   const groupBadge = (g) => {
     if (f.group === 'person') return h('span', { class: 'avatar sm', text: g === 'Shared' ? '★' : initials(g) });
@@ -81,6 +87,8 @@ export function packTab(trip) {
   };
 
   return {
+    // The search box sits between the progress strip and the list while open.
+    ...(searching ? { key: `trip-${trip.id}-pack-search`, search: { id: 'pack-search', placeholder: 'Search this trip', value: f.q, onInput: (v) => { S.f.q = v; } } } : {}),
     top: () => [h('div', { class: 'pack-strip' },
       ring(viewed.length ? packed / viewed.length : 0, 44, 5),
       h('div', { class: 'pack-strip-text' }, h('strong', { text: `${packed} of ${viewed.length} packed${whose}` }),
@@ -88,6 +96,7 @@ export function packTab(trip) {
     bottom: () => [
       h('div', { class: 'pack-filter-row' },
         filterChips('Person', 'Everyone', personOpts.map((p) => [p, p, count((e) => e.person === p, 'person')]), f.people, (v) => { f.people = v; }),
+        h('button', { type: 'button', class: 'chip search-btn' + (searching ? ' on' : ''), 'aria-label': searching ? 'Close search' : 'Search', 'aria-pressed': String(searching), onclick: toggleSearch }, icon(searching ? 'x' : 'search')),
         h('button', { type: 'button', class: 'chip filter-btn' + (activeFilters ? ' on' : ''), onclick: () => packFilterSheet(trip, catOpts, () => all.filter((e) => match(e))) },
           icon('filter'), activeFilters ? `Filter · ${activeFilters}` : 'Filter')),
       !S.t.loaded.entries ? h('p', { class: 'empty', text: 'Loading…' })
@@ -105,22 +114,19 @@ export function packTab(trip) {
   };
 }
 
-// Everything but the person chips lives here: search, categories, status,
+// Everything but the person chips and search lives here: categories, status,
 // grouping, bags and the bulk actions. Changes apply live behind the sheet.
 function packFilterSheet(trip, catOpts, shownNow) {
   const f = S.f;
-  const search = h('input', { class: 'search', type: 'search', placeholder: 'Search this trip', value: f.q, autocomplete: 'off',
-    oninput: (e) => { S.f.q = e.target.value; render(); } });
   const cats = chipPicker(catOpts, f.cats, () => { S.f.cats = cats.getValue(); render(); }, categoryIcon);
   const status = segmented([['all', 'All'], ['pack', 'To pack'], ['buy', 'To buy'], ['packed', 'Packed']], f.status, (v) => { S.f.status = v; render(); });
   const group = segmented([['category', 'Category'], ['person', 'Person'], ['bag', 'Bag']], f.group, (v) => { S.f.group = v; render(); });
   const clear = () => {
-    Object.assign(S.f, { q: '', cats: [], status: 'all' });
+    Object.assign(S.f, { cats: [], status: 'all' });
     close();
     render();
   };
   const close = openSheet('Filter', [
-    h('div', { class: 'search-wrap in-sheet' }, icon('search', 'search-ic'), search),
     field('Categories', catOpts.length ? cats : h('p', { class: 'hint', text: 'No items yet.' })),
     field('Show', status),
     field('Group by', group),
@@ -156,7 +162,7 @@ function mergedRow(trip, es, bagName) {
   const pickToEdit = () => editItemSheet(trip, first);
   return h('div', { class: 'item merged' + (allPacked ? ' packed' : '') },
     h('button', { type: 'button', class: 'check' + (allPacked ? ' on' : ''), role: 'checkbox', 'aria-checked': String(allPacked), 'aria-label': `${first.name} for everyone (${done} of ${es.length} packed)`, onclick: toggleAll },
-      h('span', { class: 'box' }, allPacked ? icon('check') : null)),
+      h('span', { class: 'box' }, allPacked ? icon('check') : null), h('span', { class: 'check-all', text: 'All', 'aria-hidden': 'true' })),
     // Anywhere on the row except a person chip opens the editor.
     h('div', { class: 'item-main', onclick: (ev) => { if (!ev.target.closest('.pchip')) pickToEdit(); } },
       h('button', { type: 'button', class: 'item-name-btn' },

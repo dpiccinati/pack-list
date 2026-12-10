@@ -19,7 +19,7 @@ const SS = require('path').join(__dirname, 'out', 'fx-');
   await p.click('text=New trip'); await p.waitForTimeout(700);
   await p.fill('.sheet input[placeholder="e.g. Tahoe ski week"]', 'Tahoe');
   await p.locator('.sheet .chip:text-is("Ski")').tap();
-  await p.waitForTimeout(300); await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(900);
+  await p.waitForTimeout(300); await p.click('.sheet button:text-is("Next: review list")'); await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(900);
   await p.screenshot({ path: SS + '1-overview.png' });
   await p.locator('text=PACK').first().click(); await p.waitForTimeout(600);
   // Pack opens on "My list" the first time; these checks want everyone.
@@ -35,8 +35,8 @@ const SS = require('path').join(__dirname, 'out', 'fx-');
   ok((await p.locator('.item .meta').allTextContents()).every((m) => m.startsWith('Shared')), 'Shared only after toggling the chips');
   await p.screenshot({ path: SS + '3-filters.png' });
   // plan with location
-  await p.locator('text=ITINERARY').first().click(); await p.waitForTimeout(500);
-  await p.click('[aria-label="Add to itinerary"]'); await p.waitForTimeout(400); await p.click('.sheet button:has-text("Add a plan")'); await p.waitForTimeout(500);
+  await p.locator('.trip-tab:has-text("Plans")').click(); await p.waitForTimeout(500);
+  await p.click('[aria-label="Add to plans"]'); await p.waitForTimeout(400); await p.click('.sheet button:has-text("Add a plan")'); await p.waitForTimeout(500);
   await p.fill('.sheet input[placeholder="e.g. Kids ski lesson"]', 'Dinner');
   await p.fill('.sheet input[placeholder="Address or place (optional)"]', '10 Main St, Truckee, CA');
   await p.click('.sheet button:text-is("Save")'); await p.waitForTimeout(600);
@@ -45,8 +45,8 @@ const SS = require('path').join(__dirname, 'out', 'fx-');
   eq(await p.locator('.sheet h2').last().innerText(), 'Dinner', 'plan address opens directions');
   await p.click('.menu-item:has-text("Google Maps")'); await p.waitForTimeout(300);
   // booking
-  await p.click('.itin-switch button:has-text("Reservations")'); await p.waitForTimeout(500);
-  await p.click('[aria-label="Add to itinerary"]'); await p.waitForTimeout(400); await p.click('.sheet .chip:has-text("Lodging")'); await p.waitForTimeout(500);
+  await p.click('.itin-switch button:has-text("Bookings")'); await p.waitForTimeout(500);
+  await p.click('[aria-label="Add to plans"]'); await p.waitForTimeout(400); await p.click('.sheet .chip:has-text("Lodging")'); await p.waitForTimeout(500);
   await p.fill('.sheet input[placeholder="Street, city"]', '400 Lake Blvd, Tahoe City, CA');
   await p.fill('.sheet input[type=tel]', '(530) 555-0142');
   await p.fill('.sheet input[type=email]', 'frontdesk@example.com');
@@ -62,7 +62,7 @@ const SS = require('path').join(__dirname, 'out', 'fx-');
   // A booking saved without dates still shows on Day by day (it used to vanish there).
   await p.locator('.sheet [aria-label=Close]').last().click(); await p.waitForTimeout(300);
   await p.click('.itin-switch button:has-text("Day by day")'); await p.waitForTimeout(400);
-  await p.click('[aria-label="Add to itinerary"]'); await p.waitForTimeout(400); await p.click('.sheet .chip:has-text("Flight")'); await p.waitForTimeout(400);
+  await p.click('[aria-label="Add to plans"]'); await p.waitForTimeout(400); await p.click('.sheet .chip:has-text("Flight")'); await p.waitForTimeout(400);
   await p.fill('.sheet input >> nth=0', 'United 1234');
   await p.click('.sheet button:text-is("Save")'); await p.waitForTimeout(600);
   ok(await p.locator('.day:has-text("No date yet") :text("United 1234")').count() === 1, 'undated booking shows on Day by day');

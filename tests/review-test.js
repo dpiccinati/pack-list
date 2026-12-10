@@ -19,7 +19,7 @@ const K = 'travel-checklist-data-v1';
   await p.click('header button:has-text("New trip")'); await p.waitForTimeout(500);
   await p.fill('.sheet input >> nth=0', 'Last ski');
   await p.click('.sheet .chip:text-is("Ski")');
-  await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(1200);
+  await p.click('.sheet button:text-is("Next: review list")'); await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(1200);
   const tid = p.url().split('/trip/')[1].split('/')[0];
   // Ended last week, everything packed.
   const packedName = await p.evaluate(({ tid, K }) => {

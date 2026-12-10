@@ -41,7 +41,7 @@ async function newTrip(p, name, justMe) {
   await p.fill('.sheet input[placeholder="e.g. Tahoe ski week"]', name);
   if (justMe) await p.click('.sheet .segmented button:has-text("Just me")');
   await p.locator('.sheet .chip:text-is("Ski")').tap();
-  await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(1500);
+  await p.click('.sheet button:text-is("Next: review list")'); await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(1500);
   // A crew trip with people not in the crew yet offers an invite.
   if (await p.locator('.sheet button:text-is("Not now")').count()) { await p.click('.sheet button:text-is("Not now")'); await p.waitForTimeout(300); }
   return p.url().match(/#\/trip\/([^/]+)/)[1];

@@ -45,7 +45,7 @@ const probe = (p, path) => p.evaluate(async (path) => {
   await r.click('.sheet .chip:text-is("Backpacking")');
   eq(await texts(r, '.sheet .traveler-picker .chip.on'), ['Regan'], 'Just me picks only you');
   await r.screenshot({ path: SS + 'jm-1-new.png' });
-  await r.click('.sheet button:text-is("Create trip")'); await r.waitForTimeout(2000);
+  await r.click('.sheet button:text-is("Next: review list")'); await r.click('.sheet button:text-is("Create trip")'); await r.waitForTimeout(2000);
   const tid = r.url().split('/trip/')[1].split('/')[0];
   await r.goto(URL0 + '#/trips'); await r.waitForTimeout(1200);
   eq(await tripNames(r), ['Girls weekend', 'JMT'], 'Regan sees her trip');

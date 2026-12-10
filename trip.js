@@ -1,5 +1,5 @@
 // Everything inside a single trip: the live data, list generation, the trip
-// view and its Overview tab. Pack, Itinerary/Notes and the trip sheets live in
+// view and its Overview tab. Pack, Plans and the trip sheets live in
 // pack.js, itinerary.js and tripsheets.js.
 import {
   S, ctx, render, emptyTrip, h, lc, toast, kidDevice, friendlyError, copyText, people, kindOf, KINDS, kindInput, isPet, humans, catIndex, personIndex, myName, initials,
@@ -19,7 +19,7 @@ import { themeKey, sceneNodes } from './themes.js';
 import { inviteText } from './install.js';
 
 import { entryRow, packTab, quickAddSheet, setPacked } from './pack.js';
-import { bookingDetail, bookingSheet, itineraryTab, noteSheet, notesTab, planSheet, setItinView } from './itinerary.js';
+import { bookingDetail, bookingSheet, plansTab, noteSheet, planSheet, setItinView } from './itinerary.js';
 import { editTripSheet, shareTripSheet, tripMenu } from './tripsheets.js';
 
 export const st = () => ctx.store;
@@ -43,7 +43,7 @@ export function scopePicker(value, onChange) {
 export const isShared = (trip) => (trip.households || []).length > 1;
 export const myPeople = () => people().map((p) => p.name);
 const SUBS = ['entries', 'bookings', 'plans', 'notes', 'files'];
-const TABS = [['overview', 'Overview', 'compass'], ['pack', 'Pack', 'backpack'], ['itinerary', 'Itinerary', 'calendar'], ['notes', 'Notes', 'note']];
+const TABS = [['overview', 'Overview', 'compass'], ['pack', 'Pack', 'backpack'], ['plans', 'Plans', 'calendar']];
 
 /* ================= live data for the open trip ================= */
 let unsubs = [];
@@ -53,7 +53,7 @@ export function syncTrip(id) {
   unsubs.forEach((u) => u());
   unsubs = [];
   S.t = emptyTrip(id);
-  S.f = { ...S.f, people: [], cats: [], status: 'all', q: '' };
+  S.f = { ...S.f, people: [], cats: [], status: 'all', q: '', searchOpen: false };
   if (!id) return;
   for (const sub of SUBS) {
     unsubs.push(st().watch(`trips/${id}/${sub}`, (list) => {
@@ -227,18 +227,14 @@ export function hero(trip, big, extra) {
       extra || null));
 }
 
-// Slim version for the Overview tab: the trip name is already in the header.
-function slimHero(trip) {
+// "11 days to go", "Day 2 of 5", "Today", "Done": for the trip header.
+function countdownText(trip) {
   const cd = countdown(trip);
-  const th = tripTheme(trip);
-  return h('div', { class: 'hero slim' + (cd?.kind === 'past' ? ' past' : ''), style: `--c:${th.color}` },
-    h('div', { class: 'slim-main' },
-      h('div', { class: 'badges' }, (trip.tripTypes || []).map((t) => h('span', { class: 'badge' }, icon(typeTheme(t).icon), t)), scopeBadge(trip)),
-      h('div', { class: 'hero-meta' },
-        trip.startDate ? h('span', {}, icon('calendar'), fmtRange(trip.startDate, trip.endDate)) : h('span', {}, icon('calendar'), 'No dates yet'),
-        trip.destination ? h('span', {}, icon('pin'), trip.destination) : null),
-      (trip.travelers || []).length ? h('div', { class: 'avatars' }, trip.travelers.map((p) => h('span', { class: 'avatar', title: p, text: initials(p) }))) : null),
-    cd ? h('div', { class: 'count ' + cd.kind }, h('strong', { text: cd.big }), h('span', { text: cd.small })) : null);
+  if (!cd) return '';
+  if (cd.kind === 'upcoming') return cd.big + ' ' + cd.small;
+  if (cd.big === 'Today') return 'Starts today';
+  if (cd.kind === 'past') return 'Trip complete';
+  return cd.big + ' ' + cd.small;
 }
 
 export function tripCard(trip) {
@@ -259,10 +255,10 @@ export function tripView(id, tab) {
       top: () => h('p', { class: 'empty', text: S.loaded.trips ? 'This trip was deleted.' : 'Loading…' }),
     };
   }
-  // Plan and Bookings are one Itinerary tab now; old links open the matching view.
-  if (tab === 'plan') { setItinView('day'); tab = 'itinerary'; } else if (tab === 'bookings') { setItinView('res'); tab = 'itinerary'; }
+  // Plan, Bookings, Itinerary and Notes are one Plans tab now; old links open the matching view.
+  if (tab === 'plan' || tab === 'itinerary') { if (tab === 'plan') setItinView('day'); tab = 'plans'; } else if (tab === 'bookings') { setItinView('res'); tab = 'plans'; } else if (tab === 'notes') { setItinView('notes'); tab = 'plans'; }
   tab = TABS.some(([k]) => k === tab) ? tab : 'overview';
-  const views = { overview: overviewTab, pack: packTab, itinerary: itineraryTab, notes: notesTab };
+  const views = { overview: overviewTab, pack: packTab, plans: plansTab };
   const theme = themeKey(trip);
   return {
     key: `trip-${id}-${tab}`,
@@ -280,6 +276,8 @@ export function tripView(id, tab) {
 // and a top row that stays as a slim bar once the page scrolls.
 function tripHead(trip, theme, actions) {
   const meta = [trip.startDate ? fmtRange(trip.startDate, trip.endDate) : '', trip.destination || ''].filter(Boolean).join(' · ');
+  const when = countdownText(trip);
+  const types = [...(trip.tripTypes || []), isJustMe(trip) ? (trip.owner === st().me ? 'Just me' : 'Private') : ''].filter(Boolean);
   return h('div', { class: 'th-head' },
     sceneNodes(theme, headerGnome(trip)),
     h('div', { class: 'th-top' },
@@ -287,7 +285,7 @@ function tripHead(trip, theme, actions) {
       h('span', { class: 'th-mini', text: trip.name, 'aria-hidden': 'true' }),
       h('div', { class: 'top-actions' }, actions)),
     h('div', { class: 'th-big' },
-      (trip.tripTypes || []).length ? h('div', { class: 'th-type', text: trip.tripTypes.join(' · ') }) : null,
+      types.length || when ? h('div', { class: 'th-type' }, types.join(' · '), when ? h('span', { class: 'th-when', text: (types.length ? ' · ' : '') + when }) : null) : null,
       h('h1', { class: 'th-name', text: trip.name }),
       meta ? h('div', { class: 'th-meta', text: meta }) : null));
 }
@@ -320,8 +318,33 @@ function placesCard(trip) {
 }
 
 function overviewTab(trip) {
-  const leaving = trip.startDate && daysBetween(todayStr(), trip.startDate) <= 1 && todayStr() <= (trip.endDate || trip.startDate);
-  return { top: () => [slimHero(trip), reviewCard(trip), leaving ? sweepCard(trip) : null, gnomeCard(trip), placesCard(trip), weatherCard(trip), packingCard(trip), todoCard(trip), upNextCard(trip), pinnedNotesCard(trip)] };
+  // The day before and the day of departure (not every day of the trip).
+  const until = trip.startDate ? daysBetween(todayStr(), trip.startDate) : -1;
+  const leaving = until === 0 || until === 1;
+  return { top: () => [reviewCard(trip), leaving ? sweepCard(trip) : null, homeDay(trip) ? homeCard(trip) : null, gnomeCard(trip), placesCard(trip), weatherCard(trip), packingCard(trip), todoCard(trip), upNextCard(trip), pinnedNotesCard(trip)] };
+}
+
+/* ---------- going home ---------- */
+// On the last day, everyone repacks: uncheck what was packed so nothing stays
+// behind. To-dos and food (eaten by now) are left alone.
+const homeDay = (t) => !!t.startDate && tripEnd(t) === todayStr() && t.startDate < todayStr() && !t.homeAt;
+export function packForHome(trip) {
+  const es = S.t.entries.filter((e) => e.status === 'packed' && !isTodo(e) && lc(e.category) !== 'food & water');
+  if (!es.length) { toast('Nothing is checked off yet.'); return; }
+  if (!confirm(`Uncheck ${es.length} packed item${es.length > 1 ? 's' : ''} so everyone repacks for the trip home? To-dos and food stay as they are.`)) return;
+  st().updateMany(tp('entries'), es.map((e) => ({ id: e.id, data: { status: 'pack', checkedBy: null, checkedAt: null } })));
+  st().update(`trips/${trip.id}`, { homeAt: Date.now() });
+  toast('Repack for home: check things off as they go back in the bags.');
+  location.hash = `#/trip/${trip.id}/pack`;
+}
+function homeCard(trip) {
+  return h('section', { class: 'card sweep-card' },
+    h('div', { class: 'sweep-head' }, icon('home', 'sweep-ic'),
+      h('div', {}, h('strong', { text: 'Heading home today?' }),
+        h('span', { class: 'muted', text: 'Uncheck the list so everyone repacks, and nothing gets left behind.' }))),
+    h('div', { class: 'btn-row' },
+      btn('Pack for home', () => packForHome(trip), 'primary', 'backpack'),
+      btn('Not needed', () => st().update(`trips/${trip.id}`, { homeAt: Date.now() }), 'small')));
 }
 
 /* ---------- after the trip ---------- */
@@ -679,7 +702,7 @@ function upNextCard(trip) {
   const nowStr = todayStr() + 'T' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
   const next = tripEvents().filter((e) => (e.at.length === 10 ? e.at >= todayStr() : e.at >= nowStr)).slice(0, 4);
   return h('section', { class: 'card' },
-    cardHead('clock', 'Up next', h('a', { class: 'card-link', href: `#/trip/${trip.id}/itinerary`, text: 'Full itinerary' })),
+    cardHead('clock', 'Up next', h('a', { class: 'card-link', href: `#/trip/${trip.id}/plan`, text: 'All plans' })),
     next.length ? h('div', { class: 'tl' }, next.map((e) => eventRow(e, true)))
       : h('div', {},
         h('p', { class: 'muted', text: 'No upcoming bookings or plans.' }),

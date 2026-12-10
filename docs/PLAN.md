@@ -514,3 +514,41 @@ real limit to plan for is adult accounts per crew.
   needs it" chips (Shared → each person and back). It always gathers every copy
   of the item on the trip, even from a one-person view, so no duplicates. With
   one copy, Bag and Status are on the same sheet.
+
+## 15. Fourth review (consumer + marketing): DONE 2026-12-09 (v13a)
+
+David picked these from the fourth review. Positioning line: "Everyone's own
+list, in one place, so nothing gets left behind." Cut what doesn't serve it.
+
+1. **Remove the Overview hero card.** It repeats the trip type and dates now
+   shown in the themed header. The countdown ("11 days to go") moves into the
+   header meta line.
+2. **Merge Itinerary and Notes & files into one "Plans" tab** (3 trip tabs:
+   Overview, Pack, Plans). No data changes; old `#/trip/<id>/itinerary` and
+   `/notes` links open Plans.
+3. **Remove the Savage attitude.** Friendly and Heckle only; phones set to
+   Savage switch to Heckle. Drop "Show more attitudes".
+4. **Shorter Settings.** Travelers and Invite to crew at the top; Devices,
+   This device and Games move to one "Family devices & games" screen.
+5. **Review list after Create trip.** Keep the full list, but right after
+   Create trip show a "Review list" screen to untick whole categories (and see
+   per-person counts) before opening the trip. Fix starter notes that don't fit
+   every trip type they're on (e.g. "Reservations & permits" on Ski).
+6. **Pack: "All" label and search.** On Everyone, the big box on rows with
+   several people gets a small "All" label; a search button sits next to Filter.
+7. **Pack for home.** Trip menu item, plus an Overview card on the last day of
+   the trip: clears checkmarks on personal and shared gear so everyone repacks
+   for the trip back. To-dos and consumables (toiletries marked as used up) are
+   left out.
+8. **Share as text / Print** in the trip menu: plain text by person and
+   category through the share sheet; Print opens a clean printable page.
+
+Built as decided, with these details: the countdown sits on the trip-type line
+("SKI · 11 DAYS TO GO"); Plans has Day by day / Bookings / Notes; "Pack for
+home" replaces "Uncheck everything" in the menu and leaves to-dos and Food &
+Water alone (trip gets `homeAt` so the card stops showing); a trip without
+Shared/people still skips the review if its list is empty. Starter notes fixed:
+Reservations & permits, Swimsuit, Sandals, Toothpaste, Sunscreen, Prescription
+medications, pet bowls (existing Libraries keep their old notes). Also fixed:
+the "Leaving tomorrow" card showed on every day of a trip; it now shows only the
+day before and the day of departure. Test: `tests/fourth-test.js`.

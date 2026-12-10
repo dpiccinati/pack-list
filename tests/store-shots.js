@@ -54,7 +54,7 @@ const SHOTS = [
   await p.locator('.sheet .chip:text-is("Ski")').tap(); await p.waitForTimeout(500);
   await p.evaluate(() => { const s = document.querySelector('.sheet .sheet-body') || document.querySelector('.sheet'); s.scrollTop = s.scrollHeight; });
   await p.waitForTimeout(400); await shot('1-builds');
-  await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(1500);
+  await p.click('.sheet button:text-is("Next: review list")'); await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(1500);
   const tid = p.url().split('/trip/')[1].split('/')[0];
 
   // Some of the crew have started packing.

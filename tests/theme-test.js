@@ -21,7 +21,7 @@ const U = 'http://localhost:8124/';
     await p.click('header button:has-text("New trip")'); await p.waitForTimeout(400);
     await p.fill('.sheet input[placeholder="e.g. Tahoe ski week"]', name);
     await p.locator(`.sheet .chip:text-is("${type}")`).tap();
-    await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(900);
+    await p.click('.sheet button:text-is("Next: review list")'); await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(900);
     return p.url().split('/trip/')[1].split('/')[0];
   };
   const ski = await make('Tahoe ski week', 'Ski');

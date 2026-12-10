@@ -19,7 +19,7 @@ const SS = require('path').join(__dirname, 'out', 'addr-');
   await p.fill('.sheet input[placeholder="e.g. Tahoe ski week"]', 'Tahoe');
   await p.fill('.sheet input[placeholder="Town or address, e.g. Truckee"]', '1234 Pine Ave, Truckee, CA');
   await p.locator('.sheet .chip:text-is("Ski")').tap();
-  await p.waitForTimeout(300); await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(900);
+  await p.waitForTimeout(300); await p.click('.sheet button:text-is("Next: review list")'); await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(900);
   await p.screenshot({ path: SS + '1-overview.png' });
   await p.click('.addr-link'); await p.waitForTimeout(400);
   await p.screenshot({ path: SS + '2-menu.png' });

@@ -333,8 +333,9 @@ a { color: inherit; text-decoration: none; }
 /* Pack tab: person chips scroll, the Filter button stays put on the right. */
 .pack-filter-row { display: flex; align-items: center; gap: 4px; padding-right: 12px; }
 .pack-filter-row .chip-row { flex: 1; min-width: 0; }
-.filter-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; }
-.filter-btn .ic { width: 16px; height: 16px; }
+.filter-btn, .search-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.filter-btn .ic, .search-btn .ic { width: 16px; height: 16px; }
+.search-btn { padding-left: 10px; padding-right: 10px; }
 .search-wrap.in-sheet { padding: 0; margin-bottom: 12px; }
 .search-wrap.in-sheet .search-ic { left: 14px; margin-top: 0; }
 /* Merged row: one item, a check chip per person. */
@@ -570,12 +571,6 @@ body.has-tabs .fab { bottom: calc(var(--tabs-h) + var(--safe-b) + 16px); }
 .shelf-item.locked .gnome { filter: grayscale(1) brightness(.35) opacity(.45); }
 .victory { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 4px 0 8px; }
 .victory-title { font: 800 22px var(--head); margin: 6px 0 0; }
-.hero.slim { margin: 12px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; border-radius: 18px; }
-.slim-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.hero.slim .hero-meta { font-size: 14.5px; }
-.hero.slim .avatar { width: 26px; height: 26px; font-size: 11px; }
-.hero.slim .count { padding: 7px 8px; min-width: 58px; }
-.hero.slim .count strong { font-size: 26px; }
 .tl-main .addr-link { margin-top: 6px; padding: 6px 10px; font-size: 14px; border-radius: 10px; }
 .contact-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .contact-link { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; padding: 7px 10px; border-radius: 10px; background: var(--bg); border: 1.5px solid var(--line); color: var(--slate); font-size: 14px; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -662,8 +657,6 @@ body.kid-mode .check { width: 58px; height: 58px; }
 .wx-tip-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .wx-tip-main strong { font-size: 15px; }
 .wx-tip .btn { flex: none; width: auto; }
-/* Games: opt-in for the Savage attitude. */
-.more-attitudes { display: block; margin-top: 6px; background: none; border: 0; padding: 4px 0; color: var(--rust); font: inherit; font-size: 14px; font-weight: 700; text-decoration: underline; cursor: pointer; }
 /* Welcome screens: the app icon. */
 .login-logo { width: 88px; height: 88px; border-radius: 20px; box-shadow: var(--shadow); display: block; margin: 0 auto 6px; }
 /* Settings: Advanced fold-out. */
@@ -748,6 +741,7 @@ body.kid-mode .check { width: 58px; height: 58px; }
 .th-type { font: 700 12px/15px var(--head); letter-spacing: .1em; text-transform: uppercase; }
 .th-name { margin: 0; font: 800 26px/29px var(--head); letter-spacing: .01em; }
 .th-meta { font-size: 13px; line-height: 18px; font-weight: 600; }
+.th-when { color: #ffe9a8; }
 
 /* ---------- devices (Settings → crew) ---------- */
 .devices { margin-top: 14px; display: grid; gap: 10px; }
@@ -755,3 +749,34 @@ body.kid-mode .check { width: 58px; height: 58px; }
 .device .person-name { display: flex; flex-direction: column; min-width: 0; }
 .device .person-name .muted { font-weight: 500; }
 .device .avatar .ic { width: 16px; height: 16px; }
+
+/* ---------- New trip → Review list ---------- */
+.review-list { display: grid; gap: 2px; margin: 10px 0; }
+.review-row { display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.review-row input { width: 22px; height: 22px; flex: none; accent-color: var(--forest); }
+.review-main { flex: 1; min-width: 0; overflow: hidden; display: flex; flex-direction: column; }
+.review-main .small { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.review-n { font-weight: 700; color: var(--muted); }
+.review-row.off .review-main, .review-row.off .cat-ic, .review-row.off .review-n { opacity: .45; }
+.review-row.off strong { text-decoration: line-through; }
+/* Shared rows: the big box checks off everyone, so it says "All". */
+.item.merged .check { height: auto; align-content: center; gap: 2px; }
+.check-all { font: 700 10.5px/1 var(--head); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+/* ---------- Print list (trip ••• → Print list) ---------- */
+.print-page { display: none; }
+@media print {
+  body.printing > *:not(.print-page) { display: none !important; }
+  body.printing .print-page { display: block; color: #000; background: #fff; font: 11pt/1.35 system-ui, sans-serif; padding: 0 8mm; }
+  .print-page h1 { font-size: 20pt; margin: 0 0 2pt; }
+  .print-page h2 { font-size: 14pt; margin: 12pt 0 4pt; border-bottom: 1px solid #999; padding-bottom: 2pt; break-after: avoid; }
+  .print-page h3 { font-size: 10pt; margin: 6pt 0 2pt; text-transform: uppercase; letter-spacing: .05em; color: #444; break-after: avoid; }
+  .print-page section { columns: 2; column-gap: 10mm; }
+  .print-page section > h2 { column-span: all; }
+  .print-page .print-cat { break-inside: avoid; }
+  .print-page ul { list-style: none; margin: 0; padding: 0; }
+  .print-page li { display: flex; gap: 6pt; align-items: center; padding: 1.5pt 0; }
+  .print-page .pbox { width: 9pt; height: 9pt; border: 1px solid #000; flex: none; }
+  .print-page .pbox.on { background: #000; }
+  .print-sub { color: #555; margin: 0 0 6pt; }
+}

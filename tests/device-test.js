@@ -30,7 +30,7 @@ const texts = async (p, sel) => (await p.locator(sel).allTextContents()).map((s)
   const phone = await open(b, 'iPhone 13', 'phone'); await login(phone, true);
   const pad = await open(b, 'iPad Mini', 'iPad'); await login(pad, false);
 
-  await phone.goto(U + '#/settings'); await phone.waitForTimeout(1500);
+  await phone.goto(U + '#/settings/devices'); await phone.waitForTimeout(1500);
   const names = await texts(phone, '.device .person-name > span:first-child');
   eq(names.sort(), ['David’s iPad', 'David’s iPhone'], 'crew lists both devices');
   ok((await texts(phone, '.device .muted')).some((t) => t.startsWith('this device')), 'this device marked');
@@ -38,7 +38,7 @@ const texts = async (p, sel) => (await p.locator(sel).allTextContents()).map((s)
   eq(await phone.locator('.device [aria-label="Remove David’s iPhone"]').count(), 0, 'can’t remove this device from itself');
 
   // The iPad becomes Max's (a kid): PIN, then the locked-down app.
-  await pad.goto(U + '#/settings'); await pad.waitForTimeout(800);
+  await pad.goto(U + '#/settings/devices'); await pad.waitForTimeout(800);
   ok(await pad.locator('.card:has-text("This device") select option:text-is("Max (kid)")').count() === 1, 'kids marked in the picker');
   pad.answers = ['12', '']; await pad.selectOption('select[aria-label="Who uses this device"]', 'Max'); await pad.waitForTimeout(500);
   eq(await pad.locator('#tabs a').count(), 3, 'a bad PIN keeps the iPad unlocked');
@@ -73,10 +73,13 @@ const texts = async (p, sel) => (await p.locator(sel).allTextContents()).map((s)
   eq(await pad.locator('.card h3').first().textContent(), 'Max’s iPad', 'locked settings');
   eq(await pad.locator('button:has-text("Sign out")').count(), 0, 'no Sign out button while locked');
   await pad.screenshot({ path: SS + '2-kid-settings.png' });
+  await pad.goto(U + '#/settings/devices'); await pad.waitForTimeout(500);
+  eq(await pad.locator('.card h3').first().textContent(), 'Max’s iPad', 'Devices & games stays locked too');
   pad.answers = ['9999']; await pad.click('button:has-text("Unlock")'); await pad.waitForTimeout(500);
   eq(await pad.locator('.card h3').first().textContent(), 'Max’s iPad', 'wrong PIN stays locked');
   pad.answers = ['1234']; await pad.click('button:has-text("Unlock")'); await pad.waitForTimeout(800);
   eq(await pad.locator('#tabs a').count(), 3, 'right PIN unlocks');
+  await pad.goto(U + '#/settings/devices'); await pad.waitForTimeout(600);
   eq(await pad.locator('select[aria-label="Who uses this device"]').inputValue(), '', 'back to the account holder');
 
   // Lock it again, then remove it from the phone: the iPad signs out.

@@ -84,7 +84,7 @@ const until = async (fn, ms = 6000) => { const t = Date.now(); while (Date.now()
   await p.click('.sheet .chip:text-is("Ski")');
   await p.waitForSelector('.sheet .traveler-picker .chip:text-is("Cal")', { timeout: 10000 }); // the new person syncs in
   if (!(await p.locator('.sheet .traveler-picker .chip.on:text-is("Cal")').count())) await p.click('.sheet .traveler-picker .chip:text-is("Cal")');
-  await p.click('.sheet button:text-is("Create trip")');
+  await p.click('.sheet button:text-is("Next: review list")'); await p.click('.sheet button:text-is("Create trip")');
   await p.waitForSelector('.sheet h2:has-text("Pack together with Cal")', { timeout: 8000 }).catch(() => {});
   ok(await p.locator('.sheet h2:has-text("Pack together with Cal")').count() === 1, 'invite prompt after a crew trip');
   await p.screenshot({ path: SS + '1-invite.png' });

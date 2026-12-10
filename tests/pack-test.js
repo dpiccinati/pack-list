@@ -21,7 +21,7 @@ const SS = require('path').join(__dirname, 'out', 'pk-');
   await p.click('text=New trip'); await p.waitForTimeout(700);
   await p.fill('.sheet input[placeholder="e.g. Tahoe ski week"]', 'Tahoe');
   await p.locator('.sheet .chip:text-is("Ski")').tap();
-  await p.waitForTimeout(300); await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(900);
+  await p.waitForTimeout(300); await p.click('.sheet button:text-is("Next: review list")'); await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(900);
   await p.locator('.trip-tab:has-text("Pack")').click(); await p.waitForTimeout(800);
 
   const prow = p.locator('.chip-row[aria-label="Person"]');
@@ -53,13 +53,19 @@ const SS = require('path').join(__dirname, 'out', 'pk-');
   eq(await p.locator('.item.merged').count(), 0, 'one person: no merged rows');
   await prow.locator('.chip:has-text("Everyone")').click(); await p.waitForTimeout(300);
 
-  // Filter sheet: search, status, group by.
+  // Search button: a box opens above the list and narrows it as you type.
+  await p.click('.search-btn'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => document.activeElement?.id === 'pack-search'), 'search box opens focused');
+  await p.keyboard.type('sock'); await p.waitForTimeout(400);
+  ok((await p.locator('.group .item .item-name').allInnerTexts()).every((t) => /sock/i.test(t)) && await p.locator('.group .item').count() > 0, 'search narrows the list');
+  await p.click('.search-btn'); await p.waitForTimeout(300);
+  eq(await p.locator('#pack-search').count(), 0, 'closing search clears it');
+  // Filter sheet: status, group by.
   await p.click('.filter-btn'); await p.waitForTimeout(400);
   await p.screenshot({ path: SS + '3-filter.png' });
-  await p.fill('.sheet input[type=search]', 'sock'); await p.waitForTimeout(300);
   await p.click('.sheet .segmented button:text-is("Packed")'); await p.waitForTimeout(300);
   await p.click('.sheet button:text-is("Done")'); await p.waitForTimeout(400);
-  eq(await p.locator('.filter-btn').innerText(), 'Filter · 2', 'filter count');
+  eq(await p.locator('.filter-btn').innerText(), 'Filter · 1', 'filter count');
   await p.click('.filter-btn'); await p.waitForTimeout(400);
   await p.click('.sheet button:text-is("Clear filters")'); await p.waitForTimeout(400);
   ok(await p.locator('.filter-btn').innerText() === 'Filter' && await p.locator('.group .item').count() > 20, 'clear filters');

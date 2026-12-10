@@ -35,15 +35,15 @@ const SECTIONS = [
       [b('To buy'), ' marks things you still need to get. Tap the pill once you have it.'],
       ['Tap ', b('+'), ' to add an item. Tick ', b('Also save to Library'), ' to have it on future trips.']),
   ]],
-  ['calendar', 'Overview, Itinerary, Notes', () => [
+  ['calendar', 'Overview and Plans', () => [
     list(
       [b('Overview'), ': countdown, weather, packing progress and what’s next. When rain, freezing nights, heat or snow show up in the forecast, it suggests gear to add.'],
       [b('Before you leave'), ' on the Overview holds the jobs for the day you go (hold the mail, lock up). On departure day, ', b('Last sweep'), ' shows everything still to pack or do in one big list.'],
       ['After a trip, ', b('Did you forget anything?'), ' asks what you wished you’d brought and what you never used, and updates your Library.'],
       ['Trip ', b('•••'), ' → ', b('Add to calendar'), ' puts the trip in your phone’s calendar with two packing reminders.'],
-      [b('Itinerary'), ': ', b('Day by day'), ' is the schedule; ', b('Reservations'), ' holds flights, lodging and rentals with their confirmations. Tap an address, phone number or email to get directions, call or write.'],
-      [b('Notes'), ': anything else. Pinned notes show on the Overview.']),
-    p('The ', b('•••'), ' menu on a trip has the rest: edit details, bags, save as template, uncheck everything.'),
+      [b('Plans'), ': ', b('Day by day'), ' is the schedule; ', b('Bookings'), ' holds flights, lodging and rentals with their confirmations. Tap an address, phone number or email to get directions, call or write.'],
+      [b('Notes'), ' (in Plans): door codes, Wi-Fi, anything else, plus photos and PDFs. Pinned notes show on the Overview.']),
+    p('The ', b('•••'), ' menu on a trip has the rest: edit details, bags, save as template, share the list as text or print it, and ', b('Pack for home'), ', which unchecks the list on the last day so everyone repacks.'),
   ]],
   ['people', 'Sharing', () => [
     list(

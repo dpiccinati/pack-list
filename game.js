@@ -15,6 +15,7 @@ const load = () => {
   if (G) return G;
   try { G = { ...DEF, ...JSON.parse(pref.get(KEY) || '{}') }; } catch { G = { ...DEF }; }
   if (G.def == null) G.def = G.mode === 'gnome' ? 'gnome' : 'none'; // older single "mode" setting
+  if (G.tone === 'savage') G.tone = 'cheeky'; // Savage was removed; it becomes Heckle
   return G;
 };
 const save = () => { try { pref.set(KEY, JSON.stringify(G)); } catch { /* private mode */ } };
@@ -152,26 +153,6 @@ const Q = {
     m25: ['25%. Cute.', 'A quarter done. I’m not worried. Yet.'],
     m50: ['Halfway. I’m only slightly worried.', '50%? Who taught you to pack?'],
     m75: ['75%?! Somebody stop this person.', 'Three quarters. My beard is sweating.'],
-  },
-  // Explicit: swearing, but nothing about anyone's race, body or sex life.
-  savage: {
-    sleep: ['Zzz… wake me when you get off your ass.', 'Zzz… dreaming about how badly you’re going to screw this up.'],
-    start: ['Zero items packed. Holy shit, that’s impressive in the worst way.', 'I’ve packed my whole damn life already. Your move.', 'Are you going to pack or just stare at your phone like a dumbass?'],
-    ahead: ['I’m {diff} points ahead. Get your shit together.', 'You pack like a hungover sloth.', 'I’ve seen houseplants with more hustle than you.', 'What the hell are you doing? Packing in slow motion?', 'My grandpa packs faster, and he’s a damn lawn ornament.'],
-    slight: ['I’m ahead, jackass. Move it.', 'Pick up the pace or eat my dust, damn it.', 'Close only counts in horseshoes, buddy.'],
-    close: ['Dead even. Don’t you dare screw this up now.', 'Tied. I’m sweating my ass off under this hat.', 'One item decides it. Don’t choke.'],
-    behind: ['Oh, NOW you can pack? Where the hell was this yesterday?', 'Lucky streak, smartass.', 'Enjoy the lead. It won’t fucking last.'],
-    wayBehind: ['WHAT THE FUCK. How are you this fast?', 'Slow the hell down! I have tiny legs!', 'This is bullshit. I demand a recount.'],
-    meltdown: ['I quit. No I don’t. Shit. SHIT.', 'Who the hell taught you to pack like this?!', 'I’m going to go scream into a mushroom.'],
-    crunch: ['Under a day left and {left}% to go. You absolute disaster.', 'The car leaves soon and your crap is still everywhere.', 'Tick tock, dipshit.'],
-    lost: ['I WIN. Suck it.', 'Done. Packed. Sitting in the car judging the hell out of you.', 'Gnome: 1. You: dumpster fire.'],
-    lostDone: ['Oh look, you finished. Want a participation trophy, champ?', 'Second place. First loser. Congrats.'],
-    won: ['Fine, you beat me. I need a damn drink.', 'Well, shit. Rematch next trip.', 'I’m not crying, it’s pollen. Screw you.'],
-    item: ['{item}? Still at home, you absolute muppet.', 'Forget the {item}? Hell yes, let’s suffer.', '{item}. Not packed. Truly fucking unbelievable.', 'Pack the damn {item} already.'],
-    unpack: ['Unpacking? Are you shitting me?', 'Going backwards. Brilliant. Fucking brilliant.'],
-    m25: ['25%. Slow clap, dumbass.', 'A quarter done. Don’t hurt yourself.'],
-    m50: ['Halfway. Don’t get cocky.', '50%. Holy crap, it’s alive.'],
-    m75: ['75%?! Oh hell no.', 'Three quarters. I’m starting to sweat, damn it.'],
   },
   friendly: {
     sleep: ['Zzz… start whenever you like.', 'Zzz… I’m saving my energy.'],
@@ -335,16 +316,6 @@ const AQ = {
     allDone: ['Everyone’s packed! Have an amazing trip!'],
     check: ['Nice one, {name}!', 'Go {name}!'],
     claim: ['Thanks for helping, {name}! +2 bonus.'],
-  },
-  savage: {
-    start: ['Zero items packed. What the hell are you all doing?', 'On your marks, get set, get off your asses.'],
-    leader: ['{leader} is winning. The rest of you are embarrassing.', '{leader} is in the lead. Everyone else, get your shit together.'],
-    last: ['{last} is dead last. Holy crap, {last}.', '{last}, we’re leaving soon. Pack your damn stuff.', '{last} packs like a sloth on sedatives.'],
-    close: ['{leader} and {second} are neck and neck. Most exciting shit I’ve seen all week.'],
-    finished: ['{name} is fucking DONE. Show-off.', '{name} finished. The rest of you, move your asses.'],
-    allDone: ['Everyone’s packed. About damn time.'],
-    check: ['{name} packed something. Alert the media.', 'Hell yeah, {name}.'],
-    claim: ['{name} claimed a shared job. Suck-up. +2.'],
   },
 };
 const tone = () => AQ[load().tone] || AQ.cheeky;
@@ -563,19 +534,11 @@ const check = (label, on, fn, hint) => h('label', { class: 'check-line' },
 
 function phoneOptions(trip, mode) {
   const g = load();
-  // Savage swears, so it stays hidden until someone opts in on this phone.
-  // Phones that already picked it keep it.
-  const savageOn = g.savageOn || g.tone === 'savage';
-  const tones = [['friendly', 'Friendly'], ['cheeky', 'Heckle'], ...(savageOn ? [['savage', 'Savage']] : [])];
-  const unlockSavage = () => {
-    if (!confirm('Savage swears (no slurs or sexual content). Turn it on for this phone?')) return;
-    setPref({ savageOn: true, tone: 'savage' });
-  };
+  const tones = [['friendly', 'Friendly'], ['cheeky', 'Heckle']];
   const out = [
     h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'Gnome attitude (this phone)' }),
       segmented(tones, g.tone, (v) => setPref({ tone: v })),
-      h('span', { class: 'hint', text: { friendly: 'Cheers you on.', cheeky: 'Teases you, kid-friendly.', savage: 'Mean, with swearing. Not for the kids’ phones.' }[g.tone] || '' }),
-      !savageOn && !g.kid ? h('button', { type: 'button', class: 'link-btn more-attitudes', onclick: unlockSavage, text: 'Show more attitudes' }) : null),
+      h('span', { class: 'hint', text: { friendly: 'Cheers you on.', cheeky: 'Teases you, kid-friendly.' }[g.tone] || '' })),
   ];
   if (mode === 'gnome') {
     out.push(h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'Gnome speed' }),

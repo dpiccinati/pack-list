@@ -18,7 +18,7 @@ const SS = require('path').join(__dirname, 'out', 'gd-');
   eq(await p.locator('.install-card strong').allInnerTexts(), ['New to PackTogether?'], 'then the guide card');
   await p.screenshot({ path: SS + '1-trips.png' });
   await p.click('.install-card button:has-text("Read the guide")'); await p.waitForTimeout(500);
-  eq(await p.locator('.guide-sec summary').allInnerTexts(), ['The big idea', 'Start a trip', 'Pack', 'Overview, Itinerary, Notes', 'Sharing', 'Games', 'Get the app on your phone'], 'guide sections');
+  eq(await p.locator('.guide-sec summary').allInnerTexts(), ['The big idea', 'Start a trip', 'Pack', 'Overview and Plans', 'Sharing', 'Games', 'Get the app on your phone'], 'guide sections');
   await p.screenshot({ path: SS + '2-guide.png' });
   await p.click('.guide-sec summary:has-text("Sharing")'); await p.waitForTimeout(300);
   await p.locator('.guide-sec:has-text("Sharing")').screenshot({ path: SS + '3-sharing.png' });

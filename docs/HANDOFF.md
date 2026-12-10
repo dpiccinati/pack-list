@@ -6,7 +6,7 @@ https://dpiccinati.github.io/pack-list/ from the `main` branch of
 The plan is to beta test it, then release on the App Store.
 
 **Next up:** work through `docs/PLAN.md`. The name is decided: **PackTogether**. David chose to do **all of it before
-beta**. Tagline: "Get the whole crew packed"; App Store subtitle: "Group packing lists for trips". Visible text says "crew", not "family" (see PLAN.md). Sections 0–7 are built (name, onboarding, packing, New trip form, navigation, polish, games, new features); 8a (Delete account) is built and its rules are published; 8b privacy.html is drafted and waits for David's review and contact email (not linked). Sections 9 (new duffel app icon) and 10 (SETUP.md) are done. The privacy policy review is deferred until the App Store submission (privacy.html stays unlinked until then). Section 11 (second review) is done: Try it first, Before You Leave as Overview to-dos plus a departure-day Last sweep, the post-trip "Did you forget anything?" review, a simpler Settings (Advanced fold) and store screenshots in docs/store/. No gnome mascot (games only); the app icon is an illustrated green duffel in a mountain scene.
+beta**. Tagline: "Get the whole crew packed"; App Store subtitle: "Group packing lists for trips". Visible text says "crew", not "family" (see PLAN.md). Sections 0–7 are built (name, onboarding, packing, New trip form, navigation, polish, games, new features); 8a (Delete account) is built and its rules are published; 8b privacy.html is drafted and waits for David's review and contact email (not linked). Sections 9 (new duffel app icon) and 10 (SETUP.md) are done. The privacy policy review is deferred until the App Store submission (privacy.html stays unlinked until then). Section 11 (second review) is done: Try it first, Before You Leave as Overview to-dos plus a departure-day Last sweep, the post-trip "Did you forget anything?" review, a simpler Settings (Advanced fold) and store screenshots in docs/store/. No gnome mascot (games only); the app icon is an illustrated green duffel in a mountain scene. Sections 13–15 are done (trip themes, device profiles, the fourth review: Plans tab, Review list after New trip, Pack for home, share/print, shorter Settings with a Devices & games screen, no Savage attitude).
 Anything that needs a Mac (native wrapper, Xcode, Sign in with
 Apple) waits until after beta; David is working from a Windows laptop.
 
@@ -26,10 +26,10 @@ Vanilla JavaScript ES modules, no build step. Edit a file, reload the page.
 | File | What's in it |
 |---|---|
 | `index.html`, `styles.css` | Shell and all styles (light + dark) |
-| `app.js` | Routing, sign-in, family setup, Trips / Library (with Templates) / Settings (and the Games screen), invites, backup |
+| `app.js` | Routing, sign-in, family setup, Trips / Library (with Templates) / Settings (and its Devices & games screen), invites, backup |
 | `trip.js` | Inside a trip: live data, list generation, the trip view and Overview (to-dos, sweep, weather, reminders) |
 | `pack.js` | The Pack tab: rows, filters, quick add, edit entry, bags |
-| `itinerary.js` | Itinerary (day by day + reservations) and Notes & files |
+| `itinerary.js` | The Plans tab: day by day, bookings, and notes & files (old `/itinerary`, `/notes`, `/plan`, `/bookings` links still work) |
 | `tripsheets.js` | Trip menu, sharing/joining, New trip, Edit trip, templates |
 | `prefs.js` | Every localStorage key in one list; what Sign out forgets |
 | `device.js` | Who uses this device (kid profiles, PIN) and its id in the crew's device list |

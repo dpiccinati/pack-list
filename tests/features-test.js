@@ -16,7 +16,7 @@ const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
     await p.fill('.sheet input[type=date] >> nth=0', a); await p.fill('.sheet input[type=date] >> nth=1', z);
     await p.locator('.sheet .chip:text-is("Ski")').tap();
     if (src) { await p.locator('.sheet select').last().selectOption({ label: src }); await p.waitForTimeout(800); ok(/^\d+ items will go on the checklist plus \d+ to-dos/.test(await p.locator('.sheet .hint.strong').innerText()), 'copy preview counts items and to-dos separately'); }
-    await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(1000);
+    await p.click('.sheet button:text-is("Next: review list")'); await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(1000);
   };
   // past trip, packed a bit
   await newTrip('Old ski trip', day(-40), day(-37));

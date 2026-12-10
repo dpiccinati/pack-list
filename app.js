@@ -102,7 +102,7 @@ function currentView() {
   }
   // Templates live in the Library now; old links still work.
   if (r.view === 'templates') { history.replaceState(null, '', '#/library'); return libraryView(); }
-  if (r.view === 'settings') return r.id === 'games' ? gamesView() : kidDevice() ? kidSettingsView() : settingsView();
+  if (r.view === 'settings') return r.id === 'games' ? gamesView() : kidDevice() ? kidSettingsView() : r.id === 'devices' ? devicesView() : settingsView();
   return tripsView();
 }
 
@@ -618,6 +618,20 @@ function gamesView() {
   };
 }
 
+// Devices & games: who uses this device, the crew's devices, and the games.
+function devicesView() {
+  const crew = st().mode === 'firebase' && !st().trial;
+  return {
+    key: 'settings-devices', tab: 'settings',
+    header: () => bar('Devices & games', { back: '#/settings' }),
+    top: () => [
+      deviceCard(),
+      crew ? h('section', { class: 'card' }, devicesList() || h('p', { class: 'hint', text: 'No devices yet.' }), planLine()) : null,
+      gameSettingsCard(),
+    ],
+  };
+}
+
 function templateMenu(t) {
   menuSheet(t.name, [
     ['Start a trip from this template', () => newTripSheet({ templateId: t.id, tripTypes: t.tripTypes, travelers: t.travelers }), false, 'plus'],
@@ -758,19 +772,28 @@ function settingsView() {
     newPerson.value = '';
   };
 
+  const travelers = () => h('section', { class: 'card' },
+      h('div', { class: 'card-head' }, h('h3', {}, icon('people'), 'Travelers')),
+      h('p', { class: 'hint', text: 'The people and pets you pick from when you plan a trip. Kids get “Kids only” items and pets get pet items (dog, cat or other pet). Everyone else counts as an adult.' }),
+      h('div', { class: 'people' }, s.people.map((p, i) => h('div', { class: 'person' },
+        isPetKind(p.kind) ? h('span', { class: 'avatar sm pet' }, icon('dog')) : h('span', { class: 'avatar sm', text: p.name.slice(0, 2).toUpperCase() }),
+        h('span', { class: 'person-name', text: p.name }),
+        (() => {
+          const sel = selectEl(KINDS, p.kind || 'adult');
+          sel.addEventListener('change', () => { const ppl = [...s.people]; ppl[i] = { ...p, kind: sel.value }; saveSettings({ people: ppl }); });
+          return sel;
+        })(),
+        iconBtn('trash', 'Remove ' + p.name, () => { if (confirm(`Remove ${p.name}? Existing trip items keep the name.`)) saveSettings({ people: s.people.filter((_, j) => j !== i) }); }, 'small')))),
+      h('div', { class: 'add-person' }, newPerson, h('div', { class: 'add-person-row' }, newKind, btn('Add', addPerson, '', 'plus'))));
+
   return {
     key: 'settings', tab: 'settings',
     header: () => bar('Settings', { actions: [iconBtn('help', 'How to use PackTogether', guideSheet)] }),
     top: () => [
-      h('section', { class: 'card' },
-        h('div', { class: 'card-head' }, h('h3', {}, icon('people'), 'You')),
-        h('p', { class: 'hint', text: st().trial ? 'Trying it out: lists are saved on this phone only.' : st().mode === 'local' ? 'Demo mode: data is saved on this device only.' : `Signed in as ${S.user.email}` }),
-        st().trial ? h('div', { class: 'btn-row' }, btn('Create a free account', () => endTrial(), 'primary small'), btn('I already have one', () => endTrial(false), 'small')) : null,
-        h('div', { class: 'add-line' }, nameInput, btn('Save name', async () => {
-          const n = nameInput.value.trim(); if (!n) return;
-          await st().setName(n); S.user = { ...S.user, name: n }; toast('Name saved'); render();
-        })),
-        h('p', { class: 'hint', text: 'Shown as “packed by” on items you check off.' })),
+      st().trial ? h('section', { class: 'card' },
+        h('p', { class: 'hint', text: 'Trying it out: lists are saved on this phone only.' }),
+        h('div', { class: 'btn-row' }, btn('Create a free account', () => endTrial(), 'primary small'), btn('I already have one', () => endTrial(false), 'small'))) : null,
+      travelers(),
       st().mode === 'firebase' ? h('section', { class: 'card' },
         h('div', { class: 'card-head' }, h('h3', {}, icon('home'), S.household?.name || 'Your crew')),
         h('p', { class: 'hint', text: 'Everyone in your crew shares this Library, your templates and your trips. Trips you share with other crews are the only thing they can see.' }),
@@ -778,28 +801,19 @@ function settingsView() {
           h('span', { class: 'avatar sm', text: n.slice(0, 2).toUpperCase() }), h('span', { class: 'person-name', text: n })))),
         h('div', { class: 'btn-row' },
           btn('Invite to crew', familyInvite, 'primary', 'people'),
-          btn('Rename', () => { const n = prompt('Crew name', S.household?.name || ''); if (n && n.trim()) st().update(`households/${st().hid}`, { name: n.trim() }); }, '', 'edit')),
-        devicesList(), planLine()) : null,
-      deviceCard(),
-      h('a', { class: 'card settings-row', href: '#/settings/games' },
-        h('span', { class: 'cat-ic', style: '--c:var(--rust)' }, icon('star')),
-        h('span', { class: 'settings-row-main' }, h('strong', { text: 'Games' }), h('span', { class: 'muted', text: gamesSummary() })),
+          btn('Rename', () => { const n = prompt('Crew name', S.household?.name || ''); if (n && n.trim()) st().update(`households/${st().hid}`, { name: n.trim() }); }, '', 'edit'))) : null,
+      h('a', { class: 'card settings-row', href: '#/settings/devices' },
+        h('span', { class: 'cat-ic', style: '--c:var(--rust)' }, icon('phone')),
+        h('span', { class: 'settings-row-main' }, h('strong', { text: 'Devices & games' }), h('span', { class: 'muted', text: `This ${deviceKind()}: ${profile().person || S.user.name} · ${gamesSummary()}` })),
         icon('back', 'chev-right')),
       h('section', { class: 'card' },
-        h('div', { class: 'card-head' }, h('h3', {}, icon('people'), 'Travelers')),
-        h('p', { class: 'hint', text: 'The people and pets you pick from when you plan a trip. Kids get “Kids only” items and pets get pet items (dog, cat or other pet). Everyone else counts as an adult.' }),
-        h('div', { class: 'people' }, s.people.map((p, i) => h('div', { class: 'person' },
-          isPetKind(p.kind) ? h('span', { class: 'avatar sm pet' }, icon('dog')) : h('span', { class: 'avatar sm', text: p.name.slice(0, 2).toUpperCase() }),
-          h('span', { class: 'person-name', text: p.name }),
-          (() => {
-            const sel = selectEl(KINDS, p.kind || 'adult');
-            sel.addEventListener('change', () => { const ppl = [...s.people]; ppl[i] = { ...p, kind: sel.value }; saveSettings({ people: ppl }); });
-            return sel;
-          })(),
-          iconBtn('trash', 'Remove ' + p.name, () => { if (confirm(`Remove ${p.name}? Existing trip items keep the name.`)) saveSettings({ people: s.people.filter((_, j) => j !== i) }); }, 'small')))),
-        h('div', { class: 'add-person' }, newPerson, h('div', { class: 'add-person-row' }, newKind, btn('Add', addPerson, '', 'plus')))),
-      h('section', { class: 'card' },
-        h('div', { class: 'card-head' }, h('h3', {}, icon('help'), 'Help & account')),
+        h('div', { class: 'card-head' }, h('h3', {}, icon('help'), 'Your account')),
+        st().trial ? null : h('p', { class: 'hint', text: st().mode === 'local' ? 'Demo mode: data is saved on this device only.' : `Signed in as ${S.user.email}` }),
+        h('div', { class: 'add-line' }, nameInput, btn('Save name', async () => {
+          const n = nameInput.value.trim(); if (!n) return;
+          await st().setName(n); S.user = { ...S.user, name: n }; toast('Name saved'); render();
+        })),
+        h('p', { class: 'hint', text: 'Your name shows as “packed by” on items you check off.' }),
         h('div', { class: 'stack' },
           btn('How to use PackTogether', () => guideSheet(), '', 'help'),
           btn('How to install on a phone', () => installSheet(), '', 'phone'),

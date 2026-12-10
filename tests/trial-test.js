@@ -24,7 +24,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails.p
   await p.click('header button:has-text("New trip")'); await p.waitForTimeout(500);
   await p.fill('.sheet input >> nth=0', 'Trial trip');
   await p.click('.sheet .chip:text-is("Ski")');
-  await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(1200);
+  await p.click('.sheet button:text-is("Next: review list")'); await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(1200);
   await p.goto(URL0 + '#/trips'); await p.waitForTimeout(800);
   await p.screenshot({ path: SS + '2-trips.png' });
   ok((await p.locator('.trip-card .hero-name').allTextContents()).includes('Trial trip'), 'trial trip saved');

@@ -34,7 +34,7 @@ const RAW = [
   ['Documents & Money', 'Credit cards & some cash', 'adults', 'GSBCW'],
   ['Documents & Money', 'Health insurance cards', 'adults', 'GSBCW'],
   ['Documents & Money', 'Passports', 'each', 'GW', '', 'International trips only'],
-  ['Documents & Money', 'Reservations & permits', 'shared', 'GSBCW', '', 'Lodging, campsite, wilderness permits'],
+  ['Documents & Money', 'Reservations & permits', 'shared', 'GSBCW', '', 'Lodging, rentals, tickets or permits'],
   ['Documents & Money', 'Parks pass', 'shared', 'BC'],
   ['Documents & Money', 'Lift tickets / season passes', 'each', 'S', '', 'Load on phone or card'],
 
@@ -43,9 +43,9 @@ const RAW = [
   ['Clothing', 'T-shirts', 'each', 'GCW'],
   ['Clothing', 'Pants / shorts', 'each', 'GCW'],
   ['Clothing', 'Pajamas', 'each', 'GSCW'],
-  ['Clothing', 'Swimsuit', 'each', 'GSW', '', 'Pool / hot tub'],
+  ['Clothing', 'Swimsuit', 'each', 'GSW', '', 'Pool, hot tub or beach'],
   ['Clothing', 'Walking shoes', 'each', 'GCW'],
-  ['Clothing', 'Sandals / flip-flops', 'each', 'GCW', '', 'Also for campground showers'],
+  ['Clothing', 'Sandals / flip-flops', 'each', 'GCW', '', 'Also for showers and the pool'],
   ['Clothing', 'Sun hat / cap', 'each', 'GBCW'],
   ['Clothing', 'Hiking outfit (worn)', 'each', 'B', '', 'Trail runners, sun shirt, shorts or pants'],
   ['Clothing', 'Hiking socks', 'each', 'B', '2 pairs', 'Wool'],
@@ -109,10 +109,10 @@ const RAW = [
   ['Food & Water', 'Breakfasts & trail snacks', 'each', 'B', '', 'Calorie-dense, repackaged in zip bags'],
 
   ['Toiletries', 'Toothbrush', 'each', 'GSBCW'],
-  ['Toiletries', 'Toothpaste', 'shared', 'GSBCW', '', 'Travel size for backpacking'],
+  ['Toiletries', 'Toothpaste', 'shared', 'GSBCW', '', 'Travel size'],
   ['Toiletries', 'Deodorant', 'adults', 'GSCW'],
   ['Toiletries', 'Shampoo & body wash', 'shared', 'GSCW'],
-  ['Toiletries', 'Sunscreen', 'shared', 'GSBCW', '', 'Small tube for backpacking'],
+  ['Toiletries', 'Sunscreen', 'shared', 'GSBCW', '', 'SPF 30+, even on snow'],
   ['Toiletries', 'Lip balm with SPF', 'each', 'GSBCW'],
   ['Toiletries', 'Sunglasses', 'each', 'GSBCW'],
   ['Toiletries', 'Bath towel', 'each', 'C'],
@@ -121,7 +121,7 @@ const RAW = [
 
   ['Health & First Aid', 'First aid kit', 'shared', 'GSCW'],
   ['Health & First Aid', 'Mini first aid & blister kit', 'shared', 'B', '', 'Pills repackaged, tape, a few bandages'],
-  ['Health & First Aid', 'Prescription medications', 'each', 'GSBCW', '', 'Keep in carry-on'],
+  ['Health & First Aid', 'Prescription medications', 'each', 'GSBCW', '', 'Keep with you, not in checked bags'],
   ['Health & First Aid', 'Pain / fever reducer (adult & kids)', 'shared', 'GSCW'],
   ['Health & First Aid', 'Allergy & motion sickness medicine', 'shared', 'GSCW'],
 
@@ -137,7 +137,7 @@ const RAW = [
   ['Kids', 'Life jackets', 'kids', 'L', '', 'Lakes & boats'],
 
   ['Pets', 'Pet food & treats', 'pets', 'GSBCW', '', 'Meals for every day + 1 extra'],
-  ['Pets', 'Food & water bowls', 'pets', 'GSBCW', '', 'Collapsible for backpacking'],
+  ['Pets', 'Food & water bowls', 'pets', 'GSBCW', '', 'Collapsible ones travel best'],
   ['Pets', 'Medications & flea / tick prevention', 'pets', 'GSBCW'],
   ['Pets', 'Bed or blanket', 'pets', 'GSCW'],
   ['Pets', 'Crate / carrier', 'pets', 'GSCW'],

@@ -35,12 +35,12 @@ const scheme = process.argv[2] || 'light';
   await dates[0].fill(days[0]); await dates[1].fill(days[4]);
   await p.click('.sheet .chip:text-is("Ski")');
   await p.locator('.sheet .sheet-body, .sheet').last().evaluate(el => el.scrollTop = 99999).catch(() => {}); await s('08-newtrip-bottom');
-  await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(2500); await s('09-overview', true);
+  await p.click('.sheet button:text-is("Next: review list")'); await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(2500); await s('09-overview', true);
   await p.click('.trip-tab:has-text("Pack")'); await p.waitForTimeout(800); await s('10-pack'); await s('10b-pack-full', true);
   for (let i = 0; i < 6; i++) { await p.locator('.check:not(.on)').nth(i * 2).click(); await p.waitForTimeout(150); }
   await p.waitForTimeout(800); await s('11-pack-checked');
   await p.click('.fab'); await p.waitForTimeout(400); await s('12-add-item'); await p.locator('.sheet [aria-label=Close]').last().click();
-  await p.click('.trip-tab:has-text("Itinerary")'); await p.waitForTimeout(600); await s('13-plan', true);
+  await p.click('.trip-tab:has-text("Plans")'); await p.waitForTimeout(600); await s('13-plan', true);
   await p.click('.itin-switch button:has-text("Reservations")'); await p.waitForTimeout(600); await s('14-bookings', true);
   await p.click('.trip-tab:has-text("Notes")'); await p.waitForTimeout(600); await s('15-notes', true);
   await p.click('[aria-label="Trip options"]'); await p.waitForTimeout(400); await s('16-trip-menu');

@@ -19,7 +19,7 @@ const SS = require('path').join(__dirname, 'out', 'gn-');
   await p.click('text=New trip'); await p.waitForTimeout(700);
   await p.fill('.sheet input[placeholder="e.g. Tahoe ski week"]', 'Tahoe');
   await p.locator('.sheet .chip:text-is("Ski")').tap();
-  await p.waitForTimeout(300); await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(900);
+  await p.waitForTimeout(300); await p.click('.sheet button:text-is("Next: review list")'); await p.click('.sheet button:text-is("Create trip")'); await p.waitForTimeout(900);
   await p.screenshot({ path: SS + '1-start.png' });
   // pretend the race started 4 days ago
   await p.evaluate(() => { const g = JSON.parse(localStorage.getItem('pack-list-game-v1')); for (const r of Object.values(g.races)) r.start -= 4 * 864e5; localStorage.setItem('pack-list-game-v1', JSON.stringify(g)); });

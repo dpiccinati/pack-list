@@ -1,4 +1,4 @@
-// The Itinerary (day-by-day plans and reservations) and Notes & files tabs.
+// The Plans tab: day-by-day plans, reservations, and notes & files.
 import {
   S, ctx, render, emptyTrip, h, lc, toast, friendlyError, copyText, people, kindOf, KINDS, kindInput, isPet, humans, catIndex, personIndex, myName, initials,
   btn, iconBtn, field, selectEl, textInput, textArea, chipRow, filterChips, chipPicker, segmented, openSheet, menuSheet, ring, shareLink, inviteUrl,
@@ -21,24 +21,25 @@ import { editTripSheet } from './tripsheets.js';
 /* ---------- itinerary: day-by-day plan + reservations ---------- */
 let itinView = 'day';
 export const setItinView = (v) => { itinView = v; };
-export function itineraryTab(trip) {
+export function plansTab(trip) {
   const day = planTab(trip).top;
   const res = bookingsTab().top;
-  const n = S.t.bookings.length;
+  const notes = notesTab().top;
+  const n = S.t.bookings.length, k = S.t.notes.length + S.t.files.length;
   return {
     top: () => [
-      h('div', { class: 'itin-switch' }, segmented([['day', 'Day by day'], ['res', n ? `Reservations · ${n}` : 'Reservations']], itinView, (v) => { itinView = v; render(); })),
-      itinView === 'res' ? res() : day(),
-      fab('Add to itinerary', () => addItinerarySheet(trip)),
+      h('div', { class: 'itin-switch' }, segmented([['day', 'Day by day'], ['res', n ? `Bookings · ${n}` : 'Bookings'], ['notes', k ? `Notes · ${k}` : 'Notes']], itinView, (v) => { itinView = v; render(); })),
+      itinView === 'res' ? res() : itinView === 'notes' ? notes() : day(),
+      itinView === 'notes' ? null : fab('Add to plans', () => addItinerarySheet(trip)),
     ],
   };
 }
 
-// The + on Itinerary: a plan, or a booking of a given type.
+// The + on Plans: a plan, or a booking of a given type.
 function addItinerarySheet(trip) {
   const today = todayStr();
   const def = trip.startDate && today >= trip.startDate && today <= (trip.endDate || trip.startDate) ? today : trip.startDate || '';
-  const close = openSheet('Add to itinerary', [
+  const close = openSheet('Add to plans', [
     btn('Add a plan', () => { close(); planSheet(null, { date: def }); }, 'primary', 'calendar'),
     h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'Or add a booking' }),
       h('div', { class: 'chip-row wrap' }, Object.entries(BOOKING_TYPES).map(([k, v]) =>
@@ -230,7 +231,7 @@ export function bookingSheet(b, presetType) {
 }
 
 /* ---------- notes & files ---------- */
-export function notesTab() {
+function notesTab() {
   return {
     top: () => {
       const notes = [...S.t.notes].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.updatedAt || 0) - (a.updatedAt || 0));
