@@ -726,6 +726,14 @@ body.kid-mode .check { width: 58px; height: 58px; }
 .th-scene { position: absolute; inset: 0; pointer-events: none; opacity: calc(1 - var(--t)); }
 .th-scene.th-night { display: none; }
 @media (prefers-color-scheme: dark) { .th-scene.th-day { display: none; } .th-scene.th-night { display: block; } }
+/* the climbing gnome in the scene (themes.js): flips frames 4x a second while he moves */
+.climber.moving { transition: transform 1.2s ease-in-out; }
+.climber .f2 { opacity: 0; }
+.climber.moving .f1 { animation: cf-a .5s steps(1, end) infinite; }
+.climber.moving .f2 { animation: cf-b .5s steps(1, end) infinite; }
+@keyframes cf-a { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes cf-b { 0% { opacity: 0; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .climber.moving { transition: none; } .climber.moving .f1, .climber.moving .f2 { animation: none; } }
 .th-top {
   position: relative; z-index: 2; display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 10px 0 6px;
   transform: translateY(calc(var(--t) * 96px));

@@ -71,13 +71,20 @@ export function gnomeImg(mood = 'confident', outfit = 'base', cls = '') {
 const DAY = 864e5;
 // Before You Leave entries are to-dos, not packing; games count packing only.
 const packItems = () => S.t.entries.filter((e) => !isTodo(e));
-// The little gnome in a trip's header: dressed for the trip, cheering once
-// everything is packed. None when games are hidden on this phone.
+// The little gnome in a trip's header, dressed for the trip. He climbs or
+// hikes the header scene as the trip gets packed (bottom at 0%, top at 100%,
+// then his winning picture); themes.js draws and moves him. Progress is the
+// whole trip's packing, everyone's items. None when games are hidden.
+const lastClimb = new Map(); // trip id -> progress last shown, so he moves on from there
 export function headerGnome(trip) {
   if (load().hide) return null;
+  const outfit = outfitFor(trip);
   const list = packItems();
-  const done = S.t.loaded?.entries && list.length && list.every((e) => e.status === 'packed');
-  return `gnomes/${outfitFor(trip)}-${done ? 'winning' : 'happy'}.webp`;
+  if (!S.t.loaded?.entries || S.t.id !== trip.id || !list.length) return { outfit, p: 0, prev: 0 };
+  const p = list.filter((e) => e.status === 'packed').length / list.length;
+  const prev = lastClimb.has(trip.id) ? lastClimb.get(trip.id) : 0; // first look: he climbs up to where you are
+  lastClimb.set(trip.id, p);
+  return { outfit, p, prev };
 }
 const yourEntries = (entries, who) => entries.filter((e) => e.person !== undefined && (who === 'All' || e.person === who));
 const pctOf = (list) => (list.length ? list.filter((e) => e.status === 'packed').length / list.length : 0);

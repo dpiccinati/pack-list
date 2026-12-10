@@ -104,11 +104,15 @@ function palm(n) {
 }
 
 const BACK = {
-  trail: (n, c) => sky(n, c) + `<g fill='none' stroke='#fff' stroke-opacity='.22' stroke-width='1.4'><ellipse cx='118' cy='80' rx='42' ry='18'/><ellipse cx='118' cy='80' rx='24' ry='10'/></g>`,
+  trail: (n, c) => sky(n, c) + `<g fill='none' stroke='#fff' stroke-opacity='.22' stroke-width='1.4'><ellipse cx='118' cy='80' rx='42' ry='18'/><ellipse cx='118' cy='80' rx='24' ry='10'/></g>` +
+    `<path d='M30 ${H}Q95 56 160 72V${H}Z' fill='${n ? '#2b3e30' : '#93ad7f'}'/>`, // the gnome's hill
   snow: (n, c) => sky(n, c) + mountain(70, [100, 60], 134, 14, n ? '#2f4560' : '#c9dbea', n ? '#a9bccf' : '#fff') + mountain(92, [128, 38], 166, 16, n ? '#3c5574' : '#dfeaf4', n ? '#c9d6e4' : '#fff'),
   sand: (n, c) => sky(n, c),
-  earth: (n, c) => sky(n, c) + `<g fill='${n ? '#0e160d' : '#3f6a33'}'><path d='M60 ${GT + 12}l12-38 12 38z'/><path d='M78 ${GT + 12}l9-28 9 28z'/><path d='M140 ${GT + 12}l10-36 10 36z'/></g>`,
-  water: (n, c) => sky(n, c) + `<path d='M60 ${GT + 6}Q86 ${GT - 14} 112 ${GT - 4}T160 ${GT - 8}V${GT + 6}Z' fill='${n ? '#10202a' : '#5f8f6a'}'/>`,
+  earth: (n, c) => sky(n, c) + `<g fill='${n ? '#0e160d' : '#3f6a33'}'>` +
+    // the tall pine the gnome climbs: trunk on his right, three layers of branches
+    `<rect x='64' y='80' width='4' height='${GT + 12 - 80}' fill='${n ? '#2a1d12' : '#6e4723'}'/><path d='M66 34l9 15h-4l11 17h-5l12 18H43l12-18h-5l11-17h-4z'/>` +
+    `<path d='M78 ${GT + 12}l9-28 9 28z'/><path d='M140 ${GT + 12}l10-36 10 36z'/></g>`,
+  water: (n, c) => sky(n, c) + `<path d='M50 ${GT + 6}Q80 ${GT - 44} 112 ${GT - 8}T160 ${GT - 8}V${GT + 6}Z' fill='${n ? '#10202a' : '#5f8f6a'}'/>`, // island the gnome hikes
 };
 const FRONT = {
   trail: () => '', snow: () => '',
@@ -117,28 +121,72 @@ const FRONT = {
     (n ? `<path d='M136 ${GT + 12}l4-8 3 5 3-7 3 10z' fill='#ff9a4a'/>` : `<path d='M134 ${GT + 12}h14' stroke='#6e4723' stroke-width='2'/>`),
   water: (n) => `<g transform='translate(104 ${GT - 10})'><path d='M0 18h40l-6 7H6z' fill='${n ? '#c9d3d6' : '#fff'}'/><path d='M21 17V-6l15 23z' fill='${n ? '#d8913a' : '#ffb54d'}'/><path d='M19 17V0L7 17z' fill='${n ? '#b9c3c6' : '#fff'}' fill-opacity='.9'/>${n ? `<circle cx='21' cy='-6' r='1.6' fill='#ffe3a3'/>` : ''}</g>`,
 };
-// Where the gnome stands in each scene (left edge x, feet y), clear of the art.
-const GNOME_AT = { trail: [70, H - 6], snow: [40, H - 10], sand: [52, H - 6], earth: [30, H - 8], water: [62, GT + 2] };
+/* ---------- the climbing gnome ---------- */
+// He goes up his scene as the trip gets packed: the route's first point at 0%,
+// its last at 100%, where he switches to his winning picture. Points are his
+// feet (centre x, y). Climbing scenes have a trunk on his right; hiking ones a
+// slope rising to the right. Frames: gnomes/frames/<outfit>-<move><1|2>.png.
+const ROUTES = {
+  trail: { move: 'hike', pts: [[46, 128], [62, 103], [95, 81], [127, 71]] }, // up the hill
+  // up the small peak's face, across the saddle, then the big peak's shoulder (clear of the ••• button)
+  snow: { move: 'hike', pts: [[55, 126], [76, 121], [90, 85], [111, 84], [119, 62]] },
+  sand: { move: 'climb', pts: [[82, 130], [88, 108], [93, 92]] }, // up the palm
+  earth: { move: 'climb', pts: [[54, 128], [54, 82]] }, // up the tall pine
+  water: { move: 'hike', pts: [[52, 108], [55, 104], [59, 99], [68, 90], [80, 84]] }, // up the island
+};
+function along(pts, v) {
+  const seg = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
+  let d = Math.min(Math.max(v, 0), 1) * seg.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < seg.length; i++) {
+    if (d <= seg[i] || i === seg.length - 1) {
+      const f = seg[i] ? Math.min(d / seg[i], 1) : 0;
+      return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f];
+    }
+    d -= seg[i];
+  }
+  return pts[0];
+}
+const spot = (key, v) => { const [x, y] = along(ROUTES[key].pts, v); return `transform:translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; };
+const winImg = (g) => `<image href='gnomes/${g.outfit}-winning.webp' x='-15' y='-38' width='30' height='38'/>`;
+function climberHtml(key, g, n) {
+  const r = ROUTES[key], at = g.p !== g.prev ? g.prev : g.p;
+  const inner = g.p >= 1 && g.prev >= 1 ? winImg(g)
+    : [1, 2].map((i) => `<image class='f${i}' href='gnomes/frames/${g.outfit}-${r.move}${i}.png' x='-15' y='-38' width='30' height='38'/>`).join('');
+  return `<g class='climber' style='${spot(key, at)}'${n ? " opacity='.9'" : ''}>${inner}</g>`;
+}
 
 const svg = (vb, style, inner, par = 'xMaxYMax meet') => `<svg viewBox='${vb}' preserveAspectRatio='${par}' style='${style}' aria-hidden='true'>${inner}</svg>`;
-function sceneHtml(key, n, gnomeSrc) {
+function sceneHtml(key, n, g) {
   const c = T[key][n ? 'D' : 'L'];
   const art = 'position:absolute;right:0;bottom:0;width:160px;height:136px';
-  let gnome = '';
-  if (gnomeSrc) { const [x, y] = GNOME_AT[key]; gnome = `<image href='${gnomeSrc}' x='${x}' y='${y - 38}' width='30' height='38'${n ? " opacity='.9'" : ''}/>`; }
   return svg(`0 0 160 ${H}`, art, BACK[key](n, c)) +
     svg('0 0 300 30', 'position:absolute;left:0;right:0;bottom:0;width:100%;height:30px', GROUND[key](n), 'none') +
-    svg(`0 0 160 ${H}`, art, FRONT[key](n) + gnome);
+    svg(`0 0 160 ${H}`, art, FRONT[key](n) + (g ? climberHtml(key, g, n) : ''));
 }
 
 // The day and night scenes for a header; CSS shows the one for the current mode.
-export function sceneNodes(key, gnomeSrc) {
-  return ['day', 'night'].map((m) => {
+// g is the gnome from game.js headerGnome ({ outfit, p, prev }) or null. When
+// his progress changed he's drawn at the old spot, then walks to the new one
+// with his two frames flipping.
+export function sceneNodes(key, g) {
+  const els = ['day', 'night'].map((m) => {
     const el = document.createElement('div');
     el.className = 'th-scene th-' + m;
-    el.innerHTML = sceneHtml(key, m === 'night', gnomeSrc);
+    el.innerHTML = sceneHtml(key, m === 'night', g);
     return el;
   });
+  if (g && g.p !== g.prev) {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const cs = els.map((el) => el.querySelector('.climber'));
+      for (const c of cs) { c.classList.add('moving'); c.setAttribute('style', spot(key, g.p)); }
+      setTimeout(() => cs.forEach((c) => {
+        c.classList.remove('moving');
+        if (g.p >= 1) c.innerHTML = winImg(g); // static, trusted markup only
+      }), reduce ? 0 : 1300);
+    }));
+  }
+  return els;
 }
 
 // The header shrinks to a slim bar as the page scrolls: --t goes 0 → 1 over

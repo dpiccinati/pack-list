@@ -29,7 +29,7 @@ const U = 'http://localhost:8124/';
   eq(await p.locator('.th-name').innerText(), 'Tahoe ski week', 'trip name in the themed header');
   eq(await p.locator('.th-type').innerText(), 'SKI', 'trip type above the name');
   eq(await p.locator('.th-scene.th-day svg').count(), 3, 'day scene drawn');
-  ok(await p.locator('.th-scene.th-day image[href*="snow-"]').count() === 1, 'snow gnome in the ski scene');
+  ok(await p.locator('.th-scene.th-day .climber image[href*="snow-"]').count() >= 1, 'snow gnome in the ski scene');
   eq(await bg(), 'rgb(238, 242, 245)', 'snow page color');
   await p.screenshot({ path: SS + 'ski.png' });
 
@@ -55,7 +55,7 @@ const U = 'http://localhost:8124/';
 
   // Other types pick their scenes.
   const beach = await make('Outer Banks', 'Beach');
-  ok(await p.locator('.th-scene.th-day image[href*="beach-"]').count() === 1, 'beach gnome on the beach');
+  ok(await p.locator('.th-scene.th-day .climber image[href*="beach-"]').count() >= 1, 'beach gnome on the beach');
   eq(await bg(), 'rgb(246, 238, 225)', 'sand page color');
   await make('Lake George', 'Lake & Boating');
   eq(await bg(), 'rgb(232, 240, 239)', 'water page color');
