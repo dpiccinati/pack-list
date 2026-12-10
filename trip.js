@@ -8,7 +8,7 @@ import { icon, categoryIcon, catColor, tripTheme, typeTheme, bookingType, BOOKIN
 import { getForecast, geocode, wxInfo } from './weather.js';
 import { categoriesSheet } from './categories.js';
 import { STARTER_ITEMS } from './starter-data.js';
-import { gnomeCard, gnomeStrip, onCheck, claimButton, gameSheet } from './game.js';
+import { gnomeCard, gnomeStrip, onCheck, claimButton, gameSheet, climbScene } from './game.js';
 import { inviteText } from './install.js';
 
 const st = () => ctx.store;
@@ -192,6 +192,7 @@ function slimHero(trip) {
         trip.startDate ? h('span', {}, icon('calendar'), fmtRange(trip.startDate, trip.endDate)) : h('span', {}, icon('calendar'), 'No dates yet'),
         trip.destination ? h('span', {}, icon('pin'), trip.destination) : null),
       (trip.travelers || []).length ? h('div', { class: 'avatars' }, trip.travelers.map((p) => h('span', { class: 'avatar', title: p, text: initials(p) }))) : null),
+    climbScene(trip),
     cd ? h('div', { class: 'count ' + cd.kind }, h('strong', { text: cd.big }), h('span', { text: cd.small })) : null);
 }
 

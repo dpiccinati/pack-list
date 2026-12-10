@@ -57,6 +57,65 @@ export function gnomeImg(mood = 'confident', outfit = 'base', cls = '') {
   return h('img', { class: 'gnome ' + cls, src: `gnomes/${o}-${m}.webp`, alt: '', draggable: 'false', decoding: 'async' });
 }
 
+/* ================= climbing scene (trip header) ================= */
+// A little scene in the trip header. The gnome climbs (trees) or hikes
+// (mountain, hill) from the bottom at 0% packed to the top at 100%, then
+// shows his winning picture. Progress is the whole trip, everyone's items.
+// Frames: gnomes/frames/<outfit>-<climb|hike><1|2>.png, all on one 120x152
+// canvas. When progress changes he moves there, flipping frames 4x a second.
+const SCENE_W = 76, SCENE_H = 88, GN_W = 30, GN_H = 38;
+const SCENES = {
+  // feet position (scene px) at 0% and at 100%
+  base: { kind: 'pine', move: 'climb', from: [37, 87], to: [37, 50] },
+  beach: { kind: 'palm', move: 'climb', from: [37, 87], to: [37, 50] },
+  snow: { kind: 'mountain', move: 'hike', from: [14, 87], to: [44, 30] },
+  pack: { kind: 'hill', move: 'hike', from: [14, 87], to: [46, 50] },
+};
+const SCENE_SVG = {
+  pine: '<rect x="51" y="34" width="5" height="54" rx="1.5" class="sc-wood"/><path d="M53.5 4 66 24h-6l9 14H38l9-14h-6z" class="sc-leaf"/>',
+  palm: '<path d="M50 88c1-20 2-38 6-58h5c-3 20-4 38-4 58z" class="sc-wood"/><path d="M58 30c-6-10-16-12-24-8 9-1 15 2 21 9zM58 30c4-11 13-15 22-13-9 2-15 6-19 14zM58 30c-9-4-19 0-23 7 7-5 14-6 21-5zM58 30c8-5 17-3 21 4-7-3-13-3-19 0z" class="sc-leaf"/>',
+  mountain: '<path d="M0 88 48 16l28 42v30z" class="sc-hill"/><path d="m48 16 9 13.5-5-2-4 4-4-4-5 3z" class="sc-snow"/>',
+  hill: '<path d="M0 88C10 70 30 52 50 50s26 14 26 20v18z" class="sc-hill"/><path d="M58 50v-9" class="sc-pole"/><path d="M58 41h9l-2 3 2 3h-9" class="sc-flag"/>',
+};
+const lastClimb = new Map(); // trip id -> last progress shown, so he moves from there
+
+export function climbScene(trip) {
+  if (load().hide || !S.t.loaded.entries || S.t.id !== trip.id) return null;
+  const all = S.t.entries;
+  if (!all.length) return null;
+  const p = all.filter((e) => e.status === 'packed').length / all.length;
+  const o = OUTFITS[outfitFor(trip)] ? outfitFor(trip) : 'base';
+  const sc = SCENES[o];
+  const at = (v) => {
+    const fx = sc.from[0] + (sc.to[0] - sc.from[0]) * v, fy = sc.from[1] + (sc.to[1] - sc.from[1]) * v;
+    return `left:${((fx - GN_W / 2) / SCENE_W) * 100}%;top:${((fy - GN_H) / SCENE_H) * 100}%`;
+  };
+  const prev = lastClimb.has(trip.id) ? lastClimb.get(trip.id) : 0;
+  lastClimb.set(trip.id, p);
+  const done = p >= 1;
+  const frame = (n) => h('img', { class: 'cf f' + n, src: `gnomes/frames/${o}-${sc.move}${n}.png`, alt: '', draggable: 'false', decoding: 'async' });
+  const climber = h('span', { class: 'climber', style: at(done ? 1 : prev) },
+    done && prev >= 1 ? gnomeImg('winning', o, 'cf win') : [frame(1), frame(2)]);
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', `0 0 ${SCENE_W} ${SCENE_H}`);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = SCENE_SVG[sc.kind]; // static, trusted markup only
+  const el = h('div', { class: `climb-scene ${sc.kind}`, role: 'img', 'aria-label': `Gnome ${done ? 'made it to the top' : sc.move === 'climb' ? 'climbing' : 'hiking'}: ${Math.round(p * 100)}% packed` }, svg, climber);
+  if (prev !== p) {
+    // Draw at the old spot, then move to the new one with the frames flipping.
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      climber.classList.add('moving');
+      climber.setAttribute('style', at(p));
+      setTimeout(() => {
+        climber.classList.remove('moving');
+        if (done && climber.isConnected) climber.replaceChildren(gnomeImg('winning', o, 'cf win'));
+      }, reduce ? 0 : 1300);
+    }));
+  }
+  return el;
+}
+
 /* ================= the race ================= */
 const DAY = 864e5;
 const yourEntries = (entries, who) => entries.filter((e) => e.person !== undefined && (who === 'All' || e.person === who));
