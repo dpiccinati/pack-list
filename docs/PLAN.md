@@ -505,3 +505,6 @@ real limit to plan for is adult accounts per crew.
   each copy. It now opens one Edit item sheet for all copies: name, category,
   timing, quantity, notes, and "Who needs it" chips that add or remove copies;
   Delete for everyone (with Undo); one person's copy is a link away.
+- **Fix (v12e).** Only the item name opened that sheet; the space around the
+  person chips did nothing, which is where a thumb lands. The whole row opens
+  it now, except the chips (they still check off one person).

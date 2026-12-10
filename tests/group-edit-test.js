@@ -23,7 +23,13 @@ const U = 'http://localhost:8124/';
   const entries = () => p.evaluate((id) => Object.values(JSON.parse(localStorage.getItem('travel-checklist-data-v1'))[`trips/${id}/entries`] || {}), id);
   const pj = (await entries()).filter((e) => e.name === 'Pajamas').map((e) => e.person).sort();
   eq(pj, ['Alex', 'Sam'], 'Pajamas for both');
-  await p.locator('.item.merged:has-text("Pajamas") .item-name-btn').click(); await p.waitForTimeout(400);
+  // A person chip only checks that person off.
+  await p.locator('.item.merged:has-text("Pajamas") .pchip:has-text("Sam")').click(); await p.waitForTimeout(300);
+  eq(await p.locator('.sheet').count(), 0, 'tapping a person chip doesn’t open the editor');
+  eq((await entries()).filter((e) => e.name === 'Pajamas' && e.status === 'packed').map((e) => e.person), ['Sam'], 'it checks that person off');
+  // The empty space beside the chips opens the editor (it used to do nothing).
+  const box = await p.locator('.item.merged:has-text("Pajamas")').boundingBox();
+  await p.mouse.click(box.x + box.width * 0.85, box.y + box.height * 0.75); await p.waitForTimeout(400);
   eq(await p.locator('.sheet h2').last().innerText(), 'Edit item', 'tapping a merged item opens the edit sheet');
   ok((await p.locator('.sheet').last().innerText()).includes('Changes apply to all 2 copies.'), 'says it changes every copy');
   await p.locator('.sheet input').first().fill('Comfy clothes for the house');

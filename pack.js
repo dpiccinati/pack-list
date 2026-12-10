@@ -157,8 +157,9 @@ function mergedRow(trip, es, bagName) {
   return h('div', { class: 'item merged' + (allPacked ? ' packed' : '') },
     h('button', { type: 'button', class: 'check' + (allPacked ? ' on' : ''), role: 'checkbox', 'aria-checked': String(allPacked), 'aria-label': `${first.name} for everyone (${done} of ${es.length} packed)`, onclick: toggleAll },
       h('span', { class: 'box' }, allPacked ? icon('check') : null)),
-    h('div', { class: 'item-main' },
-      h('button', { type: 'button', class: 'item-name-btn', onclick: pickToEdit },
+    // Anywhere on the row except a person chip opens the editor.
+    h('div', { class: 'item-main', onclick: (ev) => { if (!ev.target.closest('.pchip')) pickToEdit(); } },
+      h('button', { type: 'button', class: 'item-name-btn' },
         h('span', { class: 'item-name' }, first.name, sameQty ? h('span', { class: 'qty', text: sameQty }) : null),
         meta ? h('span', { class: 'meta', text: meta }) : null),
       h('div', { class: 'pchips' }, es.map((e) => {

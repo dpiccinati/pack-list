@@ -338,7 +338,7 @@ a { color: inherit; text-decoration: none; }
 .search-wrap.in-sheet { padding: 0; margin-bottom: 12px; }
 .search-wrap.in-sheet .search-ic { left: 14px; margin-top: 0; }
 /* Merged row: one item, a check chip per person. */
-.item.merged .item-main { padding: 6px 4px 8px; cursor: default; }
+.item.merged .item-main { padding: 6px 4px 8px; cursor: pointer; }
 .item-name-btn { display: flex; flex-direction: column; border: 0; background: none; padding: 3px 0; text-align: left; cursor: pointer; color: inherit; font: inherit; }
 .pchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .pchip { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 3px 10px; border-radius: 99px; border: 1.5px solid var(--line); background: var(--card); color: var(--text); font: 600 13px var(--body, inherit); cursor: pointer; }
