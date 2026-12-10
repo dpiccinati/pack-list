@@ -508,3 +508,9 @@ real limit to plan for is adult accounts per crew.
 - **Fix (v12e).** Only the item name opened that sheet; the space around the
   person chips did nothing, which is where a thumb lands. The whole row opens
   it now, except the chips (they still check off one person).
+- **One edit sheet for every item (v12f).** Single items opened the old sheet
+  with a one-person "For" picker, so turning Shared toothpaste into one each
+  meant adding copies by hand. Every item now opens the same sheet with "Who
+  needs it" chips (Shared → each person and back). It always gathers every copy
+  of the item on the trip, even from a one-person view, so no duplicates. With
+  one copy, Bag and Status are on the same sheet.

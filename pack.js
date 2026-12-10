@@ -153,7 +153,7 @@ function mergedRow(trip, es, bagName) {
   const meta = [S.f.group !== 'bag' && bagsUsed.length === 1 ? '▸ ' + bagsUsed[0] : null, es.every((e) => e.notes === first.notes) ? first.notes : null].filter(Boolean).join(' · ');
   const buys = es.filter((e) => e.status === 'buy');
   const toggleAll = () => es.filter((e) => (e.status === 'packed') === allPacked).forEach((e) => setPacked(trip, e, !allPacked));
-  const pickToEdit = () => editGroupSheet(trip, es);
+  const pickToEdit = () => editItemSheet(trip, first);
   return h('div', { class: 'item merged' + (allPacked ? ' packed' : '') },
     h('button', { type: 'button', class: 'check' + (allPacked ? ' on' : ''), role: 'checkbox', 'aria-checked': String(allPacked), 'aria-label': `${first.name} for everyone (${done} of ${es.length} packed)`, onclick: toggleAll },
       h('span', { class: 'box' }, allPacked ? icon('check') : null)),
@@ -239,7 +239,7 @@ export function entryRow(trip, e, bagName) {
   return h('div', { class: 'item' + (isPacked ? ' packed' : '') },
     h('button', { type: 'button', class: 'check' + (isPacked ? ' on' : ''), role: 'checkbox', 'aria-checked': String(isPacked), 'aria-label': `${e.name} for ${e.person}`, onclick: toggle },
       h('span', { class: 'box' }, isPacked ? icon('check') : null)),
-    h('button', { type: 'button', class: 'item-main', onclick: () => editEntrySheet(trip, e) },
+    h('button', { type: 'button', class: 'item-main', onclick: () => editItemSheet(trip, e) },
       h('span', { class: 'item-name' }, e.name, e.qty ? h('span', { class: 'qty', text: e.qty }) : null),
       meta ? h('span', { class: 'meta', text: meta }) : null),
     claimButton(trip, e),
@@ -327,11 +327,23 @@ function editEntrySheet(trip, e) {
   ], [btn('Delete', del, 'danger'), btn('Save', save, 'primary')]);
 }
 
-// Edit an item that several people have (a merged row on "Everyone"): name,
-// category, timing, quantity and notes change on every copy; the people chips
-// add or remove copies. One person's copy (bag, status) is still a tap away.
+// Every copy of an item on this trip (same name and category), whichever
+// person filter is showing, so "Who needs it" never makes a duplicate.
+const copiesOf = (e) => S.t.entries.filter((x) => lc(x.name) === lc(e.name) && x.category === e.category);
+function editItemSheet(trip, e) {
+  const es = copiesOf(e);
+  editGroupSheet(trip, es.length ? es : [e]);
+}
+
+// Edit an item for everyone who has it: name, category, timing, quantity and
+// notes change on every copy; the "Who needs it" chips add or remove copies
+// (Shared → each person, or back). With one copy, bag and status are here too;
+// with several, one person's copy is a link away.
 function editGroupSheet(trip, es) {
   const first = es[0];
+  const solo = es.length === 1;
+  const bag = solo ? selectEl(bagOptions(trip), first.bagId || '') : null;
+  const status = solo ? segmented([['pack', 'To pack'], ['buy', 'To buy'], ['packed', 'Packed']], first.status) : null;
   const same = (k) => es.every((e) => (e[k] || '') === (first[k] || ''));
   const name = textInput(first.name);
   const cat = selectEl(categoryOptions(first.category), first.category);
@@ -349,9 +361,16 @@ function editGroupSheet(trip, es) {
     if (!keep.length) { toast('Pick at least one person, or delete the item.'); return; }
     const stay = es.filter((e) => keep.includes(e.person));
     const gone = es.filter((e) => !keep.includes(e.person));
-    st().updateMany(tp('entries'), stay.map((e) => ({ id: e.id, data })));
+    const own = { ...data };
+    if (solo) {
+      const s = status.getValue();
+      Object.assign(own, { bagId: bag.value || null, status: s });
+      if (s === 'packed' && first.status !== 'packed') Object.assign(own, { checkedBy: myName(), checkedAt: Date.now() });
+      if (s !== 'packed') Object.assign(own, { checkedBy: null, checkedAt: null });
+    }
+    st().updateMany(tp('entries'), stay.map((e) => ({ id: e.id, data: solo ? own : data })));
     if (gone.length) st().removeMany(tp('entries'), gone.map((e) => e.id));
-    const { id, checkedBy, checkedAt, status, bagId, ...base } = first;
+    const { id: _i, checkedBy: _c, checkedAt: _t, status: _s, bagId: _b, ...base } = first;
     const add = keep.filter((p) => !had.includes(p)).map((p) => ({ ...base, ...data, person: p, status: 'pack', bagId: ownedBag(trip.bags, p)?.id || null }));
     if (add.length) st().addMany(tp('entries'), add);
     close();
@@ -360,18 +379,21 @@ function editGroupSheet(trip, es) {
     const copies = es.map(({ id, ...rest }) => rest);
     st().removeMany(tp('entries'), es.map((e) => e.id));
     close();
-    toast(`Removed ${first.name} for everyone`, ['Undo', () => st().addMany(tp('entries'), copies)]);
+    toast(solo ? `Removed ${first.name}` : `Removed ${first.name} for everyone`, ['Undo', () => st().addMany(tp('entries'), copies)]);
   };
   const one = () => { close(); menuSheet(first.name, es.map((e) => [`${e.person}${e.status === 'packed' ? ' · packed' : e.status === 'buy' ? ' · to buy' : ''}`, () => editEntrySheet(trip, e), false, 'edit'])); };
   const close = openSheet('Edit item', [
-    h('p', { class: 'hint', text: `Changes apply to all ${es.length} copies.` }),
+    solo ? null : h('p', { class: 'hint', text: `Changes apply to all ${es.length} copies.` }),
     field('Item', name),
     field('Category', cat),
     when.el,
     h('div', { class: 'two' }, field('Quantity', qty), field('Notes', notes)),
     field('Who needs it', who),
-    btn('Edit one person’s copy (bag, status)…', one, 'link'),
-  ], [btn('Delete for everyone', del, 'danger'), btn('Save', save, 'primary')]);
+    h('p', { class: 'hint', text: 'Shared is one for the group. Pick people to give each their own.' }),
+    solo ? h('div', { class: 'two' }, field('Bag', bag), field('Status', status)) : null,
+    solo && first.checkedBy && first.status === 'packed' ? h('p', { class: 'hint', text: `Packed by ${first.checkedBy}` }) : null,
+    solo ? null : btn('Edit one person’s copy (bag, status)…', one, 'link'),
+  ], [btn(solo ? 'Delete' : 'Delete for everyone', del, 'danger'), btn('Save', save, 'primary')]);
 }
 
 function bulkMenu(trip, shown) {

@@ -56,6 +56,23 @@ const U = 'http://localhost:8124/';
   await p.locator('.item.merged:has-text("Socks") .item-name-btn').click(); await p.waitForTimeout(400);
   await p.click('.sheet button:has-text("Edit one person")'); await p.waitForTimeout(400);
   ok((await p.locator('.sheet').last().innerText()).includes('Sam'), 'one person’s copy still reachable');
+  await p.keyboard.press('Escape'); await p.evaluate(() => document.querySelectorAll('.sheet-backdrop, .sheet').forEach((x) => x.remove())); await p.waitForTimeout(200);
+
+  // A Shared item becomes one each (and back), from the same Who needs it row.
+  const tp = (await entries()).find((e) => e.person === 'Shared' && e.category !== 'Before You Leave');
+  ok(!!tp, 'a shared item to work with: ' + tp.name);
+  await p.locator(`.item:has-text("${tp.name}") .item-main`).first().click(); await p.waitForTimeout(400);
+  eq(await p.locator('.sheet .chip.on').allTextContents(), ['Shared'], 'shared item shows Who needs it: Shared');
+  await p.locator('.sheet .chip:text-is("Alex")').click(); await p.locator('.sheet .chip:text-is("Sam")').click(); await p.locator('.sheet .chip:text-is("Shared")').click();
+  await p.click('.sheet button:text-is("Save")'); await p.waitForTimeout(400);
+  eq((await entries()).filter((e) => e.name === tp.name).map((e) => e.person).sort(), ['Alex', 'Sam'], 'Shared → one each');
+  // From a one-person view, the sheet still sees every copy (no duplicates).
+  await p.locator('.chip-row[aria-label="Person"] .chip:has-text("Alex")').click(); await p.waitForTimeout(300);
+  await p.locator(`.item:has-text("${tp.name}") .item-main`).first().click(); await p.waitForTimeout(400);
+  eq((await p.locator('.sheet .chip.on').allTextContents()).sort(), ['Alex', 'Sam'], 'one-person view still shows everyone who has it');
+  await p.locator('.sheet .chip:text-is("Shared")').click(); await p.locator('.sheet .chip:text-is("Alex")').click(); await p.locator('.sheet .chip:text-is("Sam")').click();
+  await p.click('.sheet button:text-is("Save")'); await p.waitForTimeout(400);
+  eq((await entries()).filter((e) => e.name === tp.name).map((e) => e.person), ['Shared'], 'and back to Shared');
   await b.close();
   done(errs);
 })();
