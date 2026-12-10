@@ -68,13 +68,13 @@ const SCENES = {
   // feet position (scene px) at 0% and at 100%
   base: { kind: 'pine', move: 'climb', from: [37, 87], to: [37, 50] },
   beach: { kind: 'palm', move: 'climb', from: [37, 87], to: [37, 50] },
-  snow: { kind: 'mountain', move: 'hike', from: [14, 87], to: [44, 30] },
+  snow: { kind: 'mountain', move: 'hike', from: [14, 87], to: [46, 39] },
   pack: { kind: 'hill', move: 'hike', from: [14, 87], to: [46, 50] },
 };
 const SCENE_SVG = {
-  pine: '<rect x="51" y="34" width="5" height="54" rx="1.5" class="sc-wood"/><path d="M53.5 4 66 24h-6l9 14H38l9-14h-6z" class="sc-leaf"/>',
+  pine: '<rect x="51" y="30" width="5" height="58" rx="1.5" class="sc-wood"/><path d="M53.5 4 62 17h-3.5L66 29h-4l8 13H37l8-13h-4l7.5-12H45z" class="sc-leaf"/>',
   palm: '<path d="M50 88c1-20 2-38 6-58h5c-3 20-4 38-4 58z" class="sc-wood"/><path d="M58 30c-6-10-16-12-24-8 9-1 15 2 21 9zM58 30c4-11 13-15 22-13-9 2-15 6-19 14zM58 30c-9-4-19 0-23 7 7-5 14-6 21-5zM58 30c8-5 17-3 21 4-7-3-13-3-19 0z" class="sc-leaf"/>',
-  mountain: '<path d="M0 88 48 16l28 42v30z" class="sc-hill"/><path d="m48 16 9 13.5-5-2-4 4-4-4-5 3z" class="sc-snow"/>',
+  mountain: '<path d="M0 88 50 34l26 30v24z" class="sc-hill"/><path d="m50 34 8.5 9.8-4.5-1.6-4 3.4-4-3.4-4.5 2.3z" class="sc-snow"/>',
   hill: '<path d="M0 88C10 70 30 52 50 50s26 14 26 20v18z" class="sc-hill"/><path d="M58 50v-9" class="sc-pole"/><path d="M58 41h9l-2 3 2 3h-9" class="sc-flag"/>',
 };
 const lastClimb = new Map(); // trip id -> last progress shown, so he moves from there
