@@ -14,7 +14,9 @@ for (const o of ['base', 'pack', 'snow', 'beach']) for (const m of ['climb', 'hi
   for (const [i, { data, info }] of metas.entries()) {
     const w = Math.round(info.width * s), h = Math.round(info.height * s);
     const img = await sharp(data).resize(w, h).png().toBuffer();
-    const up = !has2 && i === 1 ? NUDGE : 0;
+    // hike frames share the feet line; climb frames are centred, so in the tuck frame his feet come up toward his hands
+    const shift = has2 && m === 'climb' ? Math.round((Math.max(...metas.map((x) => x.info.height)) * s - h) / 2) : 0;
+    const up = (!has2 && i === 1 ? NUDGE : 0) + shift;
     await sharp({ create: { width: W, height: H, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
       .composite([{ input: img, left: Math.round((W - w) / 2), top: H - PAD - h - up }])
       .png({ compressionLevel: 9 }).toFile(`${dir}/${o}-${m}${i + 1}.png`);

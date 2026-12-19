@@ -181,10 +181,17 @@ function mergedRow(trip, es, bagName) {
 // Single-choice chip row.
 function choiceChips(options, value) {
   let cur = value;
-  const wrap = h('div', { class: 'chip-row wrap' });
-  const draw = () => wrap.replaceChildren(...options.map(([v, label]) =>
-    h('button', { type: 'button', class: 'chip' + (cur === v ? ' on' : ''), onclick: () => { cur = v; draw(); } }, label)));
-  draw();
+  // Buttons stay in place and only their state changes (see chipPicker): a
+  // rebuilt button is no longer inside the field's <label>, so the label
+  // passes the click on to its first chip and the pick snaps back to Shared.
+  const wrap = h('div', { class: 'chip-row wrap' }, options.map(([v, label]) =>
+    h('button', { type: 'button', class: 'chip', 'data-value': v, onclick: () => { cur = v; sync(); } }, label)));
+  const sync = () => wrap.querySelectorAll('.chip').forEach((b) => {
+    const on = b.dataset.value === cur;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  sync();
   wrap.getValue = () => cur;
   return wrap;
 }
