@@ -549,14 +549,6 @@ body.has-tabs .fab { bottom: calc(var(--tabs-h) + var(--safe-b) + 16px); }
 .race-row.g .race-fill { background: #c0462f; }
 .race-row.y .race-fill { background: var(--moss); }
 .race-num { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
-.gnome-strip { display: flex; align-items: flex-end; gap: 6px; width: calc(100% - 24px); margin: 12px 12px 0; padding: 10px 12px 8px 6px; border: 1.5px solid var(--line); border-radius: 18px; background: var(--card); text-align: left; cursor: pointer; color: inherit; font: inherit; box-shadow: var(--shadow); }
-.gnome.strip { width: 92px; }
-.gnome-strip-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; align-self: stretch; justify-content: center; }
-.gnome-strip .bubble { display: block; flex: none; font-size: 15.5px; font-weight: 500; }
-.mini-race { display: flex; gap: 14px; padding-left: 4px; font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.mini b { font-weight: 700; }
-.mini.g b { color: #c0462f; }
-.mini.y b { color: var(--moss); }
 .chip-sep { flex: none; width: 1.5px; margin: 6px 2px; background: var(--line); border-radius: 2px; }
 .mode-pick { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 4px; }
 .mode-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 14px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--bg); color: var(--text); font: inherit; cursor: pointer; }
@@ -726,14 +718,28 @@ body.kid-mode .check { width: 58px; height: 58px; }
 .th-scene { position: absolute; inset: 0; pointer-events: none; opacity: calc(1 - var(--t)); }
 .th-scene.th-night { display: none; }
 @media (prefers-color-scheme: dark) { .th-scene.th-day { display: none; } .th-scene.th-night { display: block; } }
-/* the climbing gnome in the scene (themes.js): flips frames 4x a second while he moves */
-.climber.moving { transition: transform 1.2s ease-in-out; }
-.climber .f2 { opacity: 0; }
-.climber.moving .f1 { animation: cf-a .5s steps(1, end) infinite; }
-.climber.moving .f2 { animation: cf-b .5s steps(1, end) infinite; }
+/* route strip under the trip tabs (themes.js routeStrip): the gnome and the
+   crew walk to the trip's goal as things get packed */
+.route-strip { position: relative; display: block; width: 100%; height: 64px; padding: 0; border: 0; border-top: 1px solid rgba(0,0,0,.08); overflow: hidden; background: var(--sky); color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.route-strip .rs-art { position: absolute; inset: 0; pointer-events: none; }
+.route-strip .rs-art.th-night { display: none; }
+@media (prefers-color-scheme: dark) { .route-strip .rs-art.th-day { display: none; } .route-strip .rs-art.th-night { display: block; } }
+.rs-goal { position: absolute; overflow: visible; }
+.rs-line { position: absolute; left: 10px; right: 64px; top: 5px; font-size: 12.5px; line-height: 15px; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,.45); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rs-gnome, .rs-dot { position: absolute; transform: translate(-50%, -100%); transition: left 1.2s ease-in-out, top 1.2s ease-in-out; }
+.rs-gnome { width: 26px; height: 33px; z-index: 2; }
+.rs-gnome img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.rs-gnome img.win { width: 30px; height: 36px; left: 50%; top: auto; bottom: 0; transform: translateX(-50%); }
+.rs-gnome .f2 { opacity: 0; }
+.rs-gnome.moving .f1 { animation: cf-a .5s steps(1, end) infinite; }
+.rs-gnome.moving .f2 { animation: cf-b .5s steps(1, end) infinite; }
 @keyframes cf-a { 0% { opacity: 1; } 50% { opacity: 0; } }
 @keyframes cf-b { 0% { opacity: 0; } 50% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .climber.moving { transition: none; } .climber.moving .f1, .climber.moving .f2 { animation: none; } }
+.rs-dot { transform: translate(-50%, -50%); z-index: 1; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: var(--forest); border: 1.5px solid var(--forest); font: 800 9.5px/1 var(--head); letter-spacing: .02em; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.rs-dot.kid { width: 18px; height: 18px; font-size: 8.5px; border-color: #e8a628; box-shadow: 0 0 0 1.5px #ffd36b, 0 1px 2px rgba(0,0,0,.3); }
+.rs-dot.you { border-width: 2.5px; border-color: var(--rust); z-index: 3; }
+.rs-dot.more { background: rgba(255,255,255,.85); color: var(--muted); border-style: dashed; }
+@media (prefers-reduced-motion: reduce) { .rs-gnome, .rs-dot { transition: none; } .rs-gnome.moving .f1, .rs-gnome.moving .f2 { animation: none; } }
 .th-top {
   position: relative; z-index: 2; display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 10px 0 6px;
   transform: translateY(calc(var(--t) * 96px));

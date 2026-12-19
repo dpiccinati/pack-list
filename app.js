@@ -69,6 +69,9 @@ function doRender() {
       search,
       h('div', { 'data-slot': 'bottom' }),
     ].filter(Boolean));
+    // A search box opened by a button gets the cursor as soon as it exists
+    // (render waits for the next frame, so the button can't focus it itself).
+    if (v.search?.autofocus) search.querySelector('input').focus();
   }
   const fill = (slot, fn) => $(`[data-slot=${slot}]`, app).replaceChildren(...[fn?.()].flat(Infinity).filter(Boolean));
   applyTheme(v.theme || null);

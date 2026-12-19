@@ -31,7 +31,8 @@ const SS = require('path').join(__dirname, 'out', 'gn-');
   for (let i = 0; i < 8; i++) { await p.locator('.check:not(.on)').first().click(); await p.waitForTimeout(150); }
   await p.waitForTimeout(500);
   await p.screenshot({ path: SS + '3-pack.png' });
-  ok(/Gnome \d+%/.test(await p.locator('.gnome-strip').innerText()), 'gnome race strip shows the gnome');
+  ok(/Gnome \d+%/.test(await p.locator('.route-strip .rs-line').innerText()), 'route strip shows the race');
+  ok(await p.locator('.route-strip .rs-dot.you').count() === 1 && await p.locator('.route-strip .rs-gnome').count() === 1, 'you and the gnome on the route');
   await p.click('.filter-btn'); await p.click('.sheet button:has-text("Actions for shown items")'); await p.click('text=Mark shown items packed'); await p.waitForTimeout(1500);
   await p.screenshot({ path: SS + '4-victory.png' });
   ok((await p.locator('.victory').innerText().catch(() => '')).includes('unlocked'), 'victory unlocks a gnome');

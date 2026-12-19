@@ -14,8 +14,8 @@ import { K, pref } from './prefs.js';
 import { enjoyPrompt } from './feedback.js';
 import { categoriesSheet } from './categories.js';
 import { STARTER_ITEMS } from './starter-data.js';
-import { gnomeCard, gnomeStrip, onCheck, claimButton, gameSheet, headerGnome } from './game.js';
-import { themeKey, sceneNodes } from './themes.js';
+import { gnomeCard, onCheck, claimButton, gameSheet, routeState } from './game.js';
+import { themeKey, sceneNodes, routeStrip } from './themes.js';
 import { inviteText } from './install.js';
 
 import { entryRow, packTab, quickAddSheet, setPacked } from './pack.js';
@@ -267,6 +267,8 @@ export function tripView(id, tab) {
       tripHead(trip, theme, [st().mode === 'firebase' && !kidDevice() ? iconBtn('people', 'Share trip', () => shareTripSheet(trip)) : null, iconBtn('more', 'Trip options', () => tripMenu(trip))].filter(Boolean)),
       h('nav', { class: 'trip-tabs' }, TABS.map(([k, label, ic]) =>
         h('a', { href: `#/trip/${id}/${k}`, class: 'trip-tab' + (tab === k ? ' on' : '') }, icon(ic), h('span', { text: label })))),
+      // The route to the trip's goal stays pinned under the tabs while you pack.
+      tab !== 'plans' ? (() => { const r = routeState(trip); return r ? routeStrip(theme, r) : null; })() : null,
     ],
     ...views[tab](trip),
   };
@@ -279,7 +281,7 @@ function tripHead(trip, theme, actions) {
   const when = countdownText(trip);
   const types = [...(trip.tripTypes || []), isJustMe(trip) ? (trip.owner === st().me ? 'Just me' : 'Private') : ''].filter(Boolean);
   return h('div', { class: 'th-head' },
-    sceneNodes(theme, headerGnome(trip)),
+    sceneNodes(theme),
     h('div', { class: 'th-top' },
       h('a', { class: 'icon-btn back', href: '#/trips', 'aria-label': 'Back' }, icon('back')),
       h('span', { class: 'th-mini', text: trip.name, 'aria-hidden': 'true' }),

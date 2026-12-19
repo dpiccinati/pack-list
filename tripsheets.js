@@ -12,7 +12,7 @@ import { track } from './telemetry.js';
 import { enjoyPrompt } from './feedback.js';
 import { categoriesSheet } from './categories.js';
 import { STARTER_ITEMS } from './starter-data.js';
-import { gnomeCard, gnomeStrip, onCheck, claimButton, gameSheet } from './game.js';
+import { gnomeCard, onCheck, claimButton, gameSheet } from './game.js';
 import { inviteText } from './install.js';
 
 import { addToCalendar, entriesFromLibrary, entriesFromTemplate, entry, isJustMe, isOwner, isShared, myPeople, ownedBag, packForHome, removeTripDeep, rescaleEntries, savePetItems, scaleForTrip, scopePicker, st, tp, travelerPicker } from './trip.js';

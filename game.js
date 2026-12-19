@@ -3,7 +3,7 @@
 //  - "family": a shared scoreboard of who's most packed; the gnome announces.
 // Trips with no game picked use this phone's default. Attitude, kid mode and
 // gnome trophies are per phone.
-import { S, ctx, h, render, toast, segmented, selectEl, openSheet, menuSheet, iconBtn, parseDate, fmtDay, isPet, people, myName, isTodo } from './ui.js';
+import { S, ctx, h, render, toast, segmented, selectEl, openSheet, menuSheet, iconBtn, parseDate, fmtDay, isPet, people, myName, isTodo, kindOf } from './ui.js';
 import { K, pref } from './prefs.js';
 import { icon } from './icons.js';
 
@@ -71,21 +71,6 @@ export function gnomeImg(mood = 'confident', outfit = 'base', cls = '') {
 const DAY = 864e5;
 // Before You Leave entries are to-dos, not packing; games count packing only.
 const packItems = () => S.t.entries.filter((e) => !isTodo(e));
-// The little gnome in a trip's header, dressed for the trip. He climbs or
-// hikes the header scene as the trip gets packed (bottom at 0%, top at 100%,
-// then his winning picture); themes.js draws and moves him. Progress is the
-// whole trip's packing, everyone's items. None when games are hidden.
-const lastClimb = new Map(); // trip id -> progress last shown, so he moves on from there
-export function headerGnome(trip) {
-  if (load().hide) return null;
-  const outfit = outfitFor(trip);
-  const list = packItems();
-  if (!S.t.loaded?.entries || S.t.id !== trip.id || !list.length) return { outfit, p: 0, prev: 0 };
-  const p = list.filter((e) => e.status === 'packed').length / list.length;
-  const prev = lastClimb.has(trip.id) ? lastClimb.get(trip.id) : 0; // first look: he climbs up to where you are
-  lastClimb.set(trip.id, p);
-  return { outfit, p, prev };
-}
 const yourEntries = (entries, who) => entries.filter((e) => e.person !== undefined && (who === 'All' || e.person === who));
 const pctOf = (list) => (list.length ? list.filter((e) => e.status === 'packed').length / list.length : 0);
 
@@ -248,21 +233,7 @@ export function gnomeCard(trip) {
     (() => { const f = finishLine(x); return f ? h('p', { class: 'hint', text: f + (trip.startDate ? '' : ' Add trip dates so he knows when you leave.') }) : null; })());
 }
 
-export function gnomeStrip(trip) {
-  if (!S.t.loaded.entries) return null;
-  if (modeFor(trip) === 'family') return familyStrip(trip);
-  if (modeFor(trip) !== 'gnome') return null;
-  const x = raceFor(trip);
-  settle(trip, x);
-  const state = stateOf(x);
-  return h('button', { type: 'button', class: 'gnome-strip', onclick: () => gameSheet(trip), 'aria-label': 'Gnome race' },
-    gnomeImg(MOOD[state], outfitFor(trip), 'strip'),
-    h('span', { class: 'gnome-strip-side' },
-      h('span', { class: 'bubble', text: quipFor(trip, x, state) }),
-      h('span', { class: 'mini-race' },
-        h('span', { class: 'mini g' }, h('b', { text: 'Gnome' }), ' ', pct(x.gnome)),
-        h('span', { class: 'mini y' }, h('b', { text: x.who === 'All' ? 'You' : x.who }), ' ', pct(x.you)))));
-}
+
 
 /* ================= family race ================= */
 const BONUS = 2; // points for each claimed shared job that's packed
@@ -393,17 +364,62 @@ function familyCard(trip) {
     scoreboard(trip, list));
 }
 
-function familyStrip(trip) {
-  const list = standings(trip);
-  recordFinishes(trip, list);
-  const a = announce(trip, list);
-  return h('button', { type: 'button', class: 'gnome-strip', 'aria-label': 'Crew race scoreboard',
-    onclick: () => openSheet('Crew race', [h('div', { class: 'gnome-row' }, gnomeImg(a.mood, outfitFor(trip), 'lg'), h('div', { class: 'bubble', text: a.text })), scoreboard(trip, list)]) },
-    gnomeImg(a.mood, outfitFor(trip), 'strip'),
-    h('span', { class: 'gnome-strip-side' },
-      h('span', { class: 'bubble', text: a.text }),
-      h('span', { class: 'mini-race' }, list.slice(0, 3).map((r) =>
-        h('span', { class: 'mini' }, r.fin && r.place <= 3 ? MEDALS[r.place - 1] + ' ' : `${r.place}. `, h('b', { text: r.name }), ' ', pct(r.pct), r.bonus ? h('span', { class: 'bonus', text: ` +${r.bonus}` }) : null)))));
+// What the route strip under the trip tabs shows (themes.js routeStrip draws
+// it). The gnome walks the route by the trip's game: in a gnome race he's at
+// his scheduled pace and you're a badge racing him; in a crew race everyone
+// with items is a badge (pets stay off) and he walks beside the leader; with
+// no game he's at the whole trip's packed share. None when games are hidden.
+const lastSeen = new Map(); // "tripId|who" -> share last shown, so markers move on from there
+const seen = (trip, who, p) => {
+  const k = trip.id + '|' + who;
+  const prev = lastSeen.has(k) ? lastSeen.get(k) : 0; // first look: they walk up to where you are
+  lastSeen.set(k, p);
+  return prev;
+};
+const badge = (name) => name.slice(0, 2).toUpperCase();
+const MAX_DOTS = 6;
+export function routeState(trip) {
+  if (load().hide || !S.t.loaded?.entries || S.t.id !== trip.id) return null;
+  const outfit = outfitFor(trip);
+  const mode = modeFor(trip);
+  if (mode === 'gnome') {
+    const x = raceFor(trip);
+    settle(trip, x);
+    const name = x.who === 'All' ? myName() : x.who;
+    return {
+      outfit, label: 'Gnome race: open the race', onTap: () => gameSheet(trip),
+      line: `Gnome ${pct(x.gnome)} · ${x.who === 'All' ? 'You' : x.who} ${pct(x.you)}`,
+      gnome: { p: x.gnome, prev: seen(trip, '~gnome', x.gnome), done: x.gnome >= 1 && x.r.result !== 'won' },
+      dots: [{ name, text: badge(name), p: x.you, prev: seen(trip, name, x.you), you: true, kid: kindOf(name) === 'kid' }],
+    };
+  }
+  if (mode === 'family') {
+    const list = standings(trip);
+    recordFinishes(trip, list);
+    const a = announce(trip, list);
+    const me = myName();
+    const shown = list.slice(0, MAX_DOTS);
+    const rest = list.slice(MAX_DOTS);
+    const dots = shown.map((r) => ({ name: r.name, text: badge(r.name), p: r.pct, prev: seen(trip, r.name, r.pct), you: r.name === me, kid: kindOf(r.name) === 'kid' }));
+    if (rest.length) {
+      const p = Math.min(...rest.map((r) => r.pct));
+      dots.push({ name: rest.map((r) => r.name).join(', '), text: `+${rest.length}`, p, prev: seen(trip, '~rest', p), more: true });
+    }
+    const lead = list[0]?.pct || 0;
+    return {
+      outfit, label: 'Crew race: open the scoreboard', line: a.text,
+      onTap: () => openSheet('Crew race', [h('div', { class: 'gnome-row' }, gnomeImg(a.mood, outfit, 'lg'), h('div', { class: 'bubble', text: a.text })), scoreboard(trip, list)]),
+      gnome: { p: lead, prev: seen(trip, '~gnome', lead), done: lead >= 1, dx: -16 },
+      dots,
+    };
+  }
+  const list = packItems();
+  const p = list.length ? list.filter(packed).length / list.length : 0;
+  const left = list.length - list.filter(packed).length;
+  return {
+    outfit, label: 'Packing progress', line: !list.length ? 'Add items to start the walk' : left ? `${pct(p)} packed · ${left} to go` : 'All packed!',
+    gnome: { p, prev: seen(trip, '~gnome', p), done: p >= 1 }, dots: [],
+  };
 }
 
 // "Claim" button on shared items during a family race.

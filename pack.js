@@ -11,7 +11,7 @@ import { track } from './telemetry.js';
 import { enjoyPrompt } from './feedback.js';
 import { categoriesSheet } from './categories.js';
 import { STARTER_ITEMS } from './starter-data.js';
-import { gnomeCard, gnomeStrip, onCheck, claimButton, gameSheet } from './game.js';
+import { gnomeCard, onCheck, claimButton, gameSheet } from './game.js';
 import { inviteText } from './install.js';
 
 import { bagIconFor, entry, ownedBag, packables, st, tp } from './trip.js';
@@ -77,7 +77,6 @@ export function packTab(trip) {
   const toggleSearch = () => {
     if (searching) { f.searchOpen = false; f.q = ''; } else f.searchOpen = true;
     render();
-    if (f.searchOpen) setTimeout(() => document.getElementById('pack-search')?.focus(), 0);
   };
 
   const groupBadge = (g) => {
@@ -88,11 +87,11 @@ export function packTab(trip) {
 
   return {
     // The search box sits between the progress strip and the list while open.
-    ...(searching ? { key: `trip-${trip.id}-pack-search`, search: { id: 'pack-search', placeholder: 'Search this trip', value: f.q, onInput: (v) => { S.f.q = v; } } } : {}),
+    ...(searching ? { key: `trip-${trip.id}-pack-search`, search: { id: 'pack-search', placeholder: 'Search this trip', value: f.q, autofocus: true, onInput: (v) => { S.f.q = v; } } } : {}),
     top: () => [h('div', { class: 'pack-strip' },
       ring(viewed.length ? packed / viewed.length : 0, 44, 5),
       h('div', { class: 'pack-strip-text' }, h('strong', { text: `${packed} of ${viewed.length} packed${whose}` }),
-        toBuy ? h('span', { class: 'muted', text: `${toBuy} still to buy` }) : null)), gnomeStrip(trip)],
+        toBuy ? h('span', { class: 'muted', text: `${toBuy} still to buy` }) : null))],
     bottom: () => [
       h('div', { class: 'pack-filter-row' },
         filterChips('Person', 'Everyone', personOpts.map((p) => [p, p, count((e) => e.person === p, 'person')]), f.people, (v) => { f.people = v; }),

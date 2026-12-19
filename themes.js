@@ -121,18 +121,68 @@ const FRONT = {
     (n ? `<path d='M136 ${GT + 12}l4-8 3 5 3-7 3 10z' fill='#ff9a4a'/>` : `<path d='M134 ${GT + 12}h14' stroke='#6e4723' stroke-width='2'/>`),
   water: (n) => `<g transform='translate(104 ${GT - 10})'><path d='M0 18h40l-6 7H6z' fill='${n ? '#c9d3d6' : '#fff'}'/><path d='M21 17V-6l15 23z' fill='${n ? '#d8913a' : '#ffb54d'}'/><path d='M19 17V0L7 17z' fill='${n ? '#b9c3c6' : '#fff'}' fill-opacity='.9'/>${n ? `<circle cx='21' cy='-6' r='1.6' fill='#ffe3a3'/>` : ''}</g>`,
 };
-/* ---------- the climbing gnome ---------- */
-// He goes up his scene as the trip gets packed: the route's first point at 0%,
-// its last at 100%, where he switches to his winning picture. Points are his
-// feet (centre x, y). Climbing scenes have a trunk on his right; hiking ones a
-// slope rising to the right. Frames: gnomes/frames/<outfit>-<move><1|2>.png.
-const ROUTES = {
-  trail: { move: 'hike', pts: [[46, 128], [62, 103], [95, 81], [127, 71]] }, // up the hill
-  // up the small peak's face, across the saddle, then the big peak's shoulder (clear of the ••• button)
-  snow: { move: 'hike', pts: [[55, 126], [76, 121], [90, 85], [111, 84], [119, 62]] },
-  sand: { move: 'climb', pts: [[82, 130], [88, 108], [93, 92]] }, // up the palm
-  earth: { move: 'climb', pts: [[54, 128], [54, 82]] }, // up the tall pine
-  water: { move: 'hike', pts: [[52, 108], [55, 104], [59, 99], [68, 90], [80, 84]] }, // up the island
+const svg = (vb, style, inner, par = 'xMaxYMax meet') => `<svg viewBox='${vb}' preserveAspectRatio='${par}' style='${style}' aria-hidden='true'>${inner}</svg>`;
+function sceneHtml(key, n) {
+  const c = T[key][n ? 'D' : 'L'];
+  const art = 'position:absolute;right:0;bottom:0;width:160px;height:136px';
+  return svg(`0 0 160 ${H}`, art, BACK[key](n, c)) +
+    svg('0 0 300 30', 'position:absolute;left:0;right:0;bottom:0;width:100%;height:30px', GROUND[key](n), 'none') +
+    svg(`0 0 160 ${H}`, art, FRONT[key](n));
+}
+
+// The day and night scenes for a header; CSS shows the one for the current mode.
+export function sceneNodes(key) {
+  return ['day', 'night'].map((m) => {
+    const el = document.createElement('div');
+    el.className = 'th-scene th-' + m;
+    el.innerHTML = sceneHtml(key, m === 'night');
+    return el;
+  });
+}
+
+/* ---------- the route strip under the trip tabs ---------- */
+// A slim band that stays pinned while you pack: a path from the start to the
+// theme's goal, and the gnome (and in a crew race, everyone) placed along it by
+// how much is packed. Land is drawn in a 360×64 box stretched to the width;
+// the goal picture and the markers sit on top at fixed sizes so they never
+// stretch. Points are feet positions (x in the 360 box, y in px).
+const SW = 360, SH = 64;
+const STRIP = {
+  // across the snowfield, then up the mountain to the summit flag
+  snow: {
+    pts: [[16, 56], [150, 55], [232, 45], [300, 35]],
+    land: (n) => `<path d='M0 ${SH}V57Q75 55 150 56L232 46L300 34L340 46L360 50V${SH}Z' fill='${n ? '#4a5f78' : '#f4f8fc'}'/><path d='M150 ${SH}L232 46L300 34L340 46L360 50V${SH}Z' fill='${n ? '#3c5574' : '#dfeaf4'}' fill-opacity='.7'/><path d='M278 38L300 34L320 40L308 39L300 42L290 38Z' fill='${n ? '#c9d6e4' : '#fff'}'/>`,
+    goal: (n) => `<path d='M10 34V8' stroke='${n ? '#c9d6e4' : '#5a3b1d'}' stroke-width='1.6'/><path d='M10 8l12 4-12 4z' fill='${n ? '#ff6b5e' : '#c93a33'}'/>`,
+    gx: 300, gy: 35, gw: 26, gh: 36, gdx: -10,
+  },
+  // up and over the ridge, then down to the tent
+  earth: {
+    pts: [[16, 56], [100, 55], [168, 36], [238, 55], [318, 55]],
+    land: (n) => `<path d='M0 ${SH}V57L100 56L168 34L240 56L360 56V${SH}Z' fill='${n ? '#1c2a1a' : '#7b9a55'}'/><g fill='${n ? '#0e160d' : '#3f6a33'}'><path d='M60 57l7-16 7 16z'/><path d='M206 50l6-14 6 14z'/><path d='M262 57l7-17 7 17z'/></g>`,
+    goal: (n) => `${n ? `<circle cx='16' cy='24' r='16' fill='#f3b45a' fill-opacity='.2'/>` : ''}<path d='M2 36l14-22 14 22z' fill='${n ? '#f3b45a' : '#e59a37'}'/><path d='M16 14v22' stroke='${n ? '#8a5a1e' : '#7a4f1c'}' stroke-width='1.5'/><path d='M12 36l4-8 4 8z' fill='${n ? '#ffe3a3' : '#8a5a1e'}'/>`,
+    gx: 334, gy: 56, gw: 32, gh: 38, gdx: -16,
+  },
+  // across the sand and over the dune to the umbrella by the water
+  sand: {
+    pts: [[16, 56], [118, 55], [158, 45], [198, 55], [300, 55]],
+    land: (n) => `<path d='M250 ${SH}V54Q300 50 360 52V${SH}Z' fill='${n ? '#1d5260' : '#58b7c6'}'/><path d='M0 ${SH}V57L118 56Q158 40 200 56Q240 58 300 56Q320 58 330 ${SH}Z' fill='${n ? '#5a4a35' : '#f0d9a8'}'/>`,
+    goal: (n) => `<path d='M14 38V10' stroke='${n ? '#b3a08a' : '#5a3b1d'}' stroke-width='1.6'/><path d='M0 14Q14 0 28 14Z' fill='${n ? '#ff9a6e' : '#e24b4a'}'/><path d='M7 14Q14 4 21 14' fill='${n ? '#f3e8d8' : '#fff'}' fill-opacity='.7'/>`,
+    gx: 314, gy: 56, gw: 28, gh: 40, gdx: -14,
+  },
+  // along the boardwalk across the lake to the island campfire
+  water: {
+    pts: [[16, 53], [252, 53], [290, 44], [318, 42]],
+    land: (n) => `<path d='M0 ${SH}V54Q90 50 180 54T360 54V${SH}Z' fill='${n ? '#174a5a' : '#6fbfd0'}'/><path d='M0 54H262' stroke='${n ? '#8a6a48' : '#a87b4f'}' stroke-width='3'/><g stroke='${n ? '#6a5038' : '#7a5636'}' stroke-width='2'><path d='M40 54v8M110 54v8M180 54v8M250 54v8'/></g><path d='M262 ${SH}Q290 38 330 40T360 46V${SH}Z' fill='${n ? '#10202a' : '#5f8f6a'}'/>`,
+    goal: (n) => `<circle cx='12' cy='16' r='12' fill='#ffb54d' fill-opacity='${n ? '.25' : '.0'}'/><path d='M2 26l20-6M2 20l20 6' stroke='${n ? '#6a5038' : '#7a5636'}' stroke-width='2.4'/><path d='M12 21c-6-3-4-9 0-13 0 5 5 5 4 9 2-1 2-3 2-4 3 4 1 9-6 8z' fill='${n ? '#ffb54d' : '#f08a24'}'/>`,
+    gx: 336, gy: 42, gw: 24, gh: 28, gdx: -12,
+  },
+  // down the road and over the hill to the suitcase; a plane waits
+  trail: {
+    pts: [[16, 56], [128, 56], [184, 43], [240, 56], [314, 56]],
+    land: (n) => `<path d='M0 ${SH}V57L128 57Q184 34 240 57L360 57V${SH}Z' fill='${n ? '#24352a' : '#7f9b6c'}'/><path d='M0 59L128 59Q184 37 240 59L360 59' stroke='${n ? '#3a4a3e' : '#c9bfa6'}' stroke-width='2' fill='none'/>`,
+    goal: (n) => `<path d='M18 4l14 3-14 3-3 5h-2l1-5-8-1-2 3H2l1-4-1-4h2l2 3 8-1-1-5h2z' fill='${n ? '#e6eef6' : '#fff'}'/><rect x='6' y='22' width='22' height='16' rx='3' fill='${n ? '#e08a56' : '#b5653a'}'/><path d='M13 22v-3h8v3' stroke='${n ? '#e08a56' : '#b5653a'}' stroke-width='2' fill='none'/><path d='M6 29h22' stroke='${n ? '#24352a' : '#8a4a2a'}' stroke-width='1.4'/>`,
+    gx: 330, gy: 56, gw: 34, gh: 38, gdx: -17,
+  },
 };
 function along(pts, v) {
   const seg = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
@@ -140,53 +190,75 @@ function along(pts, v) {
   for (let i = 0; i < seg.length; i++) {
     if (d <= seg[i] || i === seg.length - 1) {
       const f = seg[i] ? Math.min(d / seg[i], 1) : 0;
-      return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f];
+      const [a, b] = [pts[i], pts[i + 1]];
+      return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, up: (a[1] - b[1]) / Math.max(1, b[0] - a[0]) };
     }
     d -= seg[i];
   }
-  return pts[0];
+  return { x: pts[0][0], y: pts[0][1], up: 0 };
 }
-const spot = (key, v) => { const [x, y] = along(ROUTES[key].pts, v); return `transform:translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; };
-const winImg = (g) => `<image href='gnomes/${g.outfit}-winning.webp' x='-15' y='-38' width='30' height='38'/>`;
-function climberHtml(key, g, n) {
-  const r = ROUTES[key], at = g.p !== g.prev ? g.prev : g.p;
-  const inner = g.p >= 1 && g.prev >= 1 ? winImg(g)
-    : [1, 2].map((i) => `<image class='f${i}' href='gnomes/frames/${g.outfit}-${r.move}${i}.png' x='-15' y='-38' width='30' height='38'/>`).join('');
-  return `<g class='climber' style='${spot(key, at)}'${n ? " opacity='.9'" : ''}>${inner}</g>`;
-}
+// A marker's place as CSS: left in % of the width (plus a px nudge), top in px.
+const place = (key, v, dx = 0, dy = 0) => {
+  const a = along(STRIP[key].pts, v);
+  return { left: `calc(${(a.x / SW * 100).toFixed(2)}% + ${dx}px)`, top: `${(a.y + dy).toFixed(1)}px`, up: a.up };
+};
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
-const svg = (vb, style, inner, par = 'xMaxYMax meet') => `<svg viewBox='${vb}' preserveAspectRatio='${par}' style='${style}' aria-hidden='true'>${inner}</svg>`;
-function sceneHtml(key, n, g) {
-  const c = T[key][n ? 'D' : 'L'];
-  const art = 'position:absolute;right:0;bottom:0;width:160px;height:136px';
-  return svg(`0 0 160 ${H}`, art, BACK[key](n, c)) +
-    svg('0 0 300 30', 'position:absolute;left:0;right:0;bottom:0;width:100%;height:30px', GROUND[key](n), 'none') +
-    svg(`0 0 160 ${H}`, art, FRONT[key](n) + (g ? climberHtml(key, g, n) : ''));
-}
-
-// The day and night scenes for a header; CSS shows the one for the current mode.
-// g is the gnome from game.js headerGnome ({ outfit, p, prev }) or null. When
-// his progress changed he's drawn at the old spot, then walks to the new one
-// with his two frames flipping.
-export function sceneNodes(key, g) {
-  const els = ['day', 'night'].map((m) => {
-    const el = document.createElement('div');
-    el.className = 'th-scene th-' + m;
-    el.innerHTML = sceneHtml(key, m === 'night', g);
-    return el;
+// s comes from game.js routeState(): { outfit, line, label, gnome: { p, prev,
+// done }, dots: [{ name, text, p, prev, you, kid, more }], onTap }. The gnome
+// climbs (frames for a steep stretch) or walks there with his two frames
+// flipping; at the goal he shows his winning picture. People are name badges.
+export function routeStrip(key, s) {
+  const S0 = STRIP[key];
+  const wrap = el('button', 'route-strip');
+  wrap.type = 'button';
+  wrap.setAttribute('aria-label', s.label);
+  if (s.onTap) wrap.addEventListener('click', s.onTap);
+  for (const m of ['day', 'night']) {
+    const n = m === 'night', c = T[key][n ? 'D' : 'L'];
+    const layer = el('div', 'rs-art th-' + m);
+    layer.innerHTML = svg(`0 0 ${SW} ${SH}`, 'position:absolute;inset:0;width:100%;height:100%', `<rect width='${SW}' height='${SH}' fill='${c.sky}'/>` + S0.land(n), 'none') +
+      `<svg class='rs-goal' viewBox='0 0 ${S0.gw} ${S0.gh}' style='left:calc(${(S0.gx / SW * 100).toFixed(2)}% + ${S0.gdx}px);top:${S0.gy - S0.gh}px;width:${S0.gw}px;height:${S0.gh}px' aria-hidden='true'>${S0.goal(n)}</svg>`;
+    wrap.append(layer);
+  }
+  wrap.append(el('span', 'rs-line', s.line));
+  // People: badges along the path; bunched-up ones stack a little higher.
+  const lanes = [];
+  const dots = s.dots.map((d) => {
+    const a = along(S0.pts, d.p);
+    let lane = 0;
+    while (lanes[lane] != null && Math.abs(lanes[lane] - a.x) < 16 && lane < 2) lane++;
+    lanes[lane] = a.x;
+    const b = el('span', 'rs-dot' + (d.you ? ' you' : '') + (d.kid ? ' kid' : '') + (d.more ? ' more' : ''), d.text);
+    b.title = d.name;
+    b.dataset.name = d.name;
+    const at = place(key, d.prev, 0, -9 - lane * 13), to = place(key, d.p, 0, -9 - lane * 13);
+    Object.assign(b.style, { left: at.left, top: at.top });
+    wrap.append(b);
+    return [b, to];
   });
-  if (g && g.p !== g.prev) {
+  // The gnome: frames from gnomes/frames, or his winning picture at the goal.
+  const g = s.gnome;
+  const gn = el('span', 'rs-gnome');
+  const start = place(key, g.prev, g.dx || 0), end = place(key, g.p, g.dx || 0);
+  const move = end.up > 0.45 ? 'climb' : 'hike';
+  const pic = (src, cls) => { const i = el('img', cls); i.src = src; i.alt = ''; i.draggable = false; return i; };
+  const win = () => gn.replaceChildren(pic(`gnomes/${s.outfit}-winning.webp`, 'win'));
+  if (g.done && g.prev >= 1) win();
+  else gn.append(pic(`gnomes/frames/${s.outfit}-${move}1.png`, 'f1'), pic(`gnomes/frames/${s.outfit}-${move}2.png`, 'f2'));
+  Object.assign(gn.style, { left: start.left, top: start.top });
+  wrap.append(gn);
+  const moved = g.p !== g.prev || s.dots.some((d) => d.p !== d.prev);
+  if (moved) {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      const cs = els.map((el) => el.querySelector('.climber'));
-      for (const c of cs) { c.classList.add('moving'); c.setAttribute('style', spot(key, g.p)); }
-      setTimeout(() => cs.forEach((c) => {
-        c.classList.remove('moving');
-        if (g.p >= 1) c.innerHTML = winImg(g); // static, trusted markup only
-      }), reduce ? 0 : 1300);
+      if (g.p !== g.prev) gn.classList.add('moving');
+      Object.assign(gn.style, { left: end.left, top: end.top });
+      for (const [b, to] of dots) Object.assign(b.style, { left: to.left, top: to.top });
+      setTimeout(() => { gn.classList.remove('moving'); if (g.done) win(); }, reduce ? 0 : 1300);
     }));
-  }
-  return els;
+  } else if (g.done) win();
+  return wrap;
 }
 
 // The header shrinks to a slim bar as the page scrolls: --t goes 0 → 1 over
