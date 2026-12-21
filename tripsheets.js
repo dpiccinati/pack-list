@@ -15,9 +15,9 @@ import { STARTER_ITEMS } from './starter-data.js';
 import { gnomeCard, onCheck, claimButton, gameSheet } from './game.js';
 import { inviteText } from './install.js';
 
-import { addToCalendar, entriesFromLibrary, entriesFromTemplate, entry, isJustMe, isOwner, isShared, myPeople, ownedBag, packForHome, removeTripDeep, rescaleEntries, savePetItems, scaleForTrip, scopePicker, st, tp, travelerPicker } from './trip.js';
+import { addToCalendar, entriesFromLibrary, entry, isJustMe, isOwner, isShared, myPeople, ownedBag, packForHome, removeTripDeep, rescaleEntries, savePetItems, scaleForTrip, scopePicker, st, tp, travelerPicker } from './trip.js';
 import { bagsSheet } from './pack.js';
-import { templateEntries, templateBags, templateForTrip, updateTemplateFromTrip } from './templates.js';
+import { checkSheet, convertTemplate, entriesFromTemplate, sharedBags, templateEntries, templateForTrip, typedTemplate, updateTemplateFromTrip } from './templates.js';
 
 /* ================= trip-level sheets ================= */
 export function tripMenu(trip) {
@@ -302,20 +302,21 @@ function autoPlace(tripId, destination) {
 
 function saveTemplateSheet(trip) {
   const name = textInput(trip.name + ' template');
-  const bags = trip.bags || [];
-  const save = () => {
+  const bags = sharedBags(trip.bags);
+  const items = templateEntries(trip, S.t.entries);
+  const write = (entries) => {
     const id = st().add('templates', {
-      name: name.value.trim() || trip.name, tripTypes: trip.tripTypes || [], travelers: trip.travelers || [], createdAt: Date.now(),
-      bags: templateBags(bags), entries: templateEntries(S.t.entries, bags),
+      name: name.value.trim() || trip.name, tripTypes: trip.tripTypes || [], createdAt: Date.now(), typed: 1, bags, entries,
     });
     // The trip now remembers it, so its menu can update the template later.
     st().update(`trips/${trip.id}`, { templateId: id });
     close();
     toast('Template saved. Change it any time in the Library.');
   };
+  const save = () => (items.some((e) => e.check) ? checkSheet(items, 'Save template', write) : write(items));
   const close = openSheet('Save as template', [
     field('Template name', name),
-    h('p', { class: 'hint', text: `Saves all ${S.t.entries.length} items and ${bags.length} bags (unchecked) so a future trip can start from it.` }),
+    h('p', { class: 'hint', text: `Saves ${items.length} items by who needs them (everyone, adults, kids, pets or Shared), not by name, so it works for whoever comes next time.${bags.length ? ` Keeps ${bags.length} shared bag${bags.length > 1 ? 's' : ''}.` : ''}` }),
   ], [btn('Save template', save, 'primary')]);
 }
 
@@ -373,8 +374,10 @@ export function newTripSheet(preset = {}) {
   }
   const onSource = () => {
     const t = tpl() || pastTrip();
-    if (t) { types.setValue(t.tripTypes || []); if (t.travelers?.length) travelers.setValue(t.travelers); }
     const pt = pastTrip();
+    if (t) types.setValue(t.tripTypes || []);
+    if (pt?.travelers?.length) travelers.setValue(pt.travelers);
+    if (!pt && t) convertTemplate(t, () => setTimeout(upd, 300));
     if (pt && !pastEntries[pt.id]) {
       st().get(`trips/${pt.id}/entries`).then((es) => { pastEntries[pt.id] = es; upd(); })
         .catch((e) => { pastEntries[pt.id] = []; toast(friendlyError(e)); upd(); });
@@ -392,7 +395,7 @@ export function newTripSheet(preset = {}) {
     if (pastTrip() && !pastEntries[pastTrip().id]) { toast('Still loading that trip’s list. Try again in a second.'); return; }
     const t = tpl();
     const who = travelers.getValue();
-    const bags = (t?.bags || []).map((n) => (typeof n === 'string' ? { id: uid(), name: n } : { id: uid(), name: n.name, icon: n.icon || '', owner: n.owner || '' }));
+    const bags = (typedTemplate(t)?.bags || []).map((n) => (typeof n === 'string' ? { id: uid(), name: n } : { id: uid(), name: n.name, icon: n.icon || '', owner: n.owner || '' }));
     for (const b of bags) if (!b.owner) { const p = who.find((x) => lc(b.name) === lc(`${x}'s bag`)); if (p) b.owner = p; }
     const bagMap = Object.fromEntries(bags.map((b) => [b.name, b.id]));
     let entries = scaleForTrip(compute(bagMap).map((e) => (e.bagId ? e : { ...e, bagId: ownedBag(bags, e.person)?.id || null })),

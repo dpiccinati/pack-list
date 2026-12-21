@@ -17,7 +17,7 @@ import { categoriesSheet } from './categories.js';
 import { gameSettingsCard, gamesSummary, setGamePrefs } from './game.js';
 import { installCard, installSheet, afterJoinInstall, inviteText, isStandalone } from './install.js';
 import { guideSheet, guideCard } from './guide.js';
-import { templateView } from './templates.js';
+import { templateView, typedTemplate } from './templates.js';
 
 const WHO = {
   each: 'Each person', adults: 'Adults only', kids: 'Kids only', shared: 'Shared (one for the group)',
@@ -612,7 +612,7 @@ function templatesCard() {
         h('span', { class: 'cat-ic', style: `--c:${th.color}` }, icon(th.icon)),
         h('span', { class: 'tpl-main' },
           h('span', { class: 'tpl-name', text: t.name }),
-          h('span', { class: 'meta', text: `${new Set((t.entries || []).map((e) => e.name.toLowerCase() + '|' + e.category)).size} items · ${(t.tripTypes || []).join(', ')}` })),
+          h('span', { class: 'meta', text: `${(typedTemplate(t).entries || []).length} items · ${(t.tripTypes || []).join(', ')}` })),
         icon('back', 'chev-right'));
     })) : null,
     hint);

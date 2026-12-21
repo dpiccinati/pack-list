@@ -202,12 +202,6 @@ export function entriesFromLibrary(tripTypes, travelers) {
   }
   return out;
 }
-export function entriesFromTemplate(tpl, travelers, bagMap) {
-  const known = new Set(people().map((p) => p.name));
-  return (tpl.entries || [])
-    .filter((e) => e.person === 'Shared' || !known.has(e.person) || travelers.includes(e.person))
-    .map((e) => entry(e, e.person, (e.bagName && bagMap[e.bagName]) || null));
-}
 
 /* ================= shared pieces ================= */
 export function hero(trip, big, extra) {

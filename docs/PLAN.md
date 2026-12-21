@@ -569,3 +569,20 @@ David couldn't change a template once saved ("Day Ski Trip"). Decided: build bot
   travelers with the trip's. Trips made before this don't know their template.
 - Templates now keep to-do timing (`todo`). No rules change needed.
 - Test: `tests/template-test.js`.
+
+## 17. Templates by type, not by name: DONE 2026-12-21 (v13h)
+
+A template made on a trip with one adult and one kid only worked for those two.
+Template items now store `who` (each / adults / kids / pets / dogs / cats /
+shared, or one name chosen on purpose), like Library items.
+
+- Travelers are no longer saved on a template; New trip ticks the whole crew.
+- Saving a trip as a template: the type comes from the Library when it matches
+  who had the item, else from who had it (everyone / all adults / all kids...).
+  Anything unclear is listed in "Check these" with a guess before saving.
+- Only shared bags are kept, not "Sam's bag".
+- "Update template from this trip" keeps items whose type of traveler wasn't
+  on the trip, so an adults-only trip can't wipe the kids' items.
+- Old templates (no `typed: 1`) convert the first time they're opened or picked
+  in New trip. Guesses stay marked (`check`, `had`) until checked.
+- Test: `tests/template-test.js`.
