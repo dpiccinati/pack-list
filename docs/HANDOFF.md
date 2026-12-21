@@ -30,7 +30,8 @@ Vanilla JavaScript ES modules, no build step. Edit a file, reload the page.
 | `trip.js` | Inside a trip: live data, list generation, the trip view and Overview (to-dos, sweep, weather, reminders) |
 | `pack.js` | The Pack tab: rows, filters, quick add, edit entry, bags |
 | `itinerary.js` | The Plans tab: day by day, bookings, and notes & files (old `/itinerary`, `/notes`, `/plan`, `/bookings` links still work) |
-| `tripsheets.js` | Trip menu, sharing/joining, New trip, Edit trip, templates |
+| `tripsheets.js` | Trip menu, sharing/joining, New trip, Edit trip, Save as template |
+| `templates.js` | Template editor (`#/template/<id>`, opened from Library → Templates), Add from Library, and "Update template from this trip" (trips keep `templateId`) |
 | `prefs.js` | Every localStorage key in one list; what Sign out forgets |
 | `device.js` | Who uses this device (kid profiles, PIN) and its id in the crew's device list |
 | `themes.js` | Trip themes: colors per trip type, day/night header scenes, the shrinking header |

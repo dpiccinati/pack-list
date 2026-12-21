@@ -794,3 +794,13 @@ body.kid-mode .check { width: 58px; height: 58px; }
   .print-page .pbox.on { background: #000; }
   .print-sub { color: #555; margin: 0 0 6pt; }
 }
+
+/* ---------- template editor (Library → Templates) ---------- */
+a.tpl-row { text-decoration: none; }
+.tpl-row .tpl-main { flex: 1; min-width: 0; }
+.tpl-head .field { margin-top: 10px; }
+.lib-pick { display: grid; gap: 2px; max-height: 55vh; overflow: auto; }
+.lib-pick-row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lib-pick-row .tpl-main { flex: 1; }
+.lib-pick-row > .ic { width: 18px; height: 18px; color: var(--forest); }
+.lib-pick-row.there { opacity: .5; cursor: default; }

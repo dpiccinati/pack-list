@@ -94,7 +94,7 @@ export async function removeTripDeep(id) {
 }
 
 /* ================= list generation ================= */
-function targetsFor(who, travelers) {
+export function targetsFor(who, travelers) {
   if (who === 'each') return humans(travelers);
   if (who === 'adults') return humans(travelers).filter((t) => kindOf(t) !== 'kid');
   if (who === 'kids') return travelers.filter((t) => kindOf(t) === 'kid');

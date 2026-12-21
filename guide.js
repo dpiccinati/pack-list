@@ -23,7 +23,7 @@ const SECTIONS = [
       [b('Crew'), ' trips show up for everyone in your crew.'],
       [b('Just me'), ' trips only show up for you. You can still invite people.'],
       ['Bags are optional: on the Pack tab, tap ', b('Filter'), ' → ', b('Manage bags'), '.'],
-      ['Or build it from a ', b('Template'), ' you saved (they’re in the Library), or copy the list from a past trip.'],
+      ['Or build it from a ', b('Template'), ' you saved, or copy the list from a past trip. Templates are in the Library: tap one to change its items, trip types and travelers. A trip started from a template can update it from its ', b('•••'), ' menu.'],
       ['A Library quantity like ', b('1 per day'), ' becomes ×5 on a 5-day trip (up to a week’s worth).']),
   ]],
   ['backpack', 'Pack', () => [

@@ -17,6 +17,7 @@ import { inviteText } from './install.js';
 
 import { addToCalendar, entriesFromLibrary, entriesFromTemplate, entry, isJustMe, isOwner, isShared, myPeople, ownedBag, packForHome, removeTripDeep, rescaleEntries, savePetItems, scaleForTrip, scopePicker, st, tp, travelerPicker } from './trip.js';
 import { bagsSheet } from './pack.js';
+import { templateEntries, templateBags, templateForTrip, updateTemplateFromTrip } from './templates.js';
 
 /* ================= trip-level sheets ================= */
 export function tripMenu(trip) {
@@ -31,6 +32,7 @@ export function tripMenu(trip) {
     ['Manage bags', () => bagsSheet(trip), false, 'bag'],
     ['Game', () => gameSheet(trip), false, 'star'],
     ['Refresh list from Library', () => syncListWithTrip(trip), false, 'books'],
+    templateForTrip(trip) ? [`Update “${templateForTrip(trip).name}” template`, () => updateTemplateFromTrip(trip, S.t.entries), false, 'layers'] : null,
     ['Save as template', () => saveTemplateSheet(trip), false, 'layers'],
     ['Add to calendar', () => addToCalendar(trip), false, 'calendar'],
     ['Share list as text', () => shareListText(trip), false, 'note'],
@@ -302,13 +304,14 @@ function saveTemplateSheet(trip) {
   const name = textInput(trip.name + ' template');
   const bags = trip.bags || [];
   const save = () => {
-    st().add('templates', {
+    const id = st().add('templates', {
       name: name.value.trim() || trip.name, tripTypes: trip.tripTypes || [], travelers: trip.travelers || [], createdAt: Date.now(),
-      bags: bags.map((b) => ({ name: b.name, icon: b.icon || '', owner: b.owner || '' })),
-      entries: S.t.entries.map((e) => ({ name: e.name, category: e.category, person: e.person, qty: e.qty || '', ...(e.qtyRule ? { qtyRule: e.qtyRule } : {}), notes: e.notes || '', bagName: bags.find((b) => b.id === e.bagId)?.name || '' })),
+      bags: templateBags(bags), entries: templateEntries(S.t.entries, bags),
     });
+    // The trip now remembers it, so its menu can update the template later.
+    st().update(`trips/${trip.id}`, { templateId: id });
     close();
-    toast('Template saved');
+    toast('Template saved. Change it any time in the Library.');
   };
   const close = openSheet('Save as template', [
     field('Template name', name),
@@ -402,7 +405,7 @@ export function newTripSheet(preset = {}) {
       name: name.value.trim(), destination: d.destination, place: d.place || null,
       address: d.address,
       startDate: start.value || '', endDate: end.value || start.value || '',
-      tripTypes: types.getValue(), travelers: travelers.getValue(), bags,
+      tripTypes: types.getValue(), travelers: travelers.getValue(), bags, ...(t ? { templateId: t.id } : {}),
       stats: { total: entries.length, packed: 0 }, createdAt: Date.now(),
       ...(scope?.getValue() === 'me' ? { justMe: true, familyNames: { [st().me]: S.user.name } } : {}),
     });

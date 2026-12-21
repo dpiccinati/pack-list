@@ -552,3 +552,20 @@ Reservations & permits, Swimsuit, Sandals, Toothpaste, Sunscreen, Prescription
 medications, pet bowls (existing Libraries keep their old notes). Also fixed:
 the "Leaving tomorrow" card showed on every day of a trip; it now shows only the
 day before and the day of departure. Test: `tests/fourth-test.js`.
+
+## 16. Editable templates: DONE 2026-12-21 (v13g)
+
+David couldn't change a template once saved ("Day Ski Trip"). Decided: build both.
+
+- **Template editor.** Library → Templates → tap one opens `#/template/<id>`
+  (`templates.js`): trip types and usual travelers (save as you tap), items by
+  category showing who gets each, tap to edit (name, category, timing,
+  quantity, notes, "Who needs it"), + to add, Delete with Undo, "Add from
+  Library" (gives each item to the people its Library entry says), and
+  ••• → Start a trip / Rename / Delete. Kid devices can't open it.
+- **Update template from this trip.** Trips started from a template, or saved
+  as one, keep `templateId`; their ••• menu shows "Update “<name>” template",
+  which replaces the template's items (unchecked), bags, trip types and
+  travelers with the trip's. Trips made before this don't know their template.
+- Templates now keep to-do timing (`todo`). No rules change needed.
+- Test: `tests/template-test.js`.

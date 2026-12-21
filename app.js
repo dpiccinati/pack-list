@@ -17,6 +17,7 @@ import { categoriesSheet } from './categories.js';
 import { gameSettingsCard, gamesSummary, setGamePrefs } from './game.js';
 import { installCard, installSheet, afterJoinInstall, inviteText, isStandalone } from './install.js';
 import { guideSheet, guideCard } from './guide.js';
+import { templateView } from './templates.js';
 
 const WHO = {
   each: 'Each person', adults: 'Adults only', kids: 'Kids only', shared: 'Shared (one for the group)',
@@ -102,6 +103,10 @@ function currentView() {
   if (r.view === 'library') {
     if (kidDevice()) { history.replaceState(null, '', '#/trips'); return tripsView(); }
     return libraryView();
+  }
+  if (r.view === 'template' && r.id) {
+    if (kidDevice()) { history.replaceState(null, '', '#/trips'); return tripsView(); }
+    return templateView(r.id);
   }
   // Templates live in the Library now; old links still work.
   if (r.view === 'templates') { history.replaceState(null, '', '#/library'); return libraryView(); }
@@ -597,17 +602,18 @@ function typesLabel(types = []) {
 function templatesCard() {
   const tpls = [...S.templates].sort(byName);
   if (!tpls.length) return null; // appears once a trip is saved as a template
-  const hint = h('p', { class: 'hint', text: 'A template is a trip checklist you’ve tuned and saved. Open a trip, tap •••, then Save as template.' });
+  const hint = h('p', { class: 'hint', text: 'A template is a trip checklist you’ve tuned and saved. Tap one to change it. To make one, open a trip, tap •••, then Save as template.' });
   return h('details', { class: 'card tpl-section', open: tpls.length > 0 && tpls.length <= 3 },
     h('summary', {}, h('span', { class: 'cat-ic', style: '--c:var(--slate)' }, icon('layers')), h('span', { class: 'guide-title', text: 'Templates' }),
       h('span', { class: 'group-count', text: String(tpls.length) }), icon('down', 'chev')),
     tpls.length ? h('div', { class: 'tpl-list' }, tpls.map((t) => {
       const th = typeTheme((t.tripTypes || [])[0]);
-      return h('button', { type: 'button', class: 'tpl-row', onclick: () => templateMenu(t) },
+      return h('a', { class: 'tpl-row', href: '#/template/' + t.id },
         h('span', { class: 'cat-ic', style: `--c:${th.color}` }, icon(th.icon)),
         h('span', { class: 'tpl-main' },
           h('span', { class: 'tpl-name', text: t.name }),
-          h('span', { class: 'meta', text: `${(t.entries || []).length} items · ${(t.tripTypes || []).join(', ')}` })));
+          h('span', { class: 'meta', text: `${new Set((t.entries || []).map((e) => e.name.toLowerCase() + '|' + e.category)).size} items · ${(t.tripTypes || []).join(', ')}` })),
+        icon('back', 'chev-right'));
     })) : null,
     hint);
 }
@@ -635,13 +641,6 @@ function devicesView() {
   };
 }
 
-function templateMenu(t) {
-  menuSheet(t.name, [
-    ['Start a trip from this template', () => newTripSheet({ templateId: t.id, tripTypes: t.tripTypes, travelers: t.travelers }), false, 'plus'],
-    ['Rename', () => { const n = prompt('Template name', t.name); if (n && n.trim()) st().update('templates/' + t.id, { name: n.trim() }); }, false, 'edit'],
-    ['Delete template', () => { if (confirm(`Delete template “${t.name}”?`)) st().remove('templates/' + t.id); }, true, 'trash'],
-  ]);
-}
 
 /* ================= this device ================= */
 // Who uses this device. Set to a kid, it locks the grown-up settings with a PIN.
