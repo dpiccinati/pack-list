@@ -8,7 +8,7 @@ Each item should fit in one chat. Remove an item when it's done.
 
 | # | Subproject | Done looks like |
 |---|---|---|
-| 1 | **Feedback button** | Anyone can send feedback from the screen they're using, without going to Settings, and it's stored on the server for the development team to read later (saving needs 9). |
+| 1 | **Feedback button** | Testers can easily send feedback from any screen, and the development team has one easy place to read it and mark each item to work on or disregard. |
 | 2 | **Fix the route test** | `route-test.js` passes on David's computer and the GitHub test run is green. |
 | 3 | **Correct the privacy draft** | `privacy.html` describes the beta signals and device list, and no longer says the app has no analytics; it stays unlinked. |
 | 4 | **Retake the store screenshots** | All five pictures in `docs/store/` show the current app (three trip tabs, themed header). |
