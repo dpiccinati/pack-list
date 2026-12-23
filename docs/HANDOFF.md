@@ -6,6 +6,8 @@ https://dpiccinati.github.io/pack-list/ from the `main` branch of
 `dpiccinati/pack-list`. Data lives in the Firebase project `pack-list-f2dfe`.
 The plan is to beta test it, then release on the App Store.
 
+**What's left:** see `docs/NEXT.md` for the unfinished work, split into single-chat subprojects.
+
 **Next up:** work through `docs/PLAN.md`. The name is decided: **PackTogether**. David chose to do **all of it before
 beta**. Tagline: "Get the whole crew packed"; App Store subtitle: "Group packing lists for trips". Visible text says "crew", not "family" (see PLAN.md). Sections 0–7 are built (name, onboarding, packing, New trip form, navigation, polish, games, new features); 8a (Delete account) is built and its rules are published; 8b privacy.html is drafted and waits for David's review and contact email (not linked). Sections 9 (new duffel app icon) and 10 (SETUP.md) are done. The privacy policy review is deferred until the App Store submission (privacy.html stays unlinked until then). Section 11 (second review) is done: Try it first, Before You Leave as Overview to-dos plus a departure-day Last sweep, the post-trip "Did you forget anything?" review, a simpler Settings (Advanced fold) and store screenshots in docs/store/. No gnome mascot (games only); the app icon is an illustrated green duffel in a mountain scene. Sections 13–15 are done (trip themes, device profiles, the fourth review: Plans tab, Review list after New trip, Pack for home, share/print, shorter Settings with a Devices & games screen, no Savage attitude).
 Anything that needs a Mac (native wrapper, Xcode, Sign in with
