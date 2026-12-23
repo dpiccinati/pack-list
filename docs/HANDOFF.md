@@ -1,6 +1,7 @@
 # Handoff: read this first
 
-PackTogether is a family packing-list web app (PWA). It's live at
+PackTogether is a packing-list web app (PWA): one person makes a packing list, then
+shares it with the others on the trip, usually family but also friends. It's live at
 https://dpiccinati.github.io/pack-list/ from the `main` branch of
 `dpiccinati/pack-list`. Data lives in the Firebase project `pack-list-f2dfe`.
 The plan is to beta test it, then release on the App Store.
