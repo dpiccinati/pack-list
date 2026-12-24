@@ -497,7 +497,7 @@ function victorySheet(trip, o, isNew) {
   openSheet('You beat the gnome!', [
     h('div', { class: 'victory' }, gnomeImg('sad', o, 'xl'),
       h('p', { class: 'victory-title', text: isNew ? `${OUTFITS[o].name} unlocked!` : `${OUTFITS[o].name}: win #${load().trophies[o].wins}` }),
-      h('p', { class: 'muted', text: isNew ? 'He’s yours for the collection. Find it in Settings → Games.' : 'Another one for the trophy shelf.' })),
+      h('p', { class: 'muted', text: isNew ? 'He’s yours for the collection. Find him under Games in Settings.' : 'Another one for the trophy shelf.' })),
     collectionGrid(),
   ]);
 }

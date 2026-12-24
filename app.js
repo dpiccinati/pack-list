@@ -571,7 +571,7 @@ function deleteAccountSheet() {
     if (!pw.value) { toast('Enter your password.'); pw.focus(); return; }
     busy = true; deleting = true;
     try {
-      await st().deleteAccount(pw.value, (t) => { status.textContent = t; });
+      await st().deleteAccount(pw.value, (t) => { status.textContent = t; }, deviceId());
       close();
       toast('Your account is deleted.');
     } catch (e) {
@@ -588,7 +588,7 @@ function deleteAccountSheet() {
         ? h('li', { text: 'Your crew keeps its Library, templates and crew trips. You’re removed from the crew.' })
         : h('li', { text: 'You’re the last one in your crew, so its Library, templates, travelers and crew trips are deleted too.' }),
       h('li', { text: others ? 'Trips other crews shared with you stay with them.' : 'Trips other crews shared with you stay with them, minus your crew’s items.' })),
-    h('p', { class: 'hint', text: 'Want a copy first? Use Export backup in Settings → Data.' }),
+    h('p', { class: 'hint', text: 'Want a copy first? Use Export backup in Settings → Advanced.' }),
     field('To confirm, type DELETE', typed), field('Password', pw), status,
   ], [btn('Cancel', () => close()), btn('Delete my account', go, 'danger')]);
 }

@@ -624,3 +624,14 @@ shared, or one name chosen on purpose), like Library items.
   to need a Crew race, although Settings promised it for Kid mode.
 - With the phone's Reduce Motion setting on, the gnome just appears, holding still.
 - Code: `kidfun.js`. Test: `tests/kid-test.js`.
+
+## 22. Help text and privacy draft caught up: DONE 2026-12-24 (v13n)
+
+- `SETUP.md` and the in-app guide use today's names: Plans (Day by day, Bookings,
+  Notes), Devices & games, Advanced. The guide explains setting up a kid's device.
+- `privacy.html` (still a draft, still unlinked) now covers the beta counts, crash
+  reports, what's sent with feedback, the crew's device list, trying it without an
+  account, and that the team running the database could open stored data.
+- **Fix found on the way:** deleting an account in a crew that carries on left the
+  person's phones, with their name, on the crew's device list. They're removed now.
+  Test: `tests/delete-test.js` (emulator).

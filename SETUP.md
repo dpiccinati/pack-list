@@ -79,7 +79,7 @@ The app has a built-in guide for this too: Settings → **How to install on a ph
 ## Crews, invites and shared trips
 
 - **Create account:** a new person gets their own crew automatically, picks who
-  travels with them, and gets the starter Library (123 items).
+  travels with them, and gets the starter Library (126 items).
 - **Invite to crew:** Settings → your crew card → **Invite to crew**. The
   person opens the link, creates an account and joins your crew. A crew shares
   one Library, templates, travelers and trips.
@@ -94,21 +94,36 @@ The app has a built-in guide for this too: Settings → **How to install on a ph
 - Invite links don't expire; anyone with one can join. Send them only to
   people you mean to.
 - The trip's owner can delete it; others can **Leave this trip** from the ⋯ menu.
-- **Delete account:** Settings → Data → **Delete account** (type DELETE and
-  re-enter the password). See `privacy.html` for exactly what it removes.
+- **Delete account:** Settings → **Advanced** → **Delete account** (type DELETE
+  and re-enter the password). See `privacy.html` for exactly what it removes.
 
 ## What's in a trip
 
 - **Overview:** countdown, weather (with packing tips for rain, cold, heat and
   snow), packing progress, what's next and pinned notes.
-- **Pack:** the checklist. Opens on your own list; the Filter button searches
-  and filters by category or status and groups by category, person or bag.
-- **Itinerary:** day by day, plus reservations (flights, lodging, rentals and
-  more, with confirmations and attachments).
-- **Notes:** door codes, Wi-Fi and other details, plus files.
+- **Pack:** the checklist. Opens on your own list. The magnifying glass
+  searches; **Filter** narrows by category or status and groups by category,
+  person or bag.
+- **Plans:** three views. **Day by day** is the schedule, **Bookings** holds
+  flights, lodging, rentals and more (with confirmations and attachments), and
+  **Notes** holds door codes, Wi-Fi and other details, plus files.
 - **⋯ menu:** edit, share, bags, game, Refresh list from Library, Save as
-  template, **Add to calendar** (an .ics file with two packing reminders),
-  uncheck everything, delete or leave.
+  template (or update the one the trip came from), **Add to calendar** (an .ics
+  file with two packing reminders), share the list as text, print it, **Pack for
+  home** (unchecks the list so everyone repacks), delete or leave.
+
+## Settings
+
+- **Travelers:** the people and pets you pack for.
+- **Your crew:** who's in it, **Invite to crew** and rename.
+- **Devices & games:** who uses this device (set it to a kid and a PIN locks the
+  grown-up settings), every device signed in to the crew, Kid mode, the default
+  game and the gnome's attitude.
+- **Feedback inbox:** only for the emails listed in `isDev()` in the rules.
+- **Your account:** your name, the guide, install help, feedback and sign out.
+- **Advanced:** categories, trip types, starter lists, backups and Delete account.
+
+## Good to know
 
 Weather comes from Open-Meteo (no account or key). A forecast for the trip
 dates appears about two weeks before the trip.
@@ -119,7 +134,7 @@ about 700 KB.
 
 ## Updating the app
 
-Change the files, bump `VERSION` in `sw.js` (for example `pack-list-v10z`), and
+Change the files, bump `VERSION` in `sw.js` (for example `pack-list-v13z`), and
 push. Phones pick up the new version the next time the app opens, or the time
 after that. If the change touches `firestore.rules`, publish the rules first
 (step 3).
@@ -130,13 +145,11 @@ The tests use Playwright and live in `tests/`. Run `npm install` there once.
 `node run-all.js` runs the demo-mode tests and starts the servers it needs; see
 `tests/README.md` for the rest.
 
-- **Demo-mode tests** (no Firebase needed): `pack-test`, `guide-test`,
-  `install-test`, `addr-test`, `backup-test`, `caticon-test`, `family-test`,
-  `fix-test-b`, `gnome-test`, `wx-test`, `features-test`. Run one with
-  `node run-all.js <name>` from `tests/`, e.g. `node run-all.js pack`.
-- **Emulator tests** (accounts, crews, sharing, rules): `share-test`,
-  `justme-test`, `delete-test` and `tour.js` (screenshots; `node tour.js dark`
-  for dark mode). They need Java and the Firebase emulator:
+- **Demo-mode tests** need no Firebase. Run one with `node run-all.js <name>`
+  from `tests/`, e.g. `node run-all.js pack`.
+- **Emulator tests** cover accounts, crews, sharing and rules. `tour.js` isn't a
+  test: it takes screenshots of every screen (`node tour.js dark` for dark
+  mode). They need Java and the Firebase emulator:
 
   ```
   cd tests/emulator
