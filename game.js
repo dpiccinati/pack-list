@@ -6,6 +6,7 @@
 import { S, ctx, h, render, toast, segmented, selectEl, openSheet, menuSheet, iconBtn, parseDate, fmtDay, isPet, people, myName, isTodo, kindOf } from './ui.js';
 import { K, pref } from './prefs.js';
 import { icon } from './icons.js';
+import { WALK_MS } from './themes.js';
 
 /* ================= device prefs ================= */
 const KEY = K.game;
@@ -369,12 +370,21 @@ function familyCard(trip) {
 // his scheduled pace and you're a badge racing him; in a crew race everyone
 // with items is a badge (pets stay off) and he walks beside the leader; with
 // no game he's at the whole trip's packed share. None when games are hidden.
-const lastSeen = new Map(); // "tripId|who" -> share last shown, so markers move on from there
+const lastSeen = new Map(); // "tripId|who" -> { p, from, at }: share last shown, and the walk that led there
+// Where a marker walks from (prev) and how far into that walk it is (ago, ms).
+// Every redraw builds a new strip, so one that lands mid-walk picks the walk up
+// where it was instead of jumping to the end.
 const seen = (trip, who, p) => {
   const k = trip.id + '|' + who;
-  const prev = lastSeen.has(k) ? lastSeen.get(k) : 0; // first look: they walk up to where you are
-  lastSeen.set(k, p);
-  return prev;
+  const last = lastSeen.get(k);
+  const now = performance.now();
+  if (last && last.p === p) {
+    const ago = now - last.at;
+    return ago < WALK_MS ? { prev: last.from, ago } : { prev: p, ago: 0 };
+  }
+  const from = last ? last.p : 0; // first look: they walk up to where you are
+  lastSeen.set(k, { p, from, at: now });
+  return { prev: from, ago: 0 };
 };
 const badge = (name) => name.slice(0, 2).toUpperCase();
 const MAX_DOTS = 6;
@@ -389,8 +399,8 @@ export function routeState(trip) {
     return {
       outfit, label: 'Gnome race: open the race', onTap: () => gameSheet(trip),
       line: `Gnome ${pct(x.gnome)} · ${x.who === 'All' ? 'You' : x.who} ${pct(x.you)}`,
-      gnome: { p: x.gnome, prev: seen(trip, '~gnome', x.gnome), done: x.gnome >= 1 && x.r.result !== 'won' },
-      dots: [{ name, text: badge(name), p: x.you, prev: seen(trip, name, x.you), you: true, kid: kindOf(name) === 'kid' }],
+      gnome: { p: x.gnome, ...seen(trip, '~gnome', x.gnome), done: x.gnome >= 1 && x.r.result !== 'won' },
+      dots: [{ name, text: badge(name), p: x.you, ...seen(trip, name, x.you), you: true, kid: kindOf(name) === 'kid' }],
     };
   }
   if (mode === 'family') {
@@ -400,16 +410,16 @@ export function routeState(trip) {
     const me = myName();
     const shown = list.slice(0, MAX_DOTS);
     const rest = list.slice(MAX_DOTS);
-    const dots = shown.map((r) => ({ name: r.name, text: badge(r.name), p: r.pct, prev: seen(trip, r.name, r.pct), you: r.name === me, kid: kindOf(r.name) === 'kid' }));
+    const dots = shown.map((r) => ({ name: r.name, text: badge(r.name), p: r.pct, ...seen(trip, r.name, r.pct), you: r.name === me, kid: kindOf(r.name) === 'kid' }));
     if (rest.length) {
       const p = Math.min(...rest.map((r) => r.pct));
-      dots.push({ name: rest.map((r) => r.name).join(', '), text: `+${rest.length}`, p, prev: seen(trip, '~rest', p), more: true });
+      dots.push({ name: rest.map((r) => r.name).join(', '), text: `+${rest.length}`, p, ...seen(trip, '~rest', p), more: true });
     }
     const lead = list[0]?.pct || 0;
     return {
       outfit, label: 'Crew race: open the scoreboard', line: a.text,
       onTap: () => openSheet('Crew race', [h('div', { class: 'gnome-row' }, gnomeImg(a.mood, outfit, 'lg'), h('div', { class: 'bubble', text: a.text })), scoreboard(trip, list)]),
-      gnome: { p: lead, prev: seen(trip, '~gnome', lead), done: lead >= 1, dx: -16 },
+      gnome: { p: lead, ...seen(trip, '~gnome', lead), done: lead >= 1, dx: -16 },
       dots,
     };
   }
@@ -418,7 +428,7 @@ export function routeState(trip) {
   const left = list.length - list.filter(packed).length;
   return {
     outfit, label: 'Packing progress', line: !list.length ? 'Add items to start the walk' : left ? `${pct(p)} packed · ${left} to go` : 'All packed!',
-    gnome: { p, prev: seen(trip, '~gnome', p), done: p >= 1 }, dots: [],
+    gnome: { p, ...seen(trip, '~gnome', p), done: p >= 1 }, dots: [],
   };
 }
 
