@@ -132,6 +132,30 @@ const probe = (p) => p.evaluate(async () => {
   eq(await inList(), ['Sign-in is confusing'], 'Undo puts it back');
   eq(await probe(david), { read: 'ok', sort: 'ok', badStatus: no, rewrite: no, remove: no }, 'the team can sort, but not rewrite or delete');
 
+  // ---- a shared device with a weak signal ----
+  // The team reads the inbox and signs out; the next person signs in. The phone
+  // says it's online but can't reach the server, so nobody has checked who they are.
+  await fetch(DOCS + '?documentId=private', { method: 'POST', body: JSON.stringify({ fields: { t: { stringValue: 'For the team only' }, v: { stringValue: 'v13j' }, d: { stringValue: '2026-01-03' } } }) });
+  const shared = await open(b);
+  const signIn = async (email) => {
+    await shared.fill('input[type=email]', email); await shared.fill('input[type=password]', 'secret123');
+    await shared.click('form button[type=submit]'); await shared.waitForSelector('.trip-card', { timeout: 20000 });
+    await shared.waitForTimeout(1000);
+    await shared.evaluate(() => document.querySelectorAll('.sheet-backdrop').forEach((x) => x.remove()));
+  };
+  await signIn('david@test.com');
+  await go(shared, '#/settings/feedback'); await shared.waitForSelector('.fb-msg');
+  await go(shared, '#/settings'); await shared.click('button:has-text("Sign out")'); await shared.waitForSelector('form.login');
+  await go(shared, '#/trips');
+  await signIn('regan@test.com');
+  await shared.route(/127\.0\.0\.1:8080/, (r) => r.abort());
+  await go(shared, '#/settings/feedback');
+  // Either answer ends the wait: the error, or the inbox with its lists.
+  ok(await until(async () => await shared.locator('text=Couldn’t load the feedback.').count() === 1 || await shared.locator('.chip-row').count(), 30000), 'weak signal: the inbox gives an answer');
+  eq([await shared.locator('text=Couldn’t load the feedback.').count(), await shared.locator('.fb-text').count()], [1, 0], 'and never shows the last person’s saved messages');
+  await go(shared, '#/settings'); await shared.waitForTimeout(3000);
+  eq(await shared.locator('a[href="#/settings/feedback"]').count(), 0, 'and no inbox row appears in Settings');
+
   // ---- a kid's device ----
   await david.evaluate(() => localStorage.setItem('pack-list-device', JSON.stringify({ person: 'Max', pin: 'x', label: '' })));
   await david.reload(); await david.waitForTimeout(2000);

@@ -599,7 +599,8 @@ shared, or one name chosen on purpose), like Library items.
   otherwise the text stays with "Couldn't send". Trying again can't double it.
 - **Inbox** (`inbox.js`). Settings → Feedback inbox: New, To work on,
   Disregarded, Done. Nothing is deleted. Only the emails in `isDev()` in the
-  published rules can read or sort it (David's only, for now).
+  published rules can read or sort it (David's only, for now). It shows only what
+  the server just sent, never the device's saved copy (`getLive` in store.js).
 - **Rules changed:** publish before merging. Messages from older copies of the
   app are still accepted.
 - Test: `tests/feedback-test.js` (emulator).

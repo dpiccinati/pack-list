@@ -343,6 +343,14 @@ async function createFirebaseStore(cfg) {
       return F.onSnapshot(ref(p), (s) => cb(s.exists() ? { ...s.data(), id: s.id } : null, { fromCache: s.metadata.fromCache }), (e) => store.onError(e));
     },
     async get(p) { return docs(await F.getDocs(col(p))); },
+    // Only the server's own answer. With no usable signal, get() quietly returns
+    // this device's saved copy, which skips the rules and may be from the last
+    // person signed in here.
+    async getLive(p) {
+      const s = await F.getDocs(col(p));
+      if (s.metadata.fromCache) throw new Error('offline');
+      return docs(s);
+    },
     async getDoc(p) { const s = await F.getDoc(ref(p)); return s.exists() ? { ...s.data(), id: s.id } : null; },
     add(p, d) { const r = F.doc(col(p)); store._fire(F.setDoc(r, withOwner(p, d))); return r.id; },
     set(p, d) { store._fire(F.setDoc(ref(p), d)); },

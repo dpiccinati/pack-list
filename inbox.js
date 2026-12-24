@@ -22,9 +22,9 @@ export async function loadInbox() {
   const mine = gen;
   busy = true;
   try {
-    // Offline, Firestore would answer from its cache and look up to date.
+    // The server decides who may read this, so a saved copy won't do.
     if (!navigator.onLine) throw new Error('offline');
-    const got = await ctx.store.get('feedback');
+    const got = await ctx.store.getLive('feedback');
     if (mine !== gen) return;
     msgs = got.sort((a, b) => (b.d || '').localeCompare(a.d || ''));
     failed = false;
