@@ -613,3 +613,12 @@ shared, or one name chosen on purpose), like Library items.
   Shared, like "My list". Tap Shared to turn it off.
 - A new item added from someone else's list still starts out as theirs.
 - Test: `tests/pack-test.js`.
+
+## 20. Packed items tuck away: BUILT 2026-12-24 (v13l)
+
+- From feedback. On the Pack tab, checked-off items move into a closed "Packed · 3" row
+  at the end of their section (category, person or bag). Tap it to see or uncheck them.
+- A row for several people stays out until everyone's is packed.
+- Search and the Packed filter show packed items right in the list.
+- An opened section stays open until the app is closed; nothing is saved to the trip.
+- Test: `tests/tuck-test.js`.

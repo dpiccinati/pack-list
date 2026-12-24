@@ -68,6 +68,7 @@ const SS = require('path').join(__dirname, 'out', 'fr-');
   await p.locator('text=PACK').first().click(); await p.waitForTimeout(600);
   await p.locator('.chip-row[aria-label="Person"] .chip:has-text("Max")').click(); await p.waitForTimeout(300);
   await p.click('.filter-btn'); await p.click('.sheet button:has-text("Actions for shown items")'); await p.click('text=Mark shown items packed'); await p.waitForTimeout(600);
+  await p.locator('.packed-toggle').first().click(); await p.waitForTimeout(300);
   await p.locator('.check.on').first().click(); await p.waitForTimeout(300);
   await p.locator('.check:not(.on)').first().click(); await p.waitForTimeout(450);
   await p.screenshot({ path: SS + '5-kid.png' });

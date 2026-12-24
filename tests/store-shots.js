@@ -85,6 +85,8 @@ const SHOTS = [
   // 3: Pack list, everyone, with "packed by".
   await p.goto(U + `#/trip/${tid}/pack`); await p.waitForTimeout(1000);
   await p.locator('.chip-row[aria-label="Person"] .chip:has-text("Everyone")').click(); await p.waitForTimeout(500);
+  const tucked = p.locator('.packed-toggle[aria-expanded="false"]');
+  while (await tucked.count()) { await tucked.first().click(); await p.waitForTimeout(150); }
   await p.evaluate(() => { const g = [...document.querySelectorAll('.group')].find((x) => x.textContent.includes('packed by')); g?.scrollIntoView({ block: 'start' }); window.scrollBy(0, -150); });
   await p.waitForTimeout(400); await shot('3-live');
 

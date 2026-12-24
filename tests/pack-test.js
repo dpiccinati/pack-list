@@ -47,7 +47,7 @@ const SS = require('path').join(__dirname, 'out', 'pk-');
   const n0 = parseInt(before, 10);
   ok(parseInt(await p.locator('.pack-strip strong').innerText(), 10) === n0 + 1 && await same.locator('.pchip.on').count() === 1, 'one chip packs one person');
   await same.locator('.check').click(); await p.waitForTimeout(400);
-  ok(parseInt(await p.locator('.pack-strip strong').innerText(), 10) === n0 + 2 && await same.evaluate((el) => el.classList.contains('packed')), 'box packs everyone on the row');
+  ok(parseInt(await p.locator('.pack-strip strong').innerText(), 10) === n0 + 2 && await same.count() === 0, 'box packs everyone on the row, and it tucks away');
   await p.screenshot({ path: SS + '2-merged.png' });
 
   // One person chosen: their items plus Shared, in normal rows.

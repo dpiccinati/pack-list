@@ -14,7 +14,6 @@ Each item should fit in one chat. Remove an item when it's done.
 | 6 | **Store keywords** | David has approved a keyword list for the App Store listing, saved in `docs/`. |
 | 7 | **Landing page** | A page introducing PackTogether is live, with wording David approved. |
 | 8 | **More fun for kids** | In Kid mode, checking off an item sets off something playful, like fireworks or a little gnome dance, beyond today's stickers and sound. |
-| 20 | **Tuck away packed items** | On the Pack tab, checked-off items move into a collapsed "Packed" section at the bottom of each category. Tapping it opens the section, and items can be unchecked there. (Feedback, 2026-12-24) |
 
 ## Waiting on David
 
