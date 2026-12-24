@@ -1,6 +1,7 @@
 // A new trip opens before its save reaches the server. Its lists must still
 // load (the rules refuse them until the trip exists), with no error shown.
 const { chromium, devices } = require('playwright');
+const { APP } = require('./urls.js');
 const { ok, eq, done } = require('./lib');
 const CFG = 'export const firebaseConfig = { apiKey: "fake-key", authDomain: "demo-pack.firebaseapp.com", projectId: "demo-pack", emulator: "127.0.0.1" }; export const HOUSEHOLD_ID = "family";';
 (async () => {
@@ -9,7 +10,7 @@ const CFG = 'export const firebaseConfig = { apiKey: "fake-key", authDomain: "de
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   p.on('dialog', (d) => d.accept());
   await p.route('**/firebase-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: CFG }));
-  await p.goto('http://localhost:8124/'); await p.waitForSelector('form.login', { timeout: 15000 });
+  await p.goto(APP); await p.waitForSelector('form.login', { timeout: 15000 });
   await p.click('.segmented button:text-is("Create account")');
   await p.fill('input[autocomplete=given-name]', 'David'); await p.fill('input[type=email]', 'david@test.com'); await p.fill('input[type=password]', 'secret123');
   await p.click('form button[type=submit]'); await p.waitForSelector('.trip-card', { timeout: 20000 });

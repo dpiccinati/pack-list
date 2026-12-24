@@ -1,8 +1,9 @@
 // Before You Leave as Overview to-dos, plus the departure-day last sweep. Demo mode (8125).
 const { chromium, devices } = require('playwright');
+const { DEMO } = require('./urls.js');
 require('fs').mkdirSync(require('path').join(__dirname, 'out'), { recursive: true });
 const SS = require('path').join(__dirname, 'out', 'sweep-');
-const URL0 = 'http://localhost:8125/';
+const URL0 = DEMO;
 const fails = [];
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails.push(m); };
 (async () => {

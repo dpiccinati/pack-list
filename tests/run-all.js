@@ -2,9 +2,10 @@
 //   node run-all.js              demo-mode tests (no Firebase needed)
 //   node run-all.js --emulator   also the account/sharing tests (emulator must be running)
 //   node run-all.js wx pack      only tests whose names contain "wx" or "pack"
-// Starts the static servers on 8124 (app) and 8125 (demo mode) if they aren't up.
+// Always tests the folder it's in: it starts its own servers on free ports and ignores any
+// already running, and with --emulator it loads this folder's firestore.rules first.
 const { spawn, spawnSync } = require('child_process');
-const http = require('http');
+const fs = require('fs');
 const path = require('path');
 
 const DEMO = ['addr', 'theme', 'group-edit', 'caticon', 'features', 'fix-test-b', 'gnome', 'guide', 'install', 'pack', 'wx', 'family', 'backup', 'sweep', 'review', 'fourth', 'route', 'todo-for', 'template'];
@@ -15,13 +16,27 @@ const only = args.filter((a) => !a.startsWith('--'));
 const file = (n) => (n.endsWith('-test-b') ? n : n + '-test') + '.js';
 const pick = (list) => list.filter((n) => !only.length || only.some((o) => n.includes(o)));
 
-const up = (port) => new Promise((res) => http.get({ host: '127.0.0.1', port, path: '/' }, (r) => { r.resume(); res(true); }).on('error', () => res(false)));
 const servers = [];
-async function serve(port, demo) {
-  if (await up(port)) return;
-  const s = spawn(process.execPath, [path.join(__dirname, 'serve.js'), path.join(__dirname, '..'), String(port), ...(demo ? ['demo'] : [])], { stdio: 'ignore' });
-  servers.push(s);
-  for (let i = 0; i < 50 && !(await up(port)); i++) await new Promise((r) => setTimeout(r, 100));
+const stop = () => servers.forEach((s) => s.kill());
+function serve(demo) {
+  return new Promise((resolve, reject) => {
+    const s = spawn(process.execPath, [path.join(__dirname, 'serve.js'), path.join(__dirname, '..'), '0', ...(demo ? ['demo'] : [])], { stdio: ['ignore', 'pipe', 'inherit'] });
+    servers.push(s);
+    let out = '';
+    s.stdout.on('data', (d) => { out += d; const m = out.match(/ on (\d+)\s*$/); if (m) resolve(`http://localhost:${m[1]}/`); });
+    s.on('error', reject);
+    s.on('exit', () => reject(new Error('the test server stopped before it was ready')));
+  });
+}
+
+// The emulator keeps the rules of whichever folder started it, so give it this folder's.
+async function loadRules() {
+  const r = spawnSync(process.execPath, [path.join(__dirname, 'emulator', 'prepare-rules.js')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(r.stderr || 'prepare-rules.js failed');
+  const content = fs.readFileSync(path.join(__dirname, 'emulator', 'firestore.rules'), 'utf8');
+  const res = await fetch('http://127.0.0.1:8080/emulator/v1/projects/demo-pack:securityRules', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rules: { files: [{ name: 'firestore.rules', content }] } }) })
+    .catch(() => { throw new Error('the Firebase emulator is not running (see README.md)'); });
+  if (!res.ok) throw new Error('the emulator refused firestore.rules: ' + await res.text());
 }
 
 function run(name, seed) {
@@ -37,14 +52,17 @@ function run(name, seed) {
 }
 
 (async () => {
-  await serve(8124, false);
-  await serve(8125, true);
+  // Each test reads these through urls.js.
+  process.env.PACK_APP_URL = await serve(false);
+  process.env.PACK_DEMO_URL = await serve(true);
+  console.log('Testing ' + path.join(__dirname, '..'));
+  if (withEmu) await loadRules();
   const results = [];
   for (const n of pick(DEMO)) results.push([n, run(n, false)]);
   if (withEmu) for (const n of pick(EMU)) results.push([n, run(n, true)]);
   else if (pick(EMU).length && only.length) console.log('(account tests need --emulator)');
-  servers.forEach((s) => s.kill());
+  stop();
   const failed = results.filter(([, p]) => !p).map(([n]) => n);
   console.log(`\n${results.length - failed.length}/${results.length} passed${failed.length ? ' · failed: ' + failed.join(', ') : ''}`);
   process.exit(failed.length ? 1 : 0);
-})();
+})().catch((e) => { console.error('Could not start: ' + e.message); stop(); process.exit(1); });

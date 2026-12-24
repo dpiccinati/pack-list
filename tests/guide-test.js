@@ -1,4 +1,5 @@
 const { chromium, devices } = require('playwright');
+const { APP } = require('./urls.js');
 const { ok, eq, done } = require('./lib');
 require('fs').mkdirSync(require('path').join(__dirname, 'out', 'tour'), { recursive: true });
 const SS = require('path').join(__dirname, 'out', 'gd-');
@@ -10,7 +11,7 @@ const SS = require('path').join(__dirname, 'out', 'gd-');
   p.on('dialog', d => d.accept());
   await p.route('**/firebase-config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'export const firebaseConfig = null; export const HOUSEHOLD_ID = "family";' }));
   await p.route('**/open-meteo.com/**', r => r.fulfill({ contentType: 'application/json', body: '{}' }));
-  await p.goto('http://localhost:8124/'); await p.waitForTimeout(800);
+  await p.goto(APP); await p.waitForTimeout(800);
   // New demo data: skip "Who travels with you?" (the starter Library loads on its own).
   await p.click('button:has-text("Skip for now")'); await p.waitForTimeout(800);
   eq(await p.locator('.install-card strong').allInnerTexts(), ['Get the app'], 'browser shows Get the app first');
@@ -28,7 +29,7 @@ const SS = require('path').join(__dirname, 'out', 'gd-');
   await p.click('[aria-label="How to use PackTogether"]'); await p.waitForTimeout(400);
   eq(await p.locator('.sheet h2').last().innerText(), 'How to use PackTogether', 'header ? opens the guide');
   await p.locator('.sheet [aria-label=Close]').last().click(); await p.waitForTimeout(300);
-  await p.goto('http://localhost:8124/#/settings'); await p.waitForTimeout(600);
+  await p.goto(APP + '#/settings'); await p.waitForTimeout(600);
   await p.click('.card button:has-text("How to use PackTogether")'); await p.waitForTimeout(400);
   eq(await p.locator('.sheet h2').last().innerText(), 'How to use PackTogether', 'Settings button opens the guide');
   await b.close();

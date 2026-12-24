@@ -2,9 +2,10 @@
 // shrinks to a slim bar on scroll, and old "Beach & Lake" data is split into
 // "Beach" and "Lake & Boating".
 const { chromium, devices } = require('playwright');
+const { APP } = require('./urls.js');
 const { ok, eq, done } = require('./lib');
 const SS = require('path').join(__dirname, 'out', 'th-');
-const U = 'http://localhost:8124/';
+const U = APP;
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ ...devices['iPhone 13'] });

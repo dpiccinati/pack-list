@@ -2,12 +2,13 @@
 // screens, then frames each one with a caption at 1290x2796 (6.7" iPhone).
 // Output: docs/store/. Run with the demo server on 8125.
 const { chromium, devices } = require('playwright');
+const { DEMO } = require('./urls.js');
 const path = require('path');
 const fs = require('fs');
 const OUT = path.join(__dirname, '..', 'docs', 'store');
 const RAW = path.join(__dirname, 'out', 'store');
 fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(RAW, { recursive: true });
-const U = 'http://localhost:8125/';
+const U = DEMO;
 const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const K = 'travel-checklist-data-v1';
 

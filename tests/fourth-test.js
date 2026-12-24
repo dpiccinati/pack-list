@@ -3,8 +3,9 @@
 // search button, Pack for home, share as text, print, shorter Settings and
 // no Savage attitude.
 const { chromium, devices } = require('playwright');
+const { APP } = require('./urls.js');
 const { ok, eq, done } = require('./lib');
-const U = 'http://localhost:8124/';
+const U = APP;
 const SS = require('path').join(__dirname, 'out', 'r4-');
 const day = (n) => new Date(Date.now() + n * 864e5 - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 (async () => {

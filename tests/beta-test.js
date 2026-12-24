@@ -2,10 +2,11 @@
 // the crew-invite prompt after a new trip, and the rules that guard them.
 // Run `node emulator/seed.js` first.
 const { chromium, devices } = require('playwright');
+const { APP } = require('./urls.js');
 require('fs').mkdirSync(require('path').join(__dirname, 'out'), { recursive: true });
 const SS = require('path').join(__dirname, 'out', 'beta-');
 const CFG = 'export const firebaseConfig = { apiKey: "fake-key", authDomain: "demo-pack.firebaseapp.com", projectId: "demo-pack", emulator: "127.0.0.1" }; export const HOUSEHOLD_ID = "family";';
-const URL0 = 'http://localhost:8124/';
+const URL0 = APP;
 const BASE = 'http://127.0.0.1:8080/v1/projects/demo-pack/databases/(default)/documents';
 const fails = [];
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails.push(m); };

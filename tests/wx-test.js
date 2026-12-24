@@ -1,6 +1,7 @@
 // Weather packing tips: a rainy, freezing forecast suggests rain and cold gear,
 // adds it once, and doesn't suggest it again.
 const { chromium, devices } = require('playwright');
+const { APP } = require('./urls.js');
 const { ok, eq, done } = require('./lib');
 const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 (async () => {
@@ -12,7 +13,7 @@ const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
   await p.route('**/api.open-meteo.com/**', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ daily: {
     time: dates, weather_code: [61, 3, 3, 1, 1], temperature_2m_max: [40, 38, 36, 41, 45], temperature_2m_min: [25, 20, 30, 33, 35],
     precipitation_probability_max: [80, 20, 10, 0, 0], snowfall_sum: [0, 0, 0, 0, 0] } }) }));
-  await p.goto('http://localhost:8124/'); await p.waitForTimeout(1200);
+  await p.goto(APP); await p.waitForTimeout(1200);
   await p.click('button:has-text("Skip for now")'); await p.waitForTimeout(600);
   await p.click('text=New trip'); await p.fill('.sheet input[placeholder="e.g. Tahoe ski week"]', 'Cabin');
   await p.fill('.sheet input[placeholder="Town or address, e.g. Truckee"]', 'Truckee'); await p.waitForTimeout(1200);

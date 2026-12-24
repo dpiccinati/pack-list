@@ -1,4 +1,5 @@
 const { chromium, devices } = require('playwright');
+const { APP } = require('./urls.js');
 const { ok, eq, done } = require('./lib');
 require('fs').mkdirSync(require('path').join(__dirname, 'out', 'tour'), { recursive: true });
 const SS = require('path').join(__dirname, 'out', 'gn-');
@@ -12,7 +13,7 @@ const SS = require('path').join(__dirname, 'out', 'gn-');
   await p.route('**/firebase-config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'export const firebaseConfig = null; export const HOUSEHOLD_ID = "family";' }));
   await p.route('**/geocoding-api.open-meteo.com/**', r => r.fulfill({ contentType: 'application/json', body: '{"results":[]}' }));
   await p.route('**/api.open-meteo.com/**', r => r.fulfill({ contentType: 'application/json', body: '{}' }));
-  await p.goto('http://localhost:8124/'); await p.waitForTimeout(800);
+  await p.goto(APP); await p.waitForTimeout(800);
   // New demo data: skip "Who travels with you?" (the starter Library loads on its own).
   await p.click('button:has-text("Skip for now")'); await p.waitForTimeout(800);
   await p.evaluate(() => localStorage.setItem('pack-list-game-v1', JSON.stringify({ mode: 'gnome', tone: 'savage' }))); await p.reload(); await p.waitForTimeout(800);
@@ -36,7 +37,7 @@ const SS = require('path').join(__dirname, 'out', 'gn-');
   await p.click('.filter-btn'); await p.click('.sheet button:has-text("Actions for shown items")'); await p.click('text=Mark shown items packed'); await p.waitForTimeout(1500);
   await p.screenshot({ path: SS + '4-victory.png' });
   ok((await p.locator('.victory').innerText().catch(() => '')).includes('unlocked'), 'victory unlocks a gnome');
-  await p.click('.sheet [aria-label="Close"]'); await p.waitForTimeout(400); await p.goto('http://localhost:8124/#/settings'); await p.waitForTimeout(800);
+  await p.click('.sheet [aria-label="Close"]'); await p.waitForTimeout(400); await p.goto(APP + '#/settings'); await p.waitForTimeout(800);
   await p.locator('.card:has-text("Games")').screenshot({ path: SS + '5-settings.png' });
   await b.close();
   done(errs);

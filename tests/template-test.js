@@ -3,8 +3,9 @@
 // small trip works for the whole crew, updating from a trip keeps items for
 // people who weren't on it, and old by-name templates are converted.
 const { chromium, devices } = require('playwright');
+const { APP } = require('./urls.js');
 const { ok, eq, done } = require('./lib');
-const U = 'http://localhost:8124/';
+const U = APP;
 const SS = require('path').join(__dirname, 'out', 'tpl-');
 (async () => {
   const b = await chromium.launch();
@@ -23,7 +24,8 @@ const SS = require('path').join(__dirname, 'out', 'tpl-');
   await p.locator('button:has-text("Done"), button:has-text("Continue")').first().click(); await p.waitForTimeout(600);
   const KEY = 'travel-checklist-data-v1';
   const data = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
-  const edit = async (fn, arg) => { await p.evaluate(`(() => { const d = JSON.parse(localStorage.getItem('${KEY}')); (${fn})(d, ${JSON.stringify(arg)}); localStorage.setItem('${KEY}', JSON.stringify(d)); })()`); await p.reload(); await p.waitForTimeout(900); };
+  // Leaves the app first: its save about 1 s after a change would undo the edit.
+  const edit = async (fn, arg) => { const at = p.url(); await p.goto(U + 'privacy.html'); await p.evaluate(`(() => { const d = JSON.parse(localStorage.getItem('${KEY}')); (${fn})(d, ${JSON.stringify(arg)}); localStorage.setItem('${KEY}', JSON.stringify(d)); })()`); await p.goto(at); await p.waitForTimeout(900); };
   const tpl = async (id) => (await data()).templates[id];
   const who = (t, n) => t.entries.filter((e) => e.name === n).map((e) => e.who).sort();
   const tripEntries = async (id) => Object.values((await data())[`trips/${id}/entries`] || {});

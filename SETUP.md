@@ -127,13 +127,13 @@ after that. If the change touches `firestore.rules`, publish the rules first
 ## Tests
 
 The tests use Playwright and live in `tests/`. Run `npm install` there once.
-Start a static server for the repo on port 8124 first (any static server; the
-tests load `http://localhost:8124/`).
+`node run-all.js` runs the demo-mode tests and starts the servers it needs; see
+`tests/README.md` for the rest.
 
 - **Demo-mode tests** (no Firebase needed): `pack-test`, `guide-test`,
   `install-test`, `addr-test`, `backup-test`, `caticon-test`, `family-test`,
-  `fix-test-b`, `gnome-test`, `wx-test`, `features-test`. Run each with
-  `node <name>.js` from `tests/`.
+  `fix-test-b`, `gnome-test`, `wx-test`, `features-test`. Run one with
+  `node run-all.js <name>` from `tests/`, e.g. `node run-all.js pack`.
 - **Emulator tests** (accounts, crews, sharing, rules): `share-test`,
   `justme-test`, `delete-test` and `tour.js` (screenshots; `node tour.js dark`
   for dark mode). They need Java and the Firebase emulator:
@@ -144,8 +144,9 @@ tests load `http://localhost:8124/`).
   npx firebase-tools@13 emulators:start --only auth,firestore --project demo-pack
   ```
 
-  Then, in another terminal, run `node emulator/seed.js` from `tests/` before
-  **each** emulator test, and run the test with `node <name>.js`.
+  Then, in another terminal, run `node run-all.js --emulator` from `tests/`. It
+  loads the rules and resets the fake data for you. For `tour.js`, see
+  `tests/README.md`.
 
 `vendor/firebase.js` is the Firebase 10.14.1 SDK bundled with esbuild (app,
 auth and firestore, only the functions the app imports). To add a function,

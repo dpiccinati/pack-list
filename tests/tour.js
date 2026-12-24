@@ -1,8 +1,9 @@
 const { chromium, devices } = require('playwright');
+const { APP } = require('./urls.js');
 require('fs').mkdirSync(require('path').join(__dirname, 'out', 'tour'), { recursive: true });
 const D = require('path').join(__dirname, 'out', 'tour') + require('path').sep;
 const CFG = 'export const firebaseConfig = { apiKey: "fake-key", authDomain: "demo-pack.firebaseapp.com", projectId: "demo-pack", emulator: "127.0.0.1" }; export const HOUSEHOLD_ID = "family";';
-const U = 'http://localhost:8124/';
+const U = APP;
 const scheme = process.argv[2] || 'light';
 (async () => {
   const b = await chromium.launch();

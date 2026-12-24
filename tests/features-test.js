@@ -1,5 +1,6 @@
 // Section 7: quantity by trip length, reminders, Add to calendar, copy a past trip.
 const { chromium, devices } = require('playwright');
+const { APP } = require('./urls.js');
 const { ok, eq, done } = require('./lib');
 const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 (async () => {
@@ -9,7 +10,7 @@ const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
   await p.route('**/open-meteo.com/**', r => r.fulfill({ contentType: 'application/json', body: '{"results":[]}' }));
   const data = () => p.evaluate(() => JSON.parse(localStorage.getItem('travel-checklist-data-v1')));
   const entriesOf = async (name) => { const s = await data(); const out = []; const walk = (o, path) => { if (o && typeof o === 'object') { for (const [k, v] of Object.entries(o)) { if (v && v.name && v.person && path.includes(name)) out.push(v); walk(v, path + '/' + k); } } }; walk(s, ''); return out; };
-  await p.goto('http://localhost:8124/'); await p.waitForTimeout(1200);
+  await p.goto(APP); await p.waitForTimeout(1200);
   await p.click('button:has-text("Skip for now")'); await p.waitForTimeout(600);
   const newTrip = async (name, a, z, src) => {
     await p.click('text=New trip'); await p.fill('.sheet input[placeholder="e.g. Tahoe ski week"]', name);
@@ -21,7 +22,7 @@ const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
   // past trip, packed a bit
   await newTrip('Old ski trip', day(-40), day(-37));
   await p.click('.trip-tab:has-text("Pack")'); await p.waitForTimeout(400); await p.locator('.check').first().click(); await p.waitForTimeout(300);
-  await p.goto('http://localhost:8124/#/trips'); await p.waitForTimeout(500);
+  await p.goto(APP + '#/trips'); await p.waitForTimeout(500);
   // upcoming trip: 5 days, leaves in 2 days
   await newTrip('Tahoe', day(2), day(6));
   const socks = async () => (await p.locator('.item:has(.item-name:text-is("Socks")) .qty, .item-name:has-text("Socks") .qty').allTextContents());
@@ -38,7 +39,7 @@ const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
   eq([dl.suggestedFilename(), ...lines.slice(2)], ['Tahoe.ics', 'SUMMARY:Tahoe', 'TRIGGER:-PT30H', 'TRIGGER:-PT6H'], 'calendar file');
   eq(lines.slice(0, 2), ['DTSTART;VALUE=DATE:' + day(2).replace(/-/g, ''), 'DTEND;VALUE=DATE:' + day(5).replace(/-/g, '')], 'all-day event dates');
   // reminder banner
-  await p.goto('http://localhost:8124/#/trips'); await p.waitForTimeout(600);
+  await p.goto(APP + '#/trips'); await p.waitForTimeout(600);
   const rb = await p.locator('.banner.remind').allInnerTexts();
   // day() counts in UTC, so near midnight the app's local count can be one more.
   ok(rb.length === 1 && /^Tahoe is in [23] days\n0 of 49 packed\.$/.test(rb[0]), 'reminder banner: ' + JSON.stringify(rb));
@@ -46,7 +47,7 @@ const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
   eq(await p.locator('.banner.remind').count(), 0, 'banner dismissed');
   // copy from past trip
   await newTrip('Ski again', day(30), day(32), null);
-  await p.goto('http://localhost:8124/#/trips'); await p.waitForTimeout(400);
+  await p.goto(APP + '#/trips'); await p.waitForTimeout(400);
   const opts = await (async () => { await p.click('text=New trip'); await p.waitForTimeout(300); const o = await p.locator('.sheet select').last().locator('option').allTextContents(); await p.click('.sheet [aria-label="Close"]').catch(() => p.mouse.click(190, 40)); await p.waitForTimeout(300); return o; })();
   eq(opts, ['Library items for these trip types', 'Copy list from: Old ski trip (' + new Date(day(-40) + 'T12:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) + ')'], 'list sources');
   await newTrip('Copy test', day(60), day(62), opts.find(o => o.startsWith('Copy list from')));

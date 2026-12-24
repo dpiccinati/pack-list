@@ -1,10 +1,11 @@
 // "Try it first": use the app without an account, then sign up and bring the trial along.
 // Needs the emulator (see emulator/) and the static server on 8124.
 const { chromium, devices } = require('playwright');
+const { APP } = require('./urls.js');
 require('fs').mkdirSync(require('path').join(__dirname, 'out'), { recursive: true });
 const SS = require('path').join(__dirname, 'out', 'trial-');
 const CFG = 'export const firebaseConfig = { apiKey: "fake-key", authDomain: "demo-pack.firebaseapp.com", projectId: "demo-pack", emulator: "127.0.0.1" }; export const HOUSEHOLD_ID = "family";';
-const URL0 = 'http://localhost:8124/';
+const URL0 = APP;
 const fails = [];
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails.push(m); };
 (async () => {
