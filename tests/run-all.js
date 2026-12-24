@@ -12,7 +12,8 @@ const DEMO = ['addr', 'theme', 'group-edit', 'caticon', 'features', 'fix-test-b'
 const EMU = ['device', 'race', 'share', 'justme', 'delete', 'trial', 'beta', 'feedback'];
 const args = process.argv.slice(2);
 const withEmu = args.includes('--emulator');
-const only = args.filter((a) => !a.startsWith('--'));
+// "pack", "pack-test" and "pack-test.js" all mean the same test.
+const only = args.filter((a) => !a.startsWith('--')).map((a) => a.replace(/\.js$/, '').replace(/-test$/, ''));
 const file = (n) => (n.endsWith('-test-b') ? n : n + '-test') + '.js';
 const pick = (list) => list.filter((n) => !only.length || only.some((o) => n.includes(o)));
 
@@ -52,6 +53,10 @@ function run(name, seed) {
 }
 
 (async () => {
+  // A name that runs nothing is a mistake, not a pass.
+  const runs = (o, list) => list.some((n) => n.includes(o));
+  const missing = only.filter((o) => !runs(o, withEmu ? [...DEMO, ...EMU] : DEMO));
+  if (missing.length) throw new Error(missing.map((o) => (runs(o, EMU) ? `"${o}" is an account test: add --emulator` : `no test matches "${o}"`)).join('; '));
   // Each test reads these through urls.js.
   process.env.PACK_APP_URL = await serve(false);
   process.env.PACK_DEMO_URL = await serve(true);
