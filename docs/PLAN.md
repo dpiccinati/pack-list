@@ -614,7 +614,7 @@ shared, or one name chosen on purpose), like Library items.
 - A new item added from someone else's list still starts out as theirs.
 - Test: `tests/pack-test.js`.
 
-## 20. Packed items tuck away: BUILT 2026-12-24 (v13l)
+## 20. Packed items tuck away: BUILT 2026-12-24 (v13o)
 
 - From feedback. On the Pack tab, checked-off items move into a closed "Packed · 3" row
   at the end of their section (category, person or bag). Tap it to see or uncheck them.
@@ -645,7 +645,7 @@ shared, or one name chosen on purpose), like Library items.
   person's phones, with their name, on the crew's device list. They're removed now.
   Test: `tests/delete-test.js` (emulator).
 
-## 23. Store screenshots retaken: DONE 2026-12-24 (v13o)
+## 23. Store screenshots retaken: DONE 2026-12-24 (v13p)
 
 - All five in `docs/store/` show today's app: three trip tabs, the ski header, tucked-away
   packed items and the dancing gnome. The kids caption now reads "Big check boxes, a
