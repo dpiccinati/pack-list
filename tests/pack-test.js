@@ -26,8 +26,9 @@ const SS = require('path').join(__dirname, 'out', 'pk-');
   await p.locator('.trip-tab:has-text("Pack")').click(); await p.waitForTimeout(800);
 
   const prow = p.locator('.chip-row[aria-label="Person"]');
-  const onChips = async () => prow.locator('.chip.on').allInnerTexts();
-  eq((await onChips()).map((t) => t.split('\n')[0]), ['Shared', 'Me'], 'opens on my list');
+  // Read inside the page in one go: a redraw between finding and reading the chips garbles them.
+  const onChips = () => p.evaluate(() => [...document.querySelectorAll('.chip-row[aria-label="Person"] .chip.on')].map((c) => c.firstChild.textContent));
+  eq(await onChips(), ['Shared', 'Me'], 'opens on my list');
   const firstY = await p.locator('.group .item').first().evaluate((el) => el.getBoundingClientRect().top);
   // The trip header's scene (~145px until the page scrolls) and the route strip
   // (64px, pinned) sit above it; the list still starts in the top two thirds.
@@ -53,15 +54,14 @@ const SS = require('path').join(__dirname, 'out', 'pk-');
   // One person chosen: their items plus Shared, in normal rows.
   await prow.locator('.chip:has-text("Sam")').click(); await p.waitForTimeout(400);
   eq(await p.locator('.item.merged').count(), 0, 'one person: no merged rows');
-  const names = async () => (await onChips()).map((t) => t.split('\n')[0]);
   const sharedRows = p.locator('.group .item .meta', { hasText: /^Shared/ });
-  eq(await names(), ['Shared', 'Sam'], 'a name turns on Shared too');
+  eq(await onChips(), ['Shared', 'Sam'], 'a name turns on Shared too');
   ok(await sharedRows.count() > 5, 'Sam\'s list shows Shared items: ' + await sharedRows.count());
   await p.locator('.fab').click(); await p.waitForTimeout(400);
   ok(await p.locator('.sheet select').evaluateAll((els) => els.some((el) => el.value === 'Sam')), 'a new item on Sam\'s list starts out as Sam\'s');
   await p.click('.sheet [aria-label="Close"]'); await p.waitForTimeout(400);
   await prow.locator('.chip:has-text("Shared")').click(); await p.waitForTimeout(300);
-  ok((await names()).join() === 'Sam' && await sharedRows.count() === 0, 'Shared can be turned off');
+  ok((await onChips()).join() === 'Sam' && await sharedRows.count() === 0, 'Shared can be turned off');
   await prow.locator('.chip:has-text("Everyone")').click(); await p.waitForTimeout(300);
 
   // Search button: a box opens above the list and narrows it as you type.
@@ -90,13 +90,13 @@ const SS = require('path').join(__dirname, 'out', 'pk-');
   await prow.locator('.chip:has-text("Mia")').click(); await p.waitForTimeout(300);
   await p.locator('.trip-tab:has-text("Overview")').click(); await p.waitForTimeout(400);
   await p.locator('.trip-tab:has-text("Pack")').click(); await p.waitForTimeout(400);
-  eq((await onChips()).map((t) => t.split('\n')[0]), ['Shared', 'Mia'], 'person filter kept across tabs');
+  eq(await onChips(), ['Shared', 'Mia'], 'person filter kept across tabs');
 
   // A person's bar on the Overview opens the same list; Shared's opens only Shared.
   for (const [who, want] of [['Sam', ['Shared', 'Sam']], ['Shared', ['Shared']]]) {
     await p.locator('.trip-tab:has-text("Overview")').click(); await p.waitForTimeout(400);
     await p.locator('.pbar', { hasText: who }).click(); await p.waitForTimeout(500);
-    eq(await names(), want, 'Overview bar: ' + who);
+    eq(await onChips(), want, 'Overview bar: ' + who);
   }
   await b.close();
   done(errs);

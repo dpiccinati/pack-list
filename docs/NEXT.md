@@ -8,7 +8,6 @@ Each item should fit in one chat. Remove an item when it's done.
 
 | # | Subproject | Done looks like |
 |---|---|---|
-| 4 | **Retake the store screenshots** | All five pictures in `docs/store/` show the current app (three trip tabs, themed header). |
 | 6 | **Store keywords** | David has approved a keyword list for the App Store listing, saved in `docs/`. |
 | 7 | **Landing page** | A page introducing PackTogether is live, with wording David approved. |
 
@@ -31,4 +30,4 @@ Each item should fit in one chat. Remove an item when it's done.
 | 16 | **Sign in with Apple / Google** | A new user can sign up with either one. | A Mac, an Apple developer account, 12 |
 | 17 | **Paid plans** | A crew can pay, and the app and rules enforce its plan. | 11, a payment provider |
 | 18 | **Publish the privacy policy** | David has approved it, it has a real contact address, and the login screen and Settings link to it. | David (new email address, review) |
-| 19 | **App Store submission** | PackTogether is submitted with its listing, screenshots and privacy policy. | A Mac, 4, 6, 10, 14, 18 |
+| 19 | **App Store submission** | PackTogether is submitted with its listing, screenshots and privacy policy. | A Mac, 6, 10, 14, 18 |

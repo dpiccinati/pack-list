@@ -644,3 +644,10 @@ shared, or one name chosen on purpose), like Library items.
 - **Fix found on the way:** deleting an account in a crew that carries on left the
   person's phones, with their name, on the crew's device list. They're removed now.
   Test: `tests/delete-test.js` (emulator).
+
+## 23. Store screenshots retaken: DONE 2026-12-24 (v13o)
+
+- All five in `docs/store/` show today's app: three trip tabs, the ski header, tucked-away
+  packed items and the dancing gnome. The kids caption now reads "Big check boxes, a
+  surprise for every item and a party at 100%."
+- `tests/store-shots.js` lines each card up below the trip header, so nothing is cut off.
