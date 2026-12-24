@@ -611,7 +611,36 @@ body.kid-mode .item { min-height: 64px; }
 .celebrate-sub { font-size: 28px; }
 @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes fadein { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .burst span, .celebrate-box { animation: none; } }
+/* Kid mode shows (kidfun.js): one overlay per check-off, never in the way of a tap. */
+.kidshow { position: fixed; inset: 0; z-index: 998; overflow: hidden; pointer-events: none; }
+.kidshow[data-show="fireworks"] { z-index: 1000; }
+.fw { position: absolute; width: 0; height: 0; }
+.fw b { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); opacity: 0; animation: fw-pop .95s cubic-bezier(.1,.8,.3,1) calc(var(--d) + 380ms) both; }
+.fw-trail { position: absolute; left: -2px; top: 0; width: 4px; height: 34px; border-radius: 4px; background: linear-gradient(var(--c), transparent); opacity: 0; animation: fw-rise .4s ease-out var(--d) both; }
+@keyframes fw-rise { from { transform: translateY(60vh); opacity: 1; } 90% { opacity: 1; } to { transform: none; opacity: 0; } }
+@keyframes fw-pop { 0% { transform: scale(.4); opacity: 0; } 5% { opacity: 1; } 60% { opacity: 1; } 100% { transform: translate(var(--dx), calc(var(--dy) + 24px)) scale(.5); opacity: 0; } }
+.kf-dancer { position: absolute; left: 50%; bottom: 0; width: 190px; margin-left: -95px; animation: kf-peek 2.3s ease both; }
+.kf-dancer img { display: block; width: 100%; transform-origin: 50% 95%; animation: kf-dance .5s ease-in-out infinite alternate; }
+@keyframes kf-peek { 0%, 100% { transform: translateY(110%); } 14%, 84% { transform: translateY(-84px); } }
+@keyframes kf-dance { from { transform: rotate(-13deg) translateY(0); } 50% { transform: translateY(-20px) scale(1.04, .97); } to { transform: rotate(13deg) translateY(0); } }
+.kf-note { position: absolute; bottom: 330px; font-size: 34px; animation: kf-note 1.2s ease-out calc(var(--d) + 300ms) both; }
+@keyframes kf-note { from { transform: translateY(30px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(-90px) rotate(18deg); opacity: 0; } }
+.kf-balloon { position: absolute; bottom: -80px; animation: kf-float 2s ease-in var(--d) both; }
+@keyframes kf-float { to { transform: translate(var(--sway), calc(-100vh - 160px)); } }
+.kf-parade { position: absolute; left: 0; bottom: 84px; display: flex; align-items: flex-end; gap: 6px; font-size: 44px; animation: kf-march 2.7s linear both; }
+.kf-parade > span { animation: kf-hop .26s ease-in-out var(--d) infinite alternate; }
+.kf-hiker { position: relative; width: 104px; height: 132px; }
+.kf-hiker img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.kf-hiker .f1 { animation: cf-a .5s steps(1, end) infinite; }
+.kf-hiker .f2 { animation: cf-b .5s steps(1, end) infinite; }
+@keyframes kf-march { from { transform: translateX(-100%); } to { transform: translateX(100vw); } }
+@keyframes kf-hop { to { transform: translateY(-12px); } }
+.kf-confetti { position: absolute; top: -20px; width: 10px; height: 15px; border-radius: 2px; animation: kf-fall 1.8s ease-in var(--d) both; }
+@keyframes kf-fall { to { transform: translate(var(--sway), calc(100vh + 40px)) rotate(var(--turn)); } }
+@media (prefers-reduced-motion: reduce) {
+  .burst span, .celebrate-box, .kf-dancer img, .kf-note { animation: none; }
+  .kf-dancer { animation: none; transform: translateY(-84px); }
+}
 body.kid-mode .check { width: 58px; height: 58px; }
 .team-race + .score-row { border-top: 0; }
 

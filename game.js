@@ -7,6 +7,7 @@ import { S, ctx, h, render, toast, segmented, selectEl, openSheet, menuSheet, ic
 import { K, pref } from './prefs.js';
 import { icon } from './icons.js';
 import { WALK_MS } from './themes.js';
+import { kidCheer, kidCelebrate } from './kidfun.js';
 
 /* ================= device prefs ================= */
 const KEY = K.game;
@@ -445,47 +446,23 @@ export function claimButton(trip, e) {
     e.claimedBy ? `★ ${e.claimedBy}` : 'Claim');
 }
 
-/* ================= kid mode: stickers, sound, celebration ================= */
-let lastTap = { x: innerWidth / 2, y: innerHeight / 2 };
-document.addEventListener('pointerdown', (ev) => { lastTap = { x: ev.clientX, y: ev.clientY }; }, true);
-const STICKERS = ['⭐', '🎉', '✨', '🌟', '🎈', '💥', '🏕️', '🦄'];
-function stickerBurst() {
-  const wrap = h('div', { class: 'burst', style: `left:${lastTap.x}px;top:${lastTap.y}px` });
-  for (let i = 0; i < 9; i++) {
-    const ang = (Math.PI * 2 * i) / 9 + Math.random() * 0.5;
-    const dist = 50 + Math.random() * 50;
-    wrap.append(h('span', { style: `--dx:${Math.cos(ang) * dist}px;--dy:${Math.sin(ang) * dist - 20}px;animation-delay:${Math.random() * 60}ms` }, STICKERS[Math.floor(Math.random() * STICKERS.length)]));
-  }
-  document.body.append(wrap);
-  setTimeout(() => wrap.remove(), 1100);
-}
-let audio;
-function chime(big) {
-  try {
-    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-    const notes = big ? [523, 659, 784, 1047] : [660, 990];
-    notes.forEach((f, i) => {
-      const o = audio.createOscillator(); const g = audio.createGain();
-      o.type = 'sine'; o.frequency.value = f;
-      const t = audio.currentTime + i * 0.09;
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
-      o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.3);
-    });
-  } catch { /* no audio */ }
-}
-function celebrate(trip, name) {
-  const el = h('div', { class: 'celebrate', role: 'status', onclick: () => el.remove() },
-    h('div', { class: 'celebrate-box' }, gnomeImg('winning', outfitFor(trip), 'xl'), h('div', { class: 'celebrate-text', text: `${name} is PACKED!` }), h('div', { class: 'celebrate-sub', text: '🎉 🎉 🎉' })));
-  document.body.append(el);
-  for (let i = 0; i < 3; i++) setTimeout(() => { lastTap = { x: innerWidth * (0.25 + 0.25 * i), y: innerHeight * 0.3 }; stickerBurst(); }, i * 180);
-  chime(true);
-  setTimeout(() => el.remove(), 3200);
-}
-
 /* ================= reactions to a check-off ================= */
+const celebrate = (trip, name) => kidCelebrate(name, gnomeImg('winning', outfitFor(trip), 'xl'), outfitFor(trip));
+// Kid mode without a Crew race: the 100% celebration still happens, unless
+// beating the gnome is about to open its own sheet.
+function finishedAlone(trip, who) {
+  if (S.t.id !== trip.id || who === 'Shared' || isPet(who)) return;
+  const own = packItems().filter((e) => e.person === who);
+  if (!own.length || !own.every(packed)) return;
+  if (modeFor(trip) === 'gnome' && raceFor(trip).you >= 1) return;
+  celebrate(trip, who);
+}
 export function onCheck(trip, packedNow, e) {
   const mode = modeFor(trip);
-  if (kidMode() && packedNow) { stickerBurst(); chime(false); }
+  if (kidMode() && packedNow) {
+    kidCheer(outfitFor(trip));
+    if (e && mode !== 'family') setTimeout(() => finishedAlone(trip, e.person), 350);
+  }
   if (mode === 'gnome') return gnomeReact(trip, packedNow);
   if (mode !== 'family' || !packedNow || !e) return;
   const who = e.person === 'Shared' ? e.claimedBy : e.person;
@@ -585,7 +562,7 @@ function phoneOptions(trip, mode) {
         h('span', { class: 'hint', text: 'Pick a person to race only their items.' })));
     }
   }
-  out.push(check('Kid mode', g.kid, (v) => setPref({ kid: v }), 'Big check boxes, stickers and a sound for every item, and a celebration at 100%.'));
+  out.push(check('Kid mode', g.kid, (v) => setPref({ kid: v }), 'Big check boxes, a surprise with sound for every item (fireworks, a dancing gnome and more), and a celebration at 100%.'));
   return out;
 }
 

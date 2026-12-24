@@ -58,7 +58,7 @@ const SECTIONS = [
       [b('Packing gnome'), ': beat the gnome before the deadline. He heckles you if you fall behind.'],
       [b('Crew race'), ': everyone races to pack their own things. Claiming and packing a shared job earns bonus points.'],
       [b('No game'), ': just the list.']),
-    p('In ', b('Settings → Games'), ' you can change the gnome’s attitude, turn on Kid mode (stickers and sounds), or hide games on your phone.'),
+    p('In ', b('Settings → Games'), ' you can change the gnome’s attitude, turn on Kid mode (fireworks, a dancing gnome or another surprise for every item), or hide games on your phone.'),
   ]],
   ['phone', 'Get the app on your phone', () => [
     p('PackTogether works best from your Home Screen: full screen, and it works without a signal.'),

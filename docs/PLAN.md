@@ -604,3 +604,14 @@ shared, or one name chosen on purpose), like Library items.
 - **Rules changed:** publish before merging. Messages from older copies of the
   app are still accepted.
 - Test: `tests/feedback-test.js` (emulator).
+
+## 21. More fun in Kid mode: BUILT 2026-12-24 (v13m)
+
+- Each check-off now plays one of five short shows with sound, on top of the
+  stickers: fireworks, a dancing gnome in the trip's outfit, balloons, a gnome
+  parade or confetti. They're shuffled, so none plays twice in a row.
+- Shows never block a tap, and a new check-off replaces the last show.
+- "Mia is PACKED!" now plays at 100% with no game or a Gnome race too. It used
+  to need a Crew race, although Settings promised it for Kid mode.
+- With the phone's Reduce Motion setting on, the gnome just appears, holding still.
+- Code: `kidfun.js`. Test: `tests/kid-test.js`.

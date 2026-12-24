@@ -44,6 +44,7 @@ Vanilla JavaScript ES modules, no build step. Edit a file, reload the page.
 | `ui.js` | Tiny DOM helper `h()`, sheets, chips, buttons, shared state `S` |
 | `store.js` | Data layer: `localStorage` demo mode, or Firebase (Auth + Firestore, offline cache) |
 | `game.js` | Packing gnome race, family race, kid mode, medals (sprites in `gnomes/`) |
+| `kidfun.js` | Kid mode: the sticker burst, sounds, shows for each check-off and the 100% celebration |
 | `guide.js`, `install.js` | "How to use" guide; Add to Home Screen help |
 | `icons.js`, `categories.js` | SVG icons, category icon picker |
 | `weather.js` | Open-Meteo forecast and geocoding (no key) |
