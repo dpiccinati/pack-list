@@ -49,6 +49,7 @@ node serve.js .. 8125 demo
 | `features-test.js` | Per-day quantities, calendar file, reminders, copy from a past trip |
 | `wx-test.js` | Weather packing tips: add once, dismiss |
 | `family-test.js` | Crew race scoring, claims, kid mode |
+| `kid-test.js` | Kid mode: a different show per check-off, the 100% celebration, Reduce Motion |
 | `gnome-test.js` | Packing gnome race and the victory sheet |
 | `addr-test.js`, `fix-test-b.js` | Tappable addresses / directions, chip filters, booking links |
 | `backup-test.js` | Backup export (download and share sheet) |

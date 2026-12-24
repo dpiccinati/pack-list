@@ -162,7 +162,7 @@ async function createFirebaseStore(cfg) {
     // - Other trips just drop their key (or the crew's, if they're the last
     //   member), so other crews keep their shared trips.
     // - The crew's Library, templates and settings go only with the last member.
-    async deleteAccount(password, onStep = () => {}) {
+    async deleteAccount(password, onStep = () => {}, device = null) {
       const u = auth.currentUser;
       await F.reauthenticateWithCredential(u, F.EmailAuthProvider.credential(u.email, password));
       const hid = store.hid, me = meKey();
@@ -213,6 +213,12 @@ async function createFirebaseStore(cfg) {
           for (const sub of ['items', 'templates', 'meta', 'devices']) await wipe(`households/${hid}/${sub}`);
           await F.deleteDoc(F.doc(db, 'households', hid));
         } else {
+          // Their name shouldn't stay on the crew's device list. Entries hold a name, not
+          // an id, so if someone else in the crew shares it, only this device goes.
+          const names = hs.data().members, name = names[u.uid];
+          const shared = Object.entries(names).some(([id, n]) => id !== u.uid && n === name);
+          const theirs = docs(await F.getDocs(F.collection(db, `households/${hid}/devices`))).filter((d) => d.id === device || (!shared && d.by === name));
+          for (const d of theirs) await F.deleteDoc(F.doc(db, 'households', hid, 'devices', d.id));
           await F.updateDoc(F.doc(db, 'households', hid), { [`members.${u.uid}`]: F.deleteField() });
         }
       }
