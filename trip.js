@@ -279,7 +279,7 @@ function tripHead(trip, theme, actions) {
     h('div', { class: 'th-top' },
       h('a', { class: 'icon-btn back', href: '#/trips', 'aria-label': 'Back' }, icon('back')),
       h('span', { class: 'th-mini', text: trip.name, 'aria-hidden': 'true' }),
-      h('div', { class: 'top-actions' }, actions)),
+      h('div', { class: 'top-actions' }, ctx.feedbackButton(), actions)),
     h('div', { class: 'th-big' },
       types.length || when ? h('div', { class: 'th-type' }, types.join(' · '), when ? h('span', { class: 'th-when', text: (types.length ? ' · ' : '') + when }) : null) : null,
       h('h1', { class: 'th-name', text: trip.name }),

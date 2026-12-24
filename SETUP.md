@@ -37,11 +37,14 @@ People create their own accounts in the app, so you don't add users here.
    the original crew's data (`households/family`, from before crews existed).
    Replace them with the two sign-in emails that should own that data, in
    lowercase. On a brand-new project you can leave them as they are.
-4. Click **Publish**.
+4. Near the end, `isDev()` lists who can open the Feedback inbox. Replace its
+   `you@example.com` with your own sign-in email, in lowercase. Add someone
+   else only after they've created their PackTogether account.
+5. Click **Publish**.
 
 **Important:** the real emails live only in the Firebase console. The repo is
 public, so keep the placeholders in `firestore.rules`. Whenever the rules
-change, paste the new file into the console, put the two emails back in, and
+change, paste the new file into the console, put the emails back in, and
 publish **before** pushing app code that depends on the change.
 
 ## 4. Connect the app to Firebase

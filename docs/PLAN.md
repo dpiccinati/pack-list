@@ -436,6 +436,7 @@ landing page, store keywords, pricing, name check) waits for his decisions.
   feedback text, written to `events`, `errors` and `feedback`. No user ids,
   emails or list contents. The rules only accept those exact shapes and
   nobody can read them from the app; read them in the Firebase console.
+  (Feedback changed in section 18.)
   privacy.html must mention this before the App Store review.
 - **Update bar.** When a new version installs in the background, "A new
   version of PackTogether is ready. Refresh" appears; the app also checks for
@@ -586,3 +587,20 @@ shared, or one name chosen on purpose), like Library items.
 - Old templates (no `typed: 1`) convert the first time they're opened or picked
   in New trip. Guesses stay marked (`check`, `had`) until checked.
 - Test: `tests/template-test.js`.
+
+## 18. Feedback button and inbox: BUILT 2026-12-23 (v13j)
+
+- **Button.** A speech bubble in the top bar of every screen; sign-in and crew
+  setup, which have no top bar, get a "Send feedback" link. Hidden on kid
+  devices, which also no longer get "Enjoying PackTogether?". Pop-up forms
+  don't have their own button.
+- **Form.** Sends the text plus the screen's name (never a trip id), device type
+  and app version. It says "sent" only when the server has the message;
+  otherwise the text stays with "Couldn't send". Trying again can't double it.
+- **Inbox** (`inbox.js`). Settings → Feedback inbox: New, To work on,
+  Disregarded, Done. Nothing is deleted. Only the emails in `isDev()` in the
+  published rules can read or sort it (David's only, for now). It shows only what
+  the server just sent, never the device's saved copy (`getLive` in store.js).
+- **Rules changed:** publish before merging. Messages from older copies of the
+  app are still accepted.
+- Test: `tests/feedback-test.js` (emulator).

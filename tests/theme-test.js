@@ -62,6 +62,9 @@ const U = 'http://localhost:8124/';
   await p.screenshot({ path: SS + 'lake.png' });
 
   // Old data: "Beach & Lake" on settings, an item and a trip becomes both new types.
+  // Leave the app first: it saves a trip's progress about 1 s after a change, and
+  // that save would put back the data being replaced here.
+  await p.goto(U + 'privacy.html');
   await p.evaluate((id) => {
     const k = 'travel-checklist-data-v1'; const d = JSON.parse(localStorage.getItem(k));
     const s = d.meta.settings; s.tripTypes = s.tripTypes.filter((t) => t !== 'Beach' && t !== 'Lake & Boating').concat('Beach & Lake');
@@ -71,7 +74,7 @@ const U = 'http://localhost:8124/';
     d.trips[id].tripTypes = ['Beach & Lake'];
     localStorage.setItem(k, JSON.stringify(d));
   }, beach);
-  await p.goto(U + '#/trips'); await p.reload(); await p.waitForTimeout(1200);
+  await p.goto(U + '#/trips'); await p.waitForTimeout(1200);
   const after = await p.evaluate((id) => {
     const d = JSON.parse(localStorage.getItem('travel-checklist-data-v1'));
     const items = Object.values(d.items);

@@ -24,6 +24,7 @@ const P = {
   list: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6m-6 4h6m-6 4h4"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/>',
   ticket: '<path d="M3 8.5a2.5 2.5 0 0 0 2-2h14a2.5 2.5 0 0 0 2 2v1.5a2 2 0 0 0 0 4v1.5a2.5 2.5 0 0 0-2 2H5a2.5 2.5 0 0 0-2-2V14a2 2 0 0 0 0-4z"/><path d="M14.5 7v2m0 2.5v1m0 2.5v2"/>',
+  chat: '<path d="M4 4.5h16v11.5h-8.5L7 20v-4H4z"/><path d="M8 8.5h8M8 12h5"/>',
   note: '<path d="M5 3h14v12l-6 6H5z"/><path d="M13 21v-6h6M9 8h6m-6 4h4"/>',
   clip: '<path d="m20 11.5-8.3 8.3a5 5 0 0 1-7.1-7.1L13 4.3a3.4 3.4 0 0 1 4.8 4.8l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7"/>',
   pin: '<path d="M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>',

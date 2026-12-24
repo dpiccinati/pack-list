@@ -70,4 +70,5 @@ These use fake accounts on a local emulator; they never touch the real database.
 | `delete-test.js` | Delete account (last member vs. not) |
 | `trial-test.js` | "Try it first" and bringing the trial into a new account |
 | `beta-test.js` | Funnel events, error reports, feedback, invite prompt, rules size checks |
+| `feedback-test.js` | Feedback button on every screen, failed sends, the inbox and who can open it |
 | `tour.js` | Not a test: walks a new user through every screen and screenshots it |

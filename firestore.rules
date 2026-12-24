@@ -11,6 +11,9 @@ rules_version = '2';
 // - Your original family data (households/family) can only be claimed by the
 //   two emails below. Replace them with the ones you and Regan sign in with
 //   (lowercase), then paste this whole file into Firestore > Rules and Publish.
+// - The feedback inbox (isDev, near the end) is for the development team only.
+//   Replace its email too. Add someone only after they've created their
+//   PackTogether account, so nobody else can sign up with their address.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -118,8 +121,13 @@ service cloud.firestore {
         && (sub != 'fileData' || (d.data is string && d.data.size() <= 960000));
     }
 
-    // Anonymous beta signals (telemetry.js). Anyone may add one small document;
-    // nobody can read, change or delete them from the app (only the console).
+    // Anonymous beta signals (telemetry.js). Anyone may add one small document.
+    // Nobody can read events or errors from the app (only the console). The
+    // development team can read and sort feedback (inbox.js), but not delete it.
+    function isDev() {
+      return signedIn() && request.auth.token.email != null
+        && request.auth.token.email.lower() in ['you@example.com'];
+    }
     function shortStr(v, n) { return v is string && v.size() <= n; }
     function stamp(d) { return shortStr(d.v, 20) && d.d is string && d.d.size() == 10; }
     match /events/{id} {
@@ -132,8 +140,15 @@ service cloud.firestore {
         && shortStr(request.resource.data.m, 300) && shortStr(request.resource.data.s, 1500) && shortStr(request.resource.data.p, 20);
     }
     match /feedback/{id} {
-      allow create: if request.resource.data.keys().hasOnly(['t', 'r', 'v', 'd']) && stamp(request.resource.data)
-        && shortStr(request.resource.data.t, 2000) && request.resource.data.t.size() > 0 && shortStr(request.resource.data.r, 20);
+      allow create: if request.resource.data.keys().hasOnly(['t', 'r', 'p', 'k', 'v', 'd']) && stamp(request.resource.data)
+        && shortStr(request.resource.data.t, 2000) && request.resource.data.t.size() > 0
+        // p: screen, k: device type. r: only sent by versions before the inbox.
+        && shortStr(request.resource.data.get('r', ''), 20)
+        && shortStr(request.resource.data.get('p', ''), 40) && shortStr(request.resource.data.get('k', ''), 20);
+      allow read: if isDev();
+      // Sorting a message changes its status and nothing else.
+      allow update: if isDev() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st'])
+        && request.resource.data.st in ['new', 'todo', 'no', 'done'];
     }
   }
 }

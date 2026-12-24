@@ -3,7 +3,8 @@ import { K, pref, forgetPerson } from './prefs.js';
 import { deviceId, profile, setProfile, hashPin, pinMatches, deviceKind, today } from './device.js';
 import { applyTheme, syncCollapse } from './themes.js';
 import { track, watchErrors } from './telemetry.js';
-import { feedbackSheet } from './feedback.js';
+import { feedbackSheet, feedbackButton } from './feedback.js';
+import { inboxView, inboxRow, loadInbox, clearInbox } from './inbox.js';
 import { STARTER_SETTINGS, STARTER_ITEMS } from './starter-data.js';
 import {
   S, ctx, render, $, h, lc, toast, myName, kidDevice, kindOf, humans, friendlyError, catIndex, byName, isTodo, todoWhen, packCategories, shareLink, inviteUrl, KINDS, kindInput, isPetKind,
@@ -39,7 +40,7 @@ function route() {
 }
 
 let resetScroll = false;
-window.addEventListener('hashchange', () => { resetScroll = true; render(); });
+window.addEventListener('hashchange', () => { resetScroll = true; if (route().view === 'settings' && S.settings) loadInbox(); render(); });
 
 let raf = 0;
 ctx.render = () => {
@@ -79,7 +80,8 @@ function doRender() {
   $('[data-slot=header]', app).classList.toggle('themed', !!v.theme);
   fill('header', v.header);
   fill('top', v.top);
-  fill('bottom', v.bottom);
+  // Screens without a top bar (sign-in, crew setup) get a link instead.
+  fill('bottom', () => [v.bottom?.(), v.header || v.key === 'loading' ? null : h('div', { class: 'list-footer' }, btn('Send feedback', () => feedbackSheet(), 'link', 'chat'))]);
   renderTabs(v.tab);
   window.scrollTo(0, y);
   syncCollapse();
@@ -110,7 +112,7 @@ function currentView() {
   }
   // Templates live in the Library now; old links still work.
   if (r.view === 'templates') { history.replaceState(null, '', '#/library'); return libraryView(); }
-  if (r.view === 'settings') return r.id === 'games' ? gamesView() : kidDevice() ? kidSettingsView() : r.id === 'devices' ? devicesView() : settingsView();
+  if (r.view === 'settings') return r.id === 'games' ? gamesView() : kidDevice() ? kidSettingsView() : r.id === 'devices' ? devicesView() : r.id === 'feedback' ? inboxView() : settingsView();
   return tripsView();
 }
 
@@ -808,6 +810,7 @@ function settingsView() {
         h('span', { class: 'cat-ic', style: '--c:var(--rust)' }, icon('phone')),
         h('span', { class: 'settings-row-main' }, h('strong', { text: 'Devices & games' }), h('span', { class: 'muted', text: `This ${deviceKind()}: ${profile().person || S.user.name} · ${gamesSummary()}` })),
         icon('back', 'chev-right')),
+      inboxRow(),
       h('section', { class: 'card' },
         h('div', { class: 'card-head' }, h('h3', {}, icon('help'), 'Your account')),
         st().trial ? null : h('p', { class: 'hint', text: st().mode === 'local' ? 'Demo mode: data is saved on this device only.' : `Signed in as ${S.user.email}` }),
@@ -819,7 +822,7 @@ function settingsView() {
         h('div', { class: 'stack' },
           btn('How to use PackTogether', () => guideSheet(), '', 'help'),
           btn('How to install on a phone', () => installSheet(), '', 'phone'),
-          btn('Send feedback', () => feedbackSheet(), '', 'note'),
+          btn('Send feedback', () => feedbackSheet(), '', 'chat'),
           st().mode === 'firebase' ? btn('Sign out', signOutHere, 'danger') : null)),
       h('details', { class: 'advanced', open: S.advancedOpen || null, ontoggle: (ev) => { S.advancedOpen = ev.target.open; } },
         h('summary', { class: 'card settings-row' },
@@ -1002,6 +1005,7 @@ function renameOldCrew() {
 function stopData() {
   unsubs.forEach((u) => u());
   unsubs = [];
+  clearInbox();
   syncTrip(null);
   settingsCreated = false; deleting = false; beachSplit = false; leaving = false; S.devices = null;
   Object.assign(S, { welcome: false, profile: undefined, household: null, settings: null, items: [], templates: [], trips: [], loaded: { items: false, trips: false, templates: false } });
@@ -1010,6 +1014,7 @@ function stopData() {
 async function boot() {
   watchErrors();
   ctx.familyInvite = familyInvite;
+  ctx.feedbackButton = feedbackButton;
   document.documentElement.style.setProperty('--topo', TOPO);
   render();
   try {

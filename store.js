@@ -89,9 +89,10 @@ class LocalStore {
 //   trips/{tripId}                  { households: [hid...], owner: hid, ... }
 //   trips/{tripId}/entries|bookings|plans|notes|files|fileData
 //   invites/{code}                  { type: 'household'|'trip', householdId, tripId? }
-// Paths starting with trips/, invites/, users/ or households/ are absolute;
+//   feedback/{id}                   { t, p, k, v, d, st } read by the development team (inbox.js)
+// Paths starting with trips/, invites/, users/, households/ or feedback/ are absolute;
 // anything else (items, templates, meta/settings) is inside the family's own space.
-const ABS = /^(trips|invites|users|households)(\/|$)/;
+const ABS = /^(trips|invites|users|households|feedback)(\/|$)/;
 const LEGACY_SUBS = ['entries', 'bookings', 'plans', 'notes', 'files', 'fileData'];
 
 async function createFirebaseStore(cfg) {
@@ -342,6 +343,14 @@ async function createFirebaseStore(cfg) {
       return F.onSnapshot(ref(p), (s) => cb(s.exists() ? { ...s.data(), id: s.id } : null, { fromCache: s.metadata.fromCache }), (e) => store.onError(e));
     },
     async get(p) { return docs(await F.getDocs(col(p))); },
+    // Only the server's own answer. With no usable signal, get() quietly returns
+    // this device's saved copy, which skips the rules and may be from the last
+    // person signed in here.
+    async getLive(p) {
+      const s = await F.getDocs(col(p));
+      if (s.metadata.fromCache) throw new Error('offline');
+      return docs(s);
+    },
     async getDoc(p) { const s = await F.getDoc(ref(p)); return s.exists() ? { ...s.data(), id: s.id } : null; },
     add(p, d) { const r = F.doc(col(p)); store._fire(F.setDoc(r, withOwner(p, d))); return r.id; },
     set(p, d) { store._fire(F.setDoc(ref(p), d)); },
