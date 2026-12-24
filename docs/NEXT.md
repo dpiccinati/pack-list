@@ -22,7 +22,6 @@ Each item should fit in one chat. Remove an item when it's done.
 | 9 | **Check the published rules** | The rules in the Firebase console match `firestore.rules` (apart from the emails). (Feedback reaches the inbox: confirmed 2026-12-24.) | David, in the console |
 | 10 | **Trademark search** | David has searched USPTO for "PackTogether" and confirmed or changed the name. | David |
 | 11 | **Pricing plan** | The price, what's free and the adult limit per crew are written down. | David's decisions |
-| 21 | **"Everyone" includes Shared** | Feedback from the Pack tab, 2026-12-24: "Everyone should include shared as well". The Everyone filter already lists Shared items in the code (`packTab` in `pack.js`), so first pin down what looked wrong, then fix that. | David, to say what they saw |
 
 ## Later (waiting on other work)
 

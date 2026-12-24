@@ -50,9 +50,18 @@ const SS = require('path').join(__dirname, 'out', 'pk-');
   ok(parseInt(await p.locator('.pack-strip strong').innerText(), 10) === n0 + 2 && await same.evaluate((el) => el.classList.contains('packed')), 'box packs everyone on the row');
   await p.screenshot({ path: SS + '2-merged.png' });
 
-  // One person chosen: normal rows again.
+  // One person chosen: their items plus Shared, in normal rows.
   await prow.locator('.chip:has-text("Sam")').click(); await p.waitForTimeout(400);
   eq(await p.locator('.item.merged').count(), 0, 'one person: no merged rows');
+  const names = async () => (await onChips()).map((t) => t.split('\n')[0]);
+  const sharedRows = p.locator('.group .item .meta', { hasText: /^Shared/ });
+  eq(await names(), ['Shared', 'Sam'], 'a name turns on Shared too');
+  ok(await sharedRows.count() > 5, 'Sam\'s list shows Shared items: ' + await sharedRows.count());
+  await p.locator('.fab').click(); await p.waitForTimeout(400);
+  ok(await p.locator('.sheet select').evaluateAll((els) => els.some((el) => el.value === 'Sam')), 'a new item on Sam\'s list starts out as Sam\'s');
+  await p.click('.sheet [aria-label="Close"]'); await p.waitForTimeout(400);
+  await prow.locator('.chip:has-text("Shared")').click(); await p.waitForTimeout(300);
+  ok((await names()).join() === 'Sam' && await sharedRows.count() === 0, 'Shared can be turned off');
   await prow.locator('.chip:has-text("Everyone")').click(); await p.waitForTimeout(300);
 
   // Search button: a box opens above the list and narrows it as you type.
@@ -81,7 +90,14 @@ const SS = require('path').join(__dirname, 'out', 'pk-');
   await prow.locator('.chip:has-text("Mia")').click(); await p.waitForTimeout(300);
   await p.locator('.trip-tab:has-text("Overview")').click(); await p.waitForTimeout(400);
   await p.locator('.trip-tab:has-text("Pack")').click(); await p.waitForTimeout(400);
-  eq((await onChips()).map((t) => t.split('\n')[0]), ['Mia'], 'person filter kept across tabs');
+  eq((await onChips()).map((t) => t.split('\n')[0]), ['Shared', 'Mia'], 'person filter kept across tabs');
+
+  // A person's bar on the Overview opens the same list; Shared's opens only Shared.
+  for (const [who, want] of [['Sam', ['Shared', 'Sam']], ['Shared', ['Shared']]]) {
+    await p.locator('.trip-tab:has-text("Overview")').click(); await p.waitForTimeout(400);
+    await p.locator('.pbar', { hasText: who }).click(); await p.waitForTimeout(500);
+    eq(await names(), want, 'Overview bar: ' + who);
+  }
   await b.close();
   done(errs);
 })();
