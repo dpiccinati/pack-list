@@ -1,7 +1,7 @@
 # What's next
 
-Unfinished work as of 2026-12-23, from `docs/PLAN.md`, a check of the app
-and David's requests.
+Unfinished work as of 2026-12-24, from `docs/PLAN.md`, a check of the app,
+David's requests and the in-app feedback inbox.
 Each item should fit in one chat. Remove an item when it's done.
 
 ## Start today
@@ -14,14 +14,16 @@ Each item should fit in one chat. Remove an item when it's done.
 | 6 | **Store keywords** | David has approved a keyword list for the App Store listing, saved in `docs/`. |
 | 7 | **Landing page** | A page introducing PackTogether is live, with wording David approved. |
 | 8 | **More fun for kids** | In Kid mode, checking off an item sets off something playful, like fireworks or a little gnome dance, beyond today's stickers and sound. |
+| 20 | **Tuck away packed items** | On the Pack tab, checked-off items move into a collapsed "Packed" section at the bottom of each category. Tapping it opens the section, and items can be unchecked there. (Feedback, 2026-12-24) |
 
 ## Waiting on David
 
 | # | Subproject | Done looks like | Waiting on |
 |---|---|---|---|
-| 9 | **Check the published rules** | The rules in the Firebase console match `firestore.rules` (apart from the emails), and a test feedback message arrives in Settings → Feedback inbox. | David, in the console |
+| 9 | **Check the published rules** | The rules in the Firebase console match `firestore.rules` (apart from the emails). (Feedback reaches the inbox: confirmed 2026-12-24.) | David, in the console |
 | 10 | **Trademark search** | David has searched USPTO for "PackTogether" and confirmed or changed the name. | David |
 | 11 | **Pricing plan** | The price, what's free and the adult limit per crew are written down. | David's decisions |
+| 21 | **"Everyone" includes Shared** | Feedback from the Pack tab, 2026-12-24: "Everyone should include shared as well". The Everyone filter already lists Shared items in the code (`packTab` in `pack.js`), so first pin down what looked wrong, then fix that. | David, to say what they saw |
 
 ## Later (waiting on other work)
 
