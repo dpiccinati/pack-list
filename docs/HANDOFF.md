@@ -39,7 +39,8 @@ Vanilla JavaScript ES modules, no build step. Edit a file, reload the page.
 | `device.js` | Who uses this device (kid profiles, PIN) and its id in the crew's device list |
 | `themes.js` | Trip themes: colors per trip type, day/night header scenes, the shrinking header |
 | `telemetry.js` | Anonymous funnel events, crash reports, feedback (see below) |
-| `feedback.js` | "Enjoying PackTogether?" and the feedback form |
+| `feedback.js` | "Enjoying PackTogether?", the feedback button (every top bar, not on kid devices) and form |
+| `inbox.js` | Settings → Feedback inbox, for the development team only: read messages and sort them |
 | `ui.js` | Tiny DOM helper `h()`, sheets, chips, buttons, shared state `S` |
 | `store.js` | Data layer: `localStorage` demo mode, or Firebase (Auth + Firestore, offline cache) |
 | `game.js` | Packing gnome race, family race, kid mode, medals (sprites in `gnomes/`) |
@@ -61,6 +62,8 @@ Vanilla JavaScript ES modules, no build step. Edit a file, reload the page.
   `households` lists who can see the trip: family ids, or `u:<uid>` for one
   person ("Just me" trips).
 - `invites/{code}`: family or trip invites (`personal: true` for Just-me trips).
+- `feedback/{id}`: `{ t: text, p: screen, k: device type, v: version, d: date }`, plus
+  `st` once sorted: `todo`, `no` (disregarded), `done` or `new`.
 
 ## Deploying
 
@@ -73,8 +76,8 @@ Vanilla JavaScript ES modules, no build step. Edit a file, reload the page.
    installs (they check each time the app comes back to the foreground).
 
 **Rules changes** are not deployed by pushing. David copies `firestore.rules`
-into Firebase console → Firestore → Rules, swaps in the two real emails and
-clicks Publish. Publish rules **before** pushing app code that depends on them.
+into Firebase console → Firestore → Rules, swaps in the two real emails, puts the
+development team's in `isDev()` (his own only, for now) and clicks Publish. Publish rules **before** pushing app code that depends on them.
 
 ## Things that will bite you
 
@@ -90,9 +93,11 @@ clicks Publish. Publish rules **before** pushing app code that depends on them.
 - To-dos: an entry or Library item is a to-do if it has `todo: 'early'|'day'` or sits in the
   "Before You Leave" category (`isTodo`/`todoWhen` in ui.js). Older data has no `todo`
   field; the timing is guessed from the name.
-- Beta signals: `events`, `errors` and `feedback` are write-only collections (no user
-  ids). Read them in the Firebase console → Firestore. They only work once the
-  current `firestore.rules` are published; until then the writes fail silently.
+- Beta signals: `events`, `errors` and `feedback` carry no user ids. Events and errors are
+  write-only (read them in the Firebase console → Firestore) and fail silently if the rules
+  refuse them. Feedback is read in the app's inbox, and its form says when a message didn't send.
+- `sendFeedback` uses a plain web request, not the Firebase SDK, on purpose: offline, the SDK
+  queues a write without failing or finishing, so the form would hang.
 - Writes aren't awaited, so a new trip is open before the server has it. Rules that look
   up the trip (`tripDoc(t)`) refuse its sub-collections until then; `store.watch` retries
   permission-denied a few times for that reason. Don't remove it.

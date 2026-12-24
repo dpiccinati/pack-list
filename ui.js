@@ -12,7 +12,7 @@ export const S = {
 export function emptyTrip(id) {
   return { id, entries: [], bookings: [], plans: [], notes: [], files: [], loaded: {} };
 }
-export const ctx = { store: null, render: () => {} };
+export const ctx = { store: null, render: () => {}, feedbackButton: () => null };
 export const render = () => ctx.render();
 
 /* ---------- DOM ---------- */
@@ -288,6 +288,6 @@ export function bar(title, { back, actions = [], sub } = {}) {
   return h('div', { class: 'bar' },
     back ? h('a', { class: 'icon-btn back', href: back, 'aria-label': 'Back' }, icon('back')) : null,
     h('div', { class: 'bar-title' }, h('h1', { text: title }), sub ? h('span', { class: 'bar-sub', text: sub }) : null),
-    h('div', { class: 'top-actions' }, actions));
+    h('div', { class: 'top-actions' }, ctx.feedbackButton(), actions));
 }
 export const fab = (label, onclick) => h('button', { class: 'fab', type: 'button', 'aria-label': label, onclick }, icon('plus'));

@@ -89,9 +89,10 @@ class LocalStore {
 //   trips/{tripId}                  { households: [hid...], owner: hid, ... }
 //   trips/{tripId}/entries|bookings|plans|notes|files|fileData
 //   invites/{code}                  { type: 'household'|'trip', householdId, tripId? }
-// Paths starting with trips/, invites/, users/ or households/ are absolute;
+//   feedback/{id}                   { t, p, k, v, d, st } read by the development team (inbox.js)
+// Paths starting with trips/, invites/, users/, households/ or feedback/ are absolute;
 // anything else (items, templates, meta/settings) is inside the family's own space.
-const ABS = /^(trips|invites|users|households)(\/|$)/;
+const ABS = /^(trips|invites|users|households|feedback)(\/|$)/;
 const LEGACY_SUBS = ['entries', 'bookings', 'plans', 'notes', 'files', 'fileData'];
 
 async function createFirebaseStore(cfg) {
