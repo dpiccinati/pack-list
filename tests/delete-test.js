@@ -93,12 +93,17 @@ const uidOf = (p) => p.evaluate(() => new Promise((res, rej) => { const r = inde
   const tryDelete = (p, path) => p.evaluate(async (path) => { const F = await import('./vendor/firebase.js'); try { await F.deleteDoc(F.doc(F.getFirestore(), path)); return 'DELETED'; } catch (e) { return e.code; } }, path);
   eq([await tryDelete(j, `households/${kHid}`), await tryDelete(a, `users/${kUid}`)], ['permission-denied', 'permission-denied'], 'no deleting a shared crew or someone else’s profile');
   // 1. Jen deletes (Kyle stays)
+  const deviceOwners = async () => { const r = await fetch(`${DB}/households/${kHid}/devices`, { headers: { Authorization: 'Bearer owner' } }); return ((await r.json()).documents || []).map((d) => d.fields.by.stringValue).sort(); };
+  // Jen's tablet, which isn't the device she deletes from.
+  await fetch(`${DB}/households/${kHid}/devices?documentId=jen-tablet`, { method: 'POST', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { by: { stringValue: 'Jen' }, label: { stringValue: 'Jen’s iPad' } } }) });
+  eq(await deviceOwners(), ['Jen', 'Jen', 'Kyle'], 'setup: Jen’s two devices and Kyle’s phone are on the crew’s list');
   const jd = await deleteAccount(j);
   ok(jd.text.includes('You’re removed from the crew'), 'Jen is told the crew keeps its things');
   eq(jd.wrong, 'That password isn’t right.', 'wrong password toast');
   eq([!!(await admin(`users/${jUid}`)), !!(await admin(`trips/${jenSolo}`)), !!(await admin(`households/${kHid}`)),
     Object.keys((await admin(`households/${kHid}`))?.fields.members.mapValue.fields || {}).length, await count(`households/${kHid}/items`) > 100, !!(await admin(`trips/${crewTrip}`))],
     [false, false, true, 1, true, true], 'after Jen: profile and solo trip gone; crew, Library and crew trip kept');
+  eq(await deviceOwners(), ['Kyle'], 'both of Jen’s devices are off the crew’s list');
   // Jen can't sign in any more
   await j.waitForTimeout(1500); // sign-out finishes redrawing the login screen
   await j.click('.segmented button:text-is("Sign in")');

@@ -27,6 +27,24 @@ function openOnMyList(trip) {
   if (!S.f.people.length && me && (trip.travelers || []).includes(me)) S.f.people = [me, 'Shared'];
 }
 
+// A person's list is their own items plus Shared (tap Shared to leave it out).
+export const listOf = (p) => (p === 'Shared' ? [p] : [p, 'Shared']);
+
+// Who a new item starts out for, from the list on screen: null when that
+// doesn't settle it (Everyone, several people, or your own list).
+function newItemFor() {
+  const ps = S.f.people;
+  if (ps.length === 1) return ps[0];
+  const named = ps.filter((p) => p !== 'Shared');
+  return named.length === 1 && named[0] !== myName() ? named[0] : null;
+}
+
+// Packed items tuck into a closed "Packed" row at the bottom of their section.
+// Remembers which ones you opened (trip + grouping + section) until the app closes.
+const packedOpen = new Set();
+// Ids of the items behind closed Packed rows right now, so bulk actions leave them alone.
+const tucked = new Set();
+
 export function packTab(trip) {
   openOnMyList(trip);
   const f = S.f;
@@ -63,14 +81,36 @@ export function packTab(trip) {
   // with a check chip per person, unless the list is grouped by person or
   // narrowed to one person.
   const merge = f.group !== 'person' && f.people.length !== 1;
+  // Returns the section's rows, split into still to pack and packed. A row for
+  // several people counts as packed once everyone's is.
   const rowsFor = (list) => {
-    if (!merge) return list.map((e) => entryRow(trip, e, bagName));
+    const out = { open: [], packed: [], ids: [] };
+    const add = (status, row, es) => {
+      (status === 'packed' ? out.packed : out.open).push(row);
+      if (status === 'packed') out.ids.push(...es.map((e) => e.id));
+    };
+    if (!merge) { list.forEach((e) => add(e.status, entryRow(trip, e, bagName), [e])); return out; }
     const clusters = new Map();
     for (const e of list) { const k = lc(e.name) + '|' + e.category; if (!clusters.has(k)) clusters.set(k, []); clusters.get(k).push(e); }
     const st8 = (es) => (es.every((e) => e.status === 'packed') ? 'packed' : es.some((e) => e.status === 'buy') ? 'buy' : 'pack');
-    return [...clusters.values()]
+    [...clusters.values()]
       .sort((a, b) => rank[st8(a)] - rank[st8(b)] || a[0].name.localeCompare(b[0].name))
-      .map((es) => (es.length === 1 ? entryRow(trip, es[0], bagName) : mergedRow(trip, es.sort((a, b) => personIndex(a.person) - personIndex(b.person)), bagName)));
+      .forEach((es) => add(st8(es), es.length === 1 ? entryRow(trip, es[0], bagName) : mergedRow(trip, es.sort((a, b) => personIndex(a.person) - personIndex(b.person)), bagName), es));
+    return out;
+  };
+  // Searching, or choosing Packed in the Filter, shows packed rows right in the list.
+  const tuck = !q && f.status !== 'packed';
+  const sectionRows = (g, list) => {
+    const rows = rowsFor(list);
+    if (!tuck || !rows.packed.length) return [...rows.open, ...rows.packed];
+    const key = `${trip.id}|${f.group}|${g}`;
+    const isOpen = packedOpen.has(key);
+    if (!isOpen) rows.ids.forEach((id) => tucked.add(id));
+    const toggle = () => { if (isOpen) packedOpen.delete(key); else packedOpen.add(key); render(); };
+    return [...rows.open,
+      h('button', { type: 'button', class: 'packed-toggle', 'aria-expanded': String(isOpen), 'aria-label': `Packed in ${g}: ${rows.packed.length}`, onclick: toggle },
+        icon('check'), h('span', { text: `Packed · ${rows.packed.length}` }), icon('down', 'chev')),
+      ...(isOpen ? rows.packed : [])];
   };
   const activeFilters = (f.cats.length ? 1 : 0) + (f.status !== 'all' ? 1 : 0);
   const searching = f.searchOpen || !!f.q;
@@ -92,9 +132,9 @@ export function packTab(trip) {
       ring(viewed.length ? packed / viewed.length : 0, 44, 5),
       h('div', { class: 'pack-strip-text' }, h('strong', { text: `${packed} of ${viewed.length} packed${whose}` }),
         toBuy ? h('span', { class: 'muted', text: `${toBuy} still to buy` }) : null))],
-    bottom: () => [
+    bottom: () => (tucked.clear(), [
       h('div', { class: 'pack-filter-row' },
-        filterChips('Person', 'Everyone', personOpts.map((p) => [p, p, count((e) => e.person === p, 'person')]), f.people, (v) => { f.people = v; }),
+        filterChips('Person', 'Everyone', personOpts.map((p) => [p, p, count((e) => e.person === p, 'person')]), f.people, (v) => { f.people = !f.people.length && v.length === 1 ? listOf(v[0]) : v; }),
         h('button', { type: 'button', class: 'chip search-btn' + (searching ? ' on' : ''), 'aria-label': searching ? 'Close search' : 'Search', 'aria-pressed': String(searching), onclick: toggleSearch }, icon(searching ? 'x' : 'search')),
         h('button', { type: 'button', class: 'chip filter-btn' + (activeFilters ? ' on' : ''), onclick: () => packFilterSheet(trip, catOpts, () => all.filter((e) => match(e))) },
           icon('filter'), activeFilters ? `Filter · ${activeFilters}` : 'Filter')),
@@ -106,10 +146,10 @@ export function packTab(trip) {
           return h('section', { class: 'group' },
             h('h3', { class: 'group-head' }, groupBadge(g), h('span', { class: 'group-name', text: g }), h('span', { class: 'group-count', text: `${done}/${list.length}` }),
               iconBtn('plus', `Add to ${g}`, () => quickAddSheet(trip, f.group, g, g === NOBAG ? null : bags.find((b) => b.name === g)?.id || null, groups.get(g)), 'small add-here')),
-            h('div', { class: 'list' }, rowsFor(list)));
+            h('div', { class: 'list' }, sectionRows(g, list)));
         }),
       fab('Add item', () => addEntrySheet(trip)),
-    ],
+    ]),
   };
 }
 
@@ -205,7 +245,7 @@ export function quickAddSheet(trip, kind, label, bagId, sectionEntries) {
   let whoPick = null;
   if (kind !== 'person') {
     const perPerson = sectionEntries.filter((e) => e.person !== 'Shared').length;
-    const guess = S.f.people.length === 1 ? S.f.people[0] : perPerson > sectionEntries.length / 2 && travelers.length > 1 ? '__each' : 'Shared';
+    const guess = newItemFor() || (perPerson > sectionEntries.length / 2 && travelers.length > 1 ? '__each' : 'Shared');
     whoPick = choiceChips([['Shared', 'Shared'], ...(travelers.length > 1 ? [['__each', 'Each traveler']] : []), ...travelers.map((p) => [p, p])], guess);
   }
   let catSel = null;
@@ -268,7 +308,7 @@ const bagOptions = (trip) => [['', 'No bag'], ...(trip.bags || []).map((b) => [b
 function addEntrySheet(trip) {
   const name = textInput('', 'Item name');
   const cat = selectEl(categoryOptions(), S.f.cats.length === 1 ? S.f.cats[0] : (packCategories()[0] || 'Other'));
-  const person = selectEl(personOptions(trip, { includeEach: true }), S.f.people.length === 1 ? S.f.people[0] : 'Shared');
+  const person = selectEl(personOptions(trip, { includeEach: true }), newItemFor() || 'Shared');
   const bag = selectEl(bagOptions(trip), '');
   const qty = textInput('', 'e.g. 2');
   const notes = textInput('', 'Optional');
@@ -408,17 +448,26 @@ function editGroupSheet(trip, es) {
   ], [btn(solo ? 'Delete' : 'Delete for everyone', del, 'danger'), btn('Save', save, 'primary')]);
 }
 
-function bulkMenu(trip, shown) {
-  if (!shown.length) { toast('No items shown.'); return; }
-  const ups = (data) => st().updateMany(tp('entries'), shown.map((e) => ({ id: e.id, data })));
-  menuSheet(`${shown.length} items shown`, [
-    ['Move shown items to a bag…', () => chooseBag(trip, (bagId) => { ups({ bagId }); toast('Moved'); }), false, 'bag'],
-    ['Mark shown items packed', () => ups({ status: 'packed', checkedBy: myName(), checkedAt: Date.now() }), false, 'check'],
-    ['Mark shown items not packed', () => ups({ status: 'pack', checkedBy: null, checkedAt: null }), false, 'list'],
-    ['Delete shown items', () => {
-      if (!confirm(`Delete these ${shown.length} items from this trip?`)) return;
+// Acts on the rows you can see. Packed items tucked behind a closed row are left
+// alone, except by "not packed", which is no use without them.
+function bulkMenu(trip, matching) {
+  const shown = matching.filter((e) => !tucked.has(e.id));
+  const hidden = matching.length - shown.length;
+  if (!matching.length) { toast('No items shown.'); return; }
+  const ups = (list, data) => st().updateMany(tp('entries'), list.map((e) => ({ id: e.id, data })));
+  const n = (k) => `${k} item${k === 1 ? '' : 's'}`;
+  const shared = S.f.people.some((p) => p !== 'Shared') ? shown.filter((e) => e.person === 'Shared').length : 0;
+  menuSheet(`${n(shown.length)} shown${hidden ? ` · ${hidden} tucked under Packed` : ''}`, [
+    ...(shown.length ? [
+      ['Move shown items to a bag…', () => chooseBag(trip, (bagId) => { ups(shown, { bagId }); toast('Moved'); }), false, 'bag'],
+      ['Mark shown items packed', () => ups(shown, { status: 'packed', checkedBy: myName(), checkedAt: Date.now() }), false, 'check']] : []),
+    [hidden ? 'Mark all not packed, tucked ones too' : 'Mark shown items not packed', () => ups(matching, { status: 'pack', checkedBy: null, checkedAt: null }), false, 'list'],
+    ...(shown.length ? [['Delete shown items', () => {
+      const notes = [shared ? `${shared} of them ${shared === 1 ? 'is' : 'are'} Shared, so the whole crew loses ${shared === 1 ? 'it' : 'them'}.` : '',
+        hidden ? `The ${n(hidden)} tucked under Packed will stay.` : ''].filter(Boolean);
+      if (!confirm([`Delete ${shown.length === 1 ? 'this item' : `these ${shown.length} items`} from this trip?`, ...notes].join(' '))) return;
       st().removeMany(tp('entries'), shown.map((e) => e.id));
-    }, true, 'trash'],
+    }, true, 'trash']] : []),
   ]);
 }
 

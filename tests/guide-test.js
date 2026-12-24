@@ -32,6 +32,9 @@ const SS = require('path').join(__dirname, 'out', 'gd-');
   await p.goto(APP + '#/settings'); await p.waitForTimeout(600);
   await p.click('.card button:has-text("How to use PackTogether")'); await p.waitForTimeout(400);
   eq(await p.locator('.sheet h2').last().innerText(), 'How to use PackTogether', 'Settings button opens the guide');
+  // Crash reports leave the phone without emails, ids or quoted data.
+  const cleaned = await p.evaluate(async () => { const { scrub } = await import('./telemetry.js'); return ['No document: trips/abC123def456ghi7/entries/zz', 'a.b@example.com failed', 'Unexpected token, "door code 12"... is not valid JSON', 'JSON Parse error: Unexpected identifier "door"', 'at tick (https://x.github.io/pack-list/app.js:10:3)'].map(scrub); });
+  eq(cleaned, ['No document: trips/(id)', '(email) failed', 'Unexpected token, (data) is not valid JSON', 'JSON Parse error: Unexpected identifier (data)', 'at tick (https://x.github.io/pack-list/app.js:10:3)'], 'crash reports are scrubbed');
   await b.close();
   done(errs);
 })();

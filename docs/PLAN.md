@@ -604,3 +604,53 @@ shared, or one name chosen on purpose), like Library items.
 - **Rules changed:** publish before merging. Messages from older copies of the
   app are still accepted.
 - Test: `tests/feedback-test.js` (emulator).
+
+## 19. A person's list includes Shared: BUILT 2026-12-24 (v13k)
+
+- From feedback: "Everyone should include shared as well". Everyone already did, but
+  picking one name from there showed only that person's own items.
+- Now a name on the Pack tab, or a person's bar on the Overview, shows their items plus
+  Shared, like "My list". Tap Shared to turn it off.
+- A new item added from someone else's list still starts out as theirs.
+- Test: `tests/pack-test.js`.
+
+## 20. Packed items tuck away: BUILT 2026-12-24 (v13o)
+
+- From feedback. On the Pack tab, checked-off items move into a closed "Packed · 3" row
+  at the end of their section (category, person or bag). Tap it to see or uncheck them.
+- A row for several people stays out until everyone's is packed.
+- Search and the Packed filter show packed items right in the list.
+- An opened section stays open until the app is closed; nothing is saved to the trip.
+- **Actions for shown items** leaves tucked items alone, and says so before deleting.
+  Only "not packed" reaches them. Deleting from one person's list warns about Shared items.
+- Test: `tests/tuck-test.js`.
+
+## 21. More fun in Kid mode: BUILT 2026-12-24 (v13m)
+
+- Each check-off now plays one of five short shows with sound, on top of the
+  stickers: fireworks, a dancing gnome in the trip's outfit, balloons, a gnome
+  parade or confetti. They're shuffled, so none plays twice in a row.
+- Shows never block a tap, and a new check-off replaces the last show.
+- "Mia is PACKED!" now plays at 100% with no game or a Gnome race too. It used
+  to need a Crew race, although Settings promised it for Kid mode.
+- With the phone's Reduce Motion setting on, the gnome just appears, holding still.
+- Code: `kidfun.js`. Test: `tests/kid-test.js`.
+
+## 22. Help text and privacy draft caught up: DONE 2026-12-24 (v13n)
+
+- `SETUP.md` and the in-app guide use today's names: Plans (Day by day, Bookings,
+  Notes), Devices & games, Advanced. The guide explains setting up a kid's device.
+- Crash reports have emails, ids and quoted data removed before they're sent (`scrub`).
+- `privacy.html` (still a draft, still unlinked) now covers the beta counts, crash
+  reports, what's sent with feedback, the crew's device list, trying it without an
+  account, and that the team running the database could open stored data.
+- **Fix found on the way:** deleting an account in a crew that carries on left the
+  person's phones, with their name, on the crew's device list. They're removed now.
+  Test: `tests/delete-test.js` (emulator).
+
+## 23. Store screenshots retaken: DONE 2026-12-24 (v13p)
+
+- All five in `docs/store/` show today's app: three trip tabs, the ski header, tucked-away
+  packed items and the dancing gnome. The kids caption now reads "Big check boxes, a
+  surprise for every item and a party at 100%."
+- `tests/store-shots.js` lines each card up below the trip header, so nothing is cut off.

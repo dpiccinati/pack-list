@@ -18,7 +18,7 @@ import { gnomeCard, onCheck, claimButton, gameSheet, routeState } from './game.j
 import { themeKey, sceneNodes, routeStrip } from './themes.js';
 import { inviteText } from './install.js';
 
-import { entryRow, packTab, quickAddSheet, setPacked } from './pack.js';
+import { entryRow, listOf, packTab, quickAddSheet, setPacked } from './pack.js';
 import { bookingDetail, bookingSheet, plansTab, noteSheet, planSheet, setItinView } from './itinerary.js';
 import { editTripSheet, shareTripSheet, tripMenu } from './tripsheets.js';
 
@@ -637,7 +637,7 @@ function packingCard(trip) {
     h('div', { class: 'person-bars' }, persons.map((p) => {
       const pe = E.filter((e) => e.person === p);
       const pk = pe.filter((e) => e.status === 'packed').length;
-      return h('button', { type: 'button', class: 'pbar', onclick: () => { S.f.people = [p]; location.hash = `#/trip/${trip.id}/pack`; } },
+      return h('button', { type: 'button', class: 'pbar', onclick: () => { S.f.people = listOf(p); location.hash = `#/trip/${trip.id}/pack`; } },
         h('span', { class: 'avatar sm', text: p === 'Shared' ? '★' : initials(p) }),
         h('span', { class: 'pbar-name', text: p }),
         h('span', { class: 'pbar-track' }, h('span', { class: 'pbar-fill', style: `width:${pe.length ? (pk / pe.length) * 100 : 0}%` })),

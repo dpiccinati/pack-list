@@ -42,12 +42,14 @@ node serve.js .. 8125 demo
 
 | Test | Checks |
 |---|---|
-| `guide-test.js` | How-to guide card, ? button, Settings entry |
+| `guide-test.js` | How-to guide card, ? button, Settings entry; crash reports are scrubbed |
 | `install-test.js` | "Get the app" card and iPhone/Android steps |
 | `pack-test.js` | My list first, merged rows, filters, group by person |
+| `tuck-test.js` | Packed items tuck away in each section, open, uncheck |
 | `features-test.js` | Per-day quantities, calendar file, reminders, copy from a past trip |
 | `wx-test.js` | Weather packing tips: add once, dismiss |
 | `family-test.js` | Crew race scoring, claims, kid mode |
+| `kid-test.js` | Kid mode: a different show per check-off, the 100% celebration, Reduce Motion |
 | `gnome-test.js` | Packing gnome race and the victory sheet |
 | `addr-test.js`, `fix-test-b.js` | Tappable addresses / directions, chip filters, booking links |
 | `backup-test.js` | Backup export (download and share sheet) |
