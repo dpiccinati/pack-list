@@ -56,6 +56,7 @@ const K = 'travel-checklist-data-v1';
   ok(await p.evaluate(() => { const el = document.querySelector('.kidshow'); return !el || getComputedStyle(el).pointerEvents === 'none'; }), 'shows never take a tap');
   await p.waitForTimeout(3000);
   eq(await p.locator('.kidshow, .burst').count(), 0, 'shows clean up after themselves');
+  await p.locator('.packed-toggle').first().click(); await p.waitForTimeout(300); // packed items tuck away
   await p.locator('.item.packed .check').first().click(); await p.waitForTimeout(400);
   eq(await p.evaluate(() => window.__shows.length), 10, 'unchecking plays nothing');
 

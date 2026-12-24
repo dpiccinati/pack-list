@@ -39,6 +39,10 @@ function newItemFor() {
   return named.length === 1 && named[0] !== myName() ? named[0] : null;
 }
 
+// Packed items tuck into a closed "Packed" row at the bottom of their section.
+// Remembers which ones you opened (trip + grouping + section) until the app closes.
+const packedOpen = new Set();
+
 export function packTab(trip) {
   openOnMyList(trip);
   const f = S.f;
@@ -75,14 +79,32 @@ export function packTab(trip) {
   // with a check chip per person, unless the list is grouped by person or
   // narrowed to one person.
   const merge = f.group !== 'person' && f.people.length !== 1;
+  // Returns the section's rows, split into still to pack and packed. A row for
+  // several people counts as packed once everyone's is.
   const rowsFor = (list) => {
-    if (!merge) return list.map((e) => entryRow(trip, e, bagName));
+    const out = { open: [], packed: [] };
+    const add = (status, row) => (status === 'packed' ? out.packed : out.open).push(row);
+    if (!merge) { list.forEach((e) => add(e.status, entryRow(trip, e, bagName))); return out; }
     const clusters = new Map();
     for (const e of list) { const k = lc(e.name) + '|' + e.category; if (!clusters.has(k)) clusters.set(k, []); clusters.get(k).push(e); }
     const st8 = (es) => (es.every((e) => e.status === 'packed') ? 'packed' : es.some((e) => e.status === 'buy') ? 'buy' : 'pack');
-    return [...clusters.values()]
+    [...clusters.values()]
       .sort((a, b) => rank[st8(a)] - rank[st8(b)] || a[0].name.localeCompare(b[0].name))
-      .map((es) => (es.length === 1 ? entryRow(trip, es[0], bagName) : mergedRow(trip, es.sort((a, b) => personIndex(a.person) - personIndex(b.person)), bagName)));
+      .forEach((es) => add(st8(es), es.length === 1 ? entryRow(trip, es[0], bagName) : mergedRow(trip, es.sort((a, b) => personIndex(a.person) - personIndex(b.person)), bagName)));
+    return out;
+  };
+  // Searching, or choosing Packed in the Filter, shows packed rows right in the list.
+  const tuck = !q && f.status !== 'packed';
+  const sectionRows = (g, list) => {
+    const rows = rowsFor(list);
+    if (!tuck || !rows.packed.length) return [...rows.open, ...rows.packed];
+    const key = `${trip.id}|${f.group}|${g}`;
+    const isOpen = packedOpen.has(key);
+    const toggle = () => { if (isOpen) packedOpen.delete(key); else packedOpen.add(key); render(); };
+    return [...rows.open,
+      h('button', { type: 'button', class: 'packed-toggle', 'aria-expanded': String(isOpen), 'aria-label': `Packed in ${g}: ${rows.packed.length}`, onclick: toggle },
+        icon('check'), h('span', { text: `Packed · ${rows.packed.length}` }), icon('down', 'chev')),
+      ...(isOpen ? rows.packed : [])];
   };
   const activeFilters = (f.cats.length ? 1 : 0) + (f.status !== 'all' ? 1 : 0);
   const searching = f.searchOpen || !!f.q;
@@ -118,7 +140,7 @@ export function packTab(trip) {
           return h('section', { class: 'group' },
             h('h3', { class: 'group-head' }, groupBadge(g), h('span', { class: 'group-name', text: g }), h('span', { class: 'group-count', text: `${done}/${list.length}` }),
               iconBtn('plus', `Add to ${g}`, () => quickAddSheet(trip, f.group, g, g === NOBAG ? null : bags.find((b) => b.name === g)?.id || null, groups.get(g)), 'small add-here')),
-            h('div', { class: 'list' }, rowsFor(list)));
+            h('div', { class: 'list' }, sectionRows(g, list)));
         }),
       fab('Add item', () => addEntrySheet(trip)),
     ],

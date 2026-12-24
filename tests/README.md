@@ -45,6 +45,7 @@ node serve.js .. 8125 demo
 | `guide-test.js` | How-to guide card, ? button, Settings entry |
 | `install-test.js` | "Get the app" card and iPhone/Android steps |
 | `pack-test.js` | My list first, merged rows, filters, group by person |
+| `tuck-test.js` | Packed items tuck away in each section, open, uncheck |
 | `features-test.js` | Per-day quantities, calendar file, reminders, copy from a past trip |
 | `wx-test.js` | Weather packing tips: add once, dismiss |
 | `family-test.js` | Crew race scoring, claims, kid mode |

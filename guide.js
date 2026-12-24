@@ -29,6 +29,7 @@ const SECTIONS = [
   ['backpack', 'Pack', () => [
     list(
       ['Tap the box to check something off. Your name is saved as who packed it.'],
+      ['Packed items tuck away under ', b('Packed'), ' at the bottom of each section. Tap it to see them or uncheck one.'],
       ['It opens on ', b('your list'), ' (yours plus Shared). Tap ', b('Everyone'), ' to see it all, or a name after that for one person’s items plus Shared. Tap ', b('Shared'), ' to leave those out.'],
       ['When several people need the same thing, it’s one row with a chip per person: tap a name to pack theirs, or the box for everyone.'],
       ['Tap the magnifying glass to search. ', b('Filter'), ' narrows the list by category, To buy or Packed, and groups it by category, person or bag.'],
