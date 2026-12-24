@@ -17,7 +17,7 @@ const SHOTS = [
   ['2-crew', 'Everyone gets their own list', 'See who’s packed and who’s still behind, at a glance.'],
   ['3-live', 'Check-offs sync live', 'Mark it packed on your phone and the whole crew sees it.'],
   ['4-weather', 'Packs for the forecast', 'Snow on the way? It suggests the gear to bring.'],
-  ['5-kids', 'Even the kids pack', 'Big check boxes, stickers and a celebration at 100%.'],
+  ['5-kids', 'Even the kids pack', 'Big check boxes, a surprise for every item and a party at 100%.'],
 ];
 
 (async () => {
@@ -35,6 +35,17 @@ const SHOTS = [
   await p.route('**/api.open-meteo.com/**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ daily: {
     time: dates, weather_code: [73, 3, 0, 71, 1], temperature_2m_max: [28, 31, 36, 30, 38], temperature_2m_min: [14, 18, 20, 16, 22],
     precipitation_probability_max: [90, 20, 0, 70, 10], snowfall_sum: [4, 0, 0, 2, 0] } }) }));
+  // Scroll so the element (found inside the page) sits just below the trip's sticky header.
+  const bring = async (find) => {
+    for (let i = 0; i < 2; i++) { // the header shrinks as the page scrolls, so settle twice
+      await p.evaluate((src) => {
+        const el = eval(src)();
+        const bar = Math.max(0, ...[...document.querySelectorAll('.th-head, .th-head *, .trip-tabs, .route-strip')].map((x) => x.getBoundingClientRect()).filter((r) => r.top < 200 && r.height).map((r) => r.bottom));
+        window.scrollBy(0, el.getBoundingClientRect().top - bar - 12);
+      }, find.toString());
+      await p.waitForTimeout(400);
+    }
+  };
   const shot = (n) => p.screenshot({ path: path.join(RAW, n + '.png') });
 
   await p.goto(U); await p.waitForTimeout(1000);
@@ -75,26 +86,33 @@ const SHOTS = [
   await p.reload(); await p.waitForTimeout(1500);
 
   // 2: Overview packing card with each person's progress.
-  await p.evaluate(() => { const c = [...document.querySelectorAll('.card')].find((x) => x.textContent.includes('items packed')); c?.scrollIntoView({ block: 'start' }); window.scrollBy(0, -70); });
-  await p.waitForTimeout(400); await shot('2-crew');
+  await bring(() => [...document.querySelectorAll('.card')].find((x) => x.textContent.includes('items packed'))); await shot('2-crew');
 
   // 4: weather tips.
-  await p.evaluate(() => { const c = [...document.querySelectorAll('.card')].find((x) => x.querySelector('.wx-strip')); c?.scrollIntoView({ block: 'start' }); window.scrollBy(0, -70); });
-  await p.waitForTimeout(400); await shot('4-weather');
+  await bring(() => [...document.querySelectorAll('.card')].find((x) => x.querySelector('.wx-strip'))); await shot('4-weather');
 
   // 3: Pack list, everyone, with "packed by".
   await p.goto(U + `#/trip/${tid}/pack`); await p.waitForTimeout(1000);
   await p.locator('.chip-row[aria-label="Person"] .chip:has-text("Everyone")').click(); await p.waitForTimeout(500);
-  await p.evaluate(() => { const g = [...document.querySelectorAll('.group')].find((x) => x.textContent.includes('packed by')); g?.scrollIntoView({ block: 'start' }); window.scrollBy(0, -150); });
-  await p.waitForTimeout(400); await shot('3-live');
+  // A section with things still to pack; open its Packed row to show who packed what.
+  const group = () => [...document.querySelectorAll('.group')].find((x) => x.textContent.includes('Outerwear'));
+  const packedRow = p.locator('.group:has-text("Outerwear") .packed-toggle');
+  if (await packedRow.count()) { await packedRow.first().click(); await p.waitForTimeout(400); }
+  await bring(group); await shot('3-live');
 
   // 5: kid mode on Mia's list.
   await p.evaluate(() => { const k = 'pack-list-game-v1'; const g = JSON.parse(localStorage.getItem(k) || '{}'); g.kid = true; localStorage.setItem(k, JSON.stringify(g)); });
   await p.reload(); await p.waitForTimeout(1200);
   await p.locator('.chip-row[aria-label="Person"] .chip:has-text("Everyone")').click(); await p.waitForTimeout(300); await p.locator('.chip-row[aria-label="Person"] .chip:has-text("Mia")').click(); await p.waitForTimeout(600);
-  const boxes = p.locator('.item:not(.packed) .check');
-  for (let i = 0; i < 2 && (await boxes.count()); i++) { await boxes.first().click(); await p.waitForTimeout(700); }
-  await p.waitForTimeout(600); await shot('5-kids');
+  await bring(() => [...document.querySelectorAll('.group')].find((x) => x.textContent.includes('Ski Gear')));
+  // Shows are shuffled: check things off until the gnome dances.
+  const boxes = p.locator('.group:has-text("Ski Gear") .item:not(.packed) .check');
+  for (let i = 0; i < 6 && (await boxes.count()); i++) {
+    await boxes.nth(1).click(); await p.waitForTimeout(150);
+    if (await p.locator('.kidshow[data-show=dance]').count()) break;
+    await p.waitForTimeout(1200);
+  }
+  await p.waitForTimeout(850); await shot('5-kids');
   await b.close();
 
   // Frame each capture with its caption.
