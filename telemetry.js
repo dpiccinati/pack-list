@@ -68,11 +68,12 @@ export async function sendFeedback(id, text, screen, device) {
 }
 
 // An error message can quote what it choked on. Take out emails, ids and bits of data.
-export const scrub = (s) => String(s || '')
+export const scrub = (s) => String(s || '').slice(0, 5000)
   .replace(/[^\s"'<>()]+@[^\s"'<>()]+\.[a-z]{2,}/gi, '(email)')
   .replace(/\b(users|households|trips|invites|devices)\/[^\s"'?)]+/g, '$1/(id)')
   .replace(/\bu:[\w-]+/g, 'u:(id)')
-  .replace(/(\.{3})?"[^\n]*"(\.{3})? is not valid JSON/g, '(data) is not valid JSON')
+  .replace(/(\.{3})?"[\s\S]*"(\.{3})? is not valid JSON/g, '(data) is not valid JSON')
+  .replace(/(JSON Parse error: [^"]*)"[\s\S]*"/g, '$1(data)') // Safari
   .replace(/\b(?=\w*\d)(?=\w*[A-Za-z])\w{16,}\b/g, '(id)');
 
 let errCount = 0;
