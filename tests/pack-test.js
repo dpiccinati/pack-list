@@ -1,6 +1,7 @@
 // Pack tab (plan section 2): opens on "My list", person chips + Filter sheet,
 // one row per item with a check chip per person. Demo mode, no Firebase needed.
 const { chromium, devices } = require('playwright');
+const { APP } = require('./urls.js');
 const { ok, eq, done } = require('./lib');
 require('fs').mkdirSync(require('path').join(__dirname, 'out'), { recursive: true });
 const SS = require('path').join(__dirname, 'out', 'pk-');
@@ -12,7 +13,7 @@ const SS = require('path').join(__dirname, 'out', 'pk-');
   p.on('dialog', (d) => d.accept());
   await p.route('**/firebase-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'export const firebaseConfig = null; export const HOUSEHOLD_ID = "family";' }));
   await p.route('**/open-meteo.com/**', (r) => r.fulfill({ contentType: 'application/json', body: '{}' }));
-  await p.goto('http://localhost:8124/'); await p.waitForTimeout(800);
+  await p.goto(APP); await p.waitForTimeout(800);
   // "Who travels with you?": add two more people here.
   for (const [n, k] of [['Sam', 'Adult'], ['Mia', 'Kid']]) {
     await p.fill('.welcome-add > input', n); await p.click(`.add-person-row .segmented button:text-is("${k}")`); await p.click('.add-person-row button:has-text("Add")'); await p.waitForTimeout(300);

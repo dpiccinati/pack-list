@@ -88,8 +88,8 @@ development team's in `isDev()` (his own only, for now) and clicks Publish. Publ
 - In Firestore rules, `{document=**}` also matches zero segments, so a
   sub-collection rule must be written `match /{sub}/{document=**}` or it covers
   the parent document too.
-- The Firebase emulator's rules hot reload was unreliable: restart it after
-  rule changes.
+- The Firebase emulator's rules hot reload was unreliable. `run-all.js --emulator` loads the
+  current rules itself; if you run a test file by hand, restart the emulator after rule changes.
 - To-dos: an entry or Library item is a to-do if it has `todo: 'early'|'day'` or sits in the
   "Before You Leave" category (`isTodo`/`todoWhen` in ui.js). Older data has no `todo`
   field; the timing is guessed from the name.

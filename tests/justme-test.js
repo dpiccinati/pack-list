@@ -1,9 +1,10 @@
 const { chromium, devices } = require('playwright');
+const { APP } = require('./urls.js');
 const { ok, eq, done } = require('./lib');
 require('fs').mkdirSync(require('path').join(__dirname, 'out', 'tour'), { recursive: true });
 const SS = require('path').join(__dirname, 'out', 'sh-');
 const CFG = 'export const firebaseConfig = { apiKey: "fake-key", authDomain: "demo-pack.firebaseapp.com", projectId: "demo-pack", emulator: "127.0.0.1" }; export const HOUSEHOLD_ID = "family";';
-const URL0 = 'http://localhost:8124/';
+const URL0 = APP;
 const log = (...a) => console.log(...a);
 async function user(b, label) {
   const ctx = await b.newContext({ ...devices['iPhone 13'] });

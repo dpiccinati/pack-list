@@ -1,9 +1,9 @@
-// Tiny static file server for the tests. Usage: node serve.js <root> <port> [demo]
+// Tiny static file server for the tests. Usage: node serve.js <root> <port> [demo]  (port 0 = any free port)
 // "demo" serves an empty firebase-config.js so the app runs in demo mode.
 const http = require('http'), fs = require('fs'), path = require('path');
 const root = path.resolve(process.argv[2] || '.'), port = +(process.argv[3] || 8124);
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.ico': 'image/x-icon' };
-http.createServer((req, res) => {
+const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]);
   if (p.endsWith('/')) p += 'index.html';
   if (process.argv[4] === 'demo' && p.endsWith('/firebase-config.js')) {
@@ -17,4 +17,4 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     res.end(data);
   });
-}).listen(port, () => console.log('serving ' + root + ' on ' + port));
+}).listen(port, () => console.log('serving ' + root + ' on ' + server.address().port));

@@ -1,10 +1,11 @@
 // Device profiles: a kid's iPad signed in to a parent's account, locked with a
 // PIN; the crew's device list; removing a device signs it out.
 const { chromium, devices } = require('playwright');
+const { APP } = require('./urls.js');
 const { ok, eq, done } = require('./lib');
 const SS = require('path').join(__dirname, 'out', 'dev-');
 const CFG = 'export const firebaseConfig = { apiKey: "fake-key", authDomain: "demo-pack.firebaseapp.com", projectId: "demo-pack", emulator: "127.0.0.1" }; export const HOUSEHOLD_ID = "family";';
-const U = 'http://localhost:8124/';
+const U = APP;
 async function open(b, device, label) {
   const ctx = await b.newContext({ ...devices[device] });
   const p = await ctx.newPage();

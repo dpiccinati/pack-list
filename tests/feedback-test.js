@@ -2,11 +2,12 @@
 // development team's inbox with the rules that guard it.
 // Run `node emulator/seed.js` first.
 const { chromium, devices } = require('playwright');
+const { APP } = require('./urls.js');
 const { ok, eq, done } = require('./lib');
 require('fs').mkdirSync(require('path').join(__dirname, 'out'), { recursive: true });
 const SS = require('path').join(__dirname, 'out', 'fb-');
 const CFG = 'export const firebaseConfig = { apiKey: "fake-key", authDomain: "demo-pack.firebaseapp.com", projectId: "demo-pack", emulator: "127.0.0.1" }; export const HOUSEHOLD_ID = "family";';
-const U = 'http://localhost:8124/';
+const U = APP;
 const DOCS = 'http://127.0.0.1:8080/v1/projects/demo-pack/databases/(default)/documents/feedback';
 const BTN = 'header [aria-label="Send feedback"]';
 // Admin read (the emulator's owner token skips the rules).

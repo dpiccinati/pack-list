@@ -26,9 +26,17 @@ node run-all.js --emulator   # plus the account tests (start the emulator first,
 node run-all.js wx pack      # just the tests whose names contain "wx" or "pack"
 ```
 
-`run-all.js` starts the two static servers it needs if they aren't running:
-8124 serves the app as is, 8125 serves it in demo mode (`node serve.js <root> <port> [demo]`).
-A single test also runs on its own, e.g. `node guide-test.js` (servers running).
+`run-all.js` always tests the folder it's in. It starts its own two servers on free
+ports (the app as is, and in demo mode) and ignores any already running. The first
+line it prints is the folder being tested.
+
+The easiest way to run one test is `node run-all.js guide`. To run a file directly, e.g.
+`node guide-test.js`, start the servers yourself first, from this folder; it tests
+whatever is on these ports:
+```
+node serve.js .. 8124
+node serve.js .. 8125 demo
+```
 
 ### Demo-mode tests (no Firebase needed)
 
@@ -58,10 +66,12 @@ These use fake accounts on a local emulator; they never touch the real database.
    npx -y firebase-tools@13 emulators:start --only auth,firestore --project demo-pack
    ```
    `prepare-rules.js` copies `../../firestore.rules` and swaps the placeholder
-   emails for the test accounts. Rerun it after changing the rules (restart the
-   emulator if the change doesn't show up).
-2. `node run-all.js --emulator` reseeds the data before each account test. To run
-   one by hand, seed first: `node emulator/seed.js`, then e.g. `node share-test.js`.
+   emails for the test accounts.
+2. `node run-all.js --emulator` loads this folder's `firestore.rules` into the emulator,
+   so it doesn't matter which folder started it, and reseeds the data before each
+   account test. To run a file by hand (`tour.js`, for example), start the app server
+   (above), then `node emulator/seed.js`, then `node tour.js`. By hand, the emulator
+   uses whichever rules were loaded last.
 
 | Test | Checks |
 |---|---|

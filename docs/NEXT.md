@@ -8,7 +8,6 @@ Each item should fit in one chat. Remove an item when it's done.
 
 | # | Subproject | Done looks like |
 |---|---|---|
-| 2 | **Test the right folder** (small) | `run-all.js` always tests the folder it's run from. Today it reuses whatever is already running on ports 8124 and 8125, so it can test the wrong copy of the app. |
 | 3 | **Correct the privacy draft** | `privacy.html` describes the beta signals (including the screen, device type and app version sent with feedback) and device list, and no longer says the app has no analytics; it stays unlinked. |
 | 4 | **Retake the store screenshots** | All five pictures in `docs/store/` show the current app (three trip tabs, themed header). |
 | 5 | **Catch up the help text** | `SETUP.md` and the in-app guide match the current tabs and Settings names. |

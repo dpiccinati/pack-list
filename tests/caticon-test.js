@@ -1,4 +1,5 @@
 const { chromium, devices } = require('playwright');
+const { APP } = require('./urls.js');
 const { ok, eq, done } = require('./lib');
 require('fs').mkdirSync(require('path').join(__dirname, 'out', 'tour'), { recursive: true });
 const SS = require('path').join(__dirname, 'out', 'ci-');
@@ -12,7 +13,7 @@ const SS = require('path').join(__dirname, 'out', 'ci-');
   await p.route('**/firebase-config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'export const firebaseConfig = null; export const HOUSEHOLD_ID = "family";' }));
   await p.route('**/geocoding-api.open-meteo.com/**', r => r.fulfill({ contentType: 'application/json', body: '{"results":[]}' }));
   await p.route('**/api.open-meteo.com/**', r => r.fulfill({ contentType: 'application/json', body: '{}' }));
-  await p.goto('http://localhost:8124/'); await p.waitForTimeout(800);
+  await p.goto(APP); await p.waitForTimeout(800);
   // New demo data: skip "Who travels with you?" (the starter Library loads on its own).
   await p.click('button:has-text("Skip for now")'); await p.waitForTimeout(800);
   await p.click('text=New trip'); await p.waitForTimeout(700);

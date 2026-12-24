@@ -3,6 +3,7 @@
 // he moves), and shows his winning picture at the goal. Screenshots in light
 // and dark.
 const { chromium, devices } = require('playwright');
+const { APP } = require('./urls.js');
 const { ok, done } = require('./lib');
 const path = require('path');
 require('fs').mkdirSync(path.join(__dirname, 'out'), { recursive: true });
@@ -25,7 +26,7 @@ const TRIPS = [
   await p.route('**/firebase-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'export const firebaseConfig = null; export const HOUSEHOLD_ID = "family";' }));
   await p.route('**/geocoding-api.open-meteo.com/**', (r) => r.fulfill({ contentType: 'application/json', body: '{"results":[]}' }));
   await p.route('**/api.open-meteo.com/**', (r) => r.fulfill({ contentType: 'application/json', body: '{}' }));
-  await p.goto('http://localhost:8124/'); await p.waitForTimeout(800);
+  await p.goto(APP); await p.waitForTimeout(800);
   await p.click('button:has-text("Skip for now")'); await p.waitForTimeout(800);
   // Where the gnome is on the strip: his feet x in px and his pictures.
   const spot = () => p.locator('.route-strip .rs-gnome').evaluate((el) => {
@@ -61,7 +62,7 @@ const TRIPS = [
   };
   const toTab = async (t) => { await p.locator(`.trip-tab:has-text("${t}")`).click(); await p.waitForTimeout(400); };
   for (const [name, type, theme, outfit] of TRIPS) {
-    await p.goto('http://localhost:8124/#/trips'); await p.waitForTimeout(500);
+    await p.goto(APP + '#/trips'); await p.waitForTimeout(500);
     await p.click('text=New trip'); await p.waitForTimeout(700);
     await p.fill('.sheet input[placeholder="e.g. Tahoe ski week"]', name);
     await p.locator(`.sheet .chip:text-is("${type}")`).tap();

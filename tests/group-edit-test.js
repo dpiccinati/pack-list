@@ -1,8 +1,9 @@
 // On "Everyone", tapping an item several people have edits every copy:
 // name, category, who has it, and Delete for everyone (with Undo).
 const { chromium, devices } = require('playwright');
+const { APP } = require('./urls.js');
 const { ok, eq, done } = require('./lib');
-const U = 'http://localhost:8124/';
+const U = APP;
 (async () => {
   const b = await chromium.launch();
   const p = await (await b.newContext({ ...devices['iPhone 13'] })).newPage();
