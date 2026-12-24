@@ -79,6 +79,21 @@ const K = 'travel-checklist-data-v1';
   const party = await p.evaluate(() => window.__party);
   ok(party.length === 1 && party[0].includes('Mia is PACKED!'), 'finishing with no game still celebrates, once: ' + party);
 
+  // A Gnome race he has already won has no sheet of its own, so the party still plays.
+  await p.evaluate((K) => {
+    const id = location.hash.split('/')[2], d = JSON.parse(localStorage.getItem(K));
+    const es = Object.values(d[`trips/${id}/entries`]).filter((e) => e.person === 'Mia' && e.category !== 'Before You Leave' && !e.todo);
+    es.forEach((e) => { e.status = 'packed'; }); es[0].status = 'pack';
+    localStorage.setItem(K, JSON.stringify(d));
+    localStorage.setItem('pack-list-game-v1', JSON.stringify({ def: 'gnome', kid: true, playAs: 'Mia', level: 'normal', races: { [id]: { start: Date.now() - 9e8, p0: 0, level: 'normal', result: 'lost' } } }));
+  }, K);
+  await p.reload(); await p.waitForTimeout(1200);
+  await prow.locator('.chip:has-text("Everyone")').click(); await p.waitForTimeout(300);
+  await prow.locator('.chip:has-text("Mia")').click(); await p.waitForTimeout(400);
+  await prow.locator('.chip:has-text("Shared")').click(); await p.waitForTimeout(300);
+  await next(p).click(); await p.waitForTimeout(800);
+  eq([await p.locator('.celebrate').count(), await p.locator('.sheet').count()], [1, 0], 'finishing after the gnome won still celebrates');
+
   // Reduce Motion: just the gnome, holding still.
   const q = await open({ reducedMotion: 'reduce' });
   await kidOn(q); await q.waitForTimeout(300);

@@ -621,6 +621,8 @@ shared, or one name chosen on purpose), like Library items.
 - A row for several people stays out until everyone's is packed.
 - Search and the Packed filter show packed items right in the list.
 - An opened section stays open until the app is closed; nothing is saved to the trip.
+- **Actions for shown items** leaves tucked items alone, and says so before deleting.
+  Only "not packed" reaches them. Deleting from one person's list warns about Shared items.
 - Test: `tests/tuck-test.js`.
 
 ## 21. More fun in Kid mode: BUILT 2026-12-24 (v13m)
@@ -638,6 +640,7 @@ shared, or one name chosen on purpose), like Library items.
 
 - `SETUP.md` and the in-app guide use today's names: Plans (Day by day, Bookings,
   Notes), Devices & games, Advanced. The guide explains setting up a kid's device.
+- Crash reports have emails, ids and quoted data removed before they're sent (`scrub`).
 - `privacy.html` (still a draft, still unlinked) now covers the beta counts, crash
   reports, what's sent with feedback, the crew's device list, trying it without an
   account, and that the team running the database could open stored data.
