@@ -12,12 +12,15 @@ don't edit it or copy from it.
 
 ## Finishing a change
 
+Each subproject gets its own branch. Small docs-only edits can go straight to `main`.
+
 1. Run the tests from `tests/`: `node run-all.js` (add `--emulator` for account,
    sharing or rules changes; setup is in `tests/README.md`).
 2. Bump `VERSION` in `sw.js`. Add any new app file to `SHELL` there.
 3. Update the docs the change affects (`docs/HANDOFF.md`, `docs/PLAN.md`).
-4. Commit to `main`.
-5. Push. This puts the change live on GitHub Pages.
+4. Commit, push the branch, and give David the link to open a pull request.
+5. Never merge it yourself. A separate fresh chat reviews it, and David merges.
+   Merging to `main` puts the change live on GitHub Pages.
 
 ## How David likes to work
 
