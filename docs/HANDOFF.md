@@ -102,4 +102,7 @@ clicks Publish. Publish rules **before** pushing app code that depends on them.
   types ("Kayaking", "Winter cabin") get a matching look. The theme is a `<style id=trip-theme>`
   that overrides the color variables; `app.js` adds it when a view returns `theme` and removes
   it otherwise. Don't name header classes `.day`: Itinerary already uses it.
+- Every redraw rebuilds the route strip, and one always lands about 1 s after a tick (the trip's saved
+  progress). `seen()` in game.js remembers when a walk began so the new strip carries it on. Tests that
+  check short animations should record them inside the page (see `route-test.js`), not look once after a wait.
 - Trial mode (`pack-list-try` in localStorage) uses the demo store even when Firebase is set up; the trial data stays in `travel-checklist-data-v1` until it is brought over.

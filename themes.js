@@ -204,8 +204,12 @@ const place = (key, v, dx = 0, dy = 0) => {
 };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
+// How long a marker takes to walk to its new place.
+export const WALK_MS = 1200;
+
 // s comes from game.js routeState(): { outfit, line, label, gnome: { p, prev,
-// done }, dots: [{ name, text, p, prev, you, kid, more }], onTap }. The gnome
+// ago, done }, dots: [{ name, text, p, prev, ago, you, kid, more }], onTap }.
+// prev is where the walk began, ago how many ms of it are already done. The gnome
 // climbs (frames for a steep stretch) or walks there with his two frames
 // flipping; at the goal he shows his winning picture. People are name badges.
 export function routeStrip(key, s) {
@@ -224,7 +228,14 @@ export function routeStrip(key, s) {
   wrap.append(el('span', 'rs-line', s.line));
   // People: badges along the path; bunched-up ones stack a little higher.
   const lanes = [];
-  const dots = s.dots.map((d) => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Put a marker at its new place; if it's walking there, play (the rest of) the walk.
+  const walk = (node, from, to, d) => {
+    Object.assign(node.style, { left: to.left, top: to.top });
+    if (d.p === d.prev || reduce) return;
+    node.animate([{ left: from.left, top: from.top }, { left: to.left, top: to.top }], { duration: WALK_MS, easing: 'ease-in-out' }).currentTime = d.ago;
+  };
+  s.dots.forEach((d) => {
     const a = along(S0.pts, d.p);
     let lane = 0;
     while (lanes[lane] != null && Math.abs(lanes[lane] - a.x) < 16 && lane < 2) lane++;
@@ -233,9 +244,8 @@ export function routeStrip(key, s) {
     b.title = d.name;
     b.dataset.name = d.name;
     const at = place(key, d.prev, 0, -9 - lane * 13), to = place(key, d.p, 0, -9 - lane * 13);
-    Object.assign(b.style, { left: at.left, top: at.top });
+    walk(b, at, to, d);
     wrap.append(b);
-    return [b, to];
   });
   // The gnome: frames from gnomes/frames, or his winning picture at the goal.
   const g = s.gnome;
@@ -244,20 +254,15 @@ export function routeStrip(key, s) {
   const move = end.up > 0.45 ? 'climb' : 'hike';
   const pic = (src, cls) => { const i = el('img', cls); i.src = src; i.alt = ''; i.draggable = false; return i; };
   const win = () => gn.replaceChildren(pic(`gnomes/${s.outfit}-winning.webp`, 'win'));
-  if (g.done && g.prev >= 1) win();
+  const walking = g.p !== g.prev && !reduce;
+  if (g.done && !walking) win();
   else gn.append(pic(`gnomes/frames/${s.outfit}-${move}1.png`, 'f1'), pic(`gnomes/frames/${s.outfit}-${move}2.png`, 'f2'));
-  Object.assign(gn.style, { left: start.left, top: start.top });
+  walk(gn, start, end, g);
   wrap.append(gn);
-  const moved = g.p !== g.prev || s.dots.some((d) => d.p !== d.prev);
-  if (moved) {
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (g.p !== g.prev) gn.classList.add('moving');
-      Object.assign(gn.style, { left: end.left, top: end.top });
-      for (const [b, to] of dots) Object.assign(b.style, { left: to.left, top: to.top });
-      setTimeout(() => { gn.classList.remove('moving'); if (g.done) win(); }, reduce ? 0 : 1300);
-    }));
-  } else if (g.done) win();
+  if (walking) {
+    gn.classList.add('moving');
+    setTimeout(() => { gn.classList.remove('moving'); if (g.done) win(); }, WALK_MS - g.ago);
+  }
   return wrap;
 }
 
