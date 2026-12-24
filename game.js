@@ -449,12 +449,12 @@ export function claimButton(trip, e) {
 /* ================= reactions to a check-off ================= */
 const celebrate = (trip, name) => kidCelebrate(name, gnomeImg('winning', outfitFor(trip), 'xl'), outfitFor(trip));
 // Kid mode without a Crew race: the 100% celebration still happens, unless
-// beating the gnome is about to open its own sheet.
+// beating the gnome opens its own sheet. (Once he has won, there's no sheet.)
 function finishedAlone(trip, who) {
   if (S.t.id !== trip.id || who === 'Shared' || isPet(who)) return;
   const own = packItems().filter((e) => e.person === who);
   if (!own.length || !own.every(packed)) return;
-  if (modeFor(trip) === 'gnome' && raceFor(trip).you >= 1) return;
+  if (modeFor(trip) === 'gnome') { const x = raceFor(trip); if (x.you >= 1 && x.r.result !== 'lost') return; }
   celebrate(trip, who);
 }
 export function onCheck(trip, packedNow, e) {

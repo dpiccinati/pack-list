@@ -583,7 +583,7 @@ function deleteAccountSheet() {
   const close = openSheet('Delete account', [
     h('p', { text: 'This permanently deletes your account and can’t be undone.' }),
     h('ul', { class: 'plain-list' },
-      h('li', { text: 'Your “Just me” trips are deleted.' }),
+      h('li', { text: 'Your “Just me” trips are deleted, also for anyone you invited to them.' }),
       others
         ? h('li', { text: 'Your crew keeps its Library, templates and crew trips. You’re removed from the crew.' })
         : h('li', { text: 'You’re the last one in your crew, so its Library, templates, travelers and crew trips are deleted too.' }),
@@ -816,7 +816,7 @@ function settingsView() {
         st().trial ? null : h('p', { class: 'hint', text: st().mode === 'local' ? 'Demo mode: data is saved on this device only.' : `Signed in as ${S.user.email}` }),
         h('div', { class: 'add-line' }, nameInput, btn('Save name', async () => {
           const n = nameInput.value.trim(); if (!n) return;
-          await st().setName(n); S.user = { ...S.user, name: n }; toast('Name saved'); render();
+          await st().setName(n); S.user = { ...S.user, name: n }; toast('Name saved'); syncDevice(); render();
         })),
         h('p', { class: 'hint', text: 'Your name shows as “packed by” on items you check off.' }),
         h('div', { class: 'stack' },

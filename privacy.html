@@ -37,6 +37,7 @@
   <ul>
     <li><strong>Your account:</strong> your email address, the name you enter and your password. Sign-in is handled by Firebase Authentication, a Google service. We never see your password.</li>
     <li><strong>Your lists and trips:</strong> your Library, templates, travelers (names and whether each is an adult, kid or pet), trips, packing checklists, plans, bookings, notes and any files you attach. These are stored in Cloud Firestore, a Google database.</li>
+    <li><strong>Invites:</strong> each invite link is stored with your name and the crew or trip it's for.</li>
     <li><strong>Your devices:</strong> each phone, tablet or computer signed in to your crew has an entry in your crew's device list: the type of device, whose account it uses, who in the crew uses it, the last day it was used and a random ID. Anyone in your crew can see the list and remove a device.</li>
     <li><strong>On your phone only:</strong> a few settings, like your game choices, which tips you've dismissed and the PIN on a kid's device, stay in your browser's storage. They aren't sent to us. Your phone also keeps a copy of your lists so the app works without a signal.</li>
     <li><strong>If you try the app without an account:</strong> your lists stay on your phone until you create an account and choose to bring them over.</li>
@@ -46,7 +47,7 @@
   <p>PackTogether is being tested, and these help us see what works and what breaks. None of them carry your name, your email, an account or device ID, or your lists. Each one includes the app version and the date. They're sent from every device using the app, including kids' devices and when you're trying it without an account.</p>
   <ul>
     <li><strong>Counts of a few steps:</strong> starting a trial, bringing it into an account, signing up, creating a trip, sending an invite, joining with one, packing everything, finishing the after-trip review, and whether you answered “Love it” or “Could be better” when asked about the app. Each count also says whether it came from a trial or an account.</li>
-    <li><strong>Crash reports:</strong> the error message, technical details of where in the code it happened, and which part of the app was open.</li>
+    <li><strong>Crash reports:</strong> the error message, technical details of where in the code it happened, and which part of the app was open. Before sending, the app removes anything that looks like an email address, an ID or quoted data.</li>
     <li><strong>Feedback you send:</strong> what you wrote, the name of the screen you were on (like “Trip: Pack”), your type of device (like “iPhone”), the app version and the date. We don't add your name or email, so leave them out unless you'd like a reply. Kids' devices don't have the feedback button.</li>
   </ul>
 
@@ -79,7 +80,7 @@
   <p>PackTogether is meant to be set up by adults. You can add your kids as travelers on your packing lists; for them we store the name you enter, that they're a kid, and their packing lists. If you set a device to your kid, the crew's device list shows their name on it, and a PIN you choose locks the grown-up settings and the feedback button is hidden.</p>
 
   <h2>Deleting your data</h2>
-  <p>In the app, go to <strong>Settings → Advanced → Delete account</strong>. This deletes your account and your “Just me” trips right away. If you're the last person in your crew, it also deletes the crew's Library, templates, travelers and trips, and removes your crew's items from trips other crews shared with you. If others are still in your crew, they keep the crew's shared data, and you and your devices are removed from the crew. You can export a backup first from the same screen.</p>
+  <p>In the app, go to <strong>Settings → Advanced → Delete account</strong>. This deletes your account and your “Just me” trips right away, including for anyone you invited to them. If you're the last person in your crew, it also deletes the crew's Library, templates, travelers and trips, and removes your crew's items from trips other crews shared with you. If others are still in your crew, they keep the crew's shared data, and you and the devices signed in as you are removed from the crew. Your name can stay on things you did in trips that carry on, such as items you checked off, and on invites you sent. You can export a backup first from the same screen.</p>
   <p>Beta counts, crash reports and feedback aren't linked to an account, so deleting yours doesn't remove them. If you'd like a feedback message deleted, tell us what it said.</p>
 
   <h2>Changes</h2>

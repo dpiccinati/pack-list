@@ -64,6 +64,24 @@ const SS = require('path').join(__dirname, 'out', 'tk-');
   ok(await sec.locator('.item.packed').count() >= 1 && await p.locator('.packed-toggle').count() === 0, 'search finds packed items');
   await p.click('.search-btn'); await p.waitForTimeout(300);
 
+  // Bulk actions leave tucked items alone; "not packed" reaches them.
+  const dialogs = []; p.on('dialog', (d) => { dialogs.push(d.message()); d.accept(); });
+  const bulk = async (label) => { await p.click('.filter-btn'); await p.waitForTimeout(300); await p.click('.sheet button:has-text("Actions for shown items")'); await p.waitForTimeout(300); await p.click(`.menu-item:has-text("${label}")`); await p.waitForTimeout(500); };
+  const stored = () => p.evaluate(() => { const es = Object.entries(JSON.parse(localStorage.getItem('travel-checklist-data-v1'))).filter(([k]) => /trips\/.*\/entries$/.test(k)).flatMap(([, v]) => Object.values(v)).filter((e) => e.category !== 'Before You Leave' && !e.todo); return [es.length, es.filter((e) => e.status === 'packed').length]; });
+  const saved = await p.evaluate(() => localStorage.getItem('travel-checklist-data-v1'));
+  const back = async () => { await p.evaluate((d) => localStorage.setItem('travel-checklist-data-v1', d), saved); await p.reload(); await p.waitForTimeout(1200); await p.locator('.chip-row[aria-label="Person"] .chip:has-text("Everyone")').click(); await p.waitForTimeout(400); };
+  const [, nPacked] = await stored();
+  ok(nPacked > 0, 'setup: some items are tucked away: ' + nPacked);
+  await bulk('Delete shown items');
+  eq(await stored(), [nPacked, nPacked], 'Delete shown items keeps the tucked ones');
+  ok(/tucked under Packed will stay/.test(dialogs.at(-1)), 'and says so: ' + dialogs.at(-1));
+  await back(); await p.locator('.chip-row[aria-label="Person"] .chip:has-text("Sam")').click(); await p.waitForTimeout(400);
+  await bulk('Delete shown items');
+  ok(/are Shared, so the whole crew/.test(dialogs.at(-1)), 'one person’s list warns about Shared: ' + dialogs.at(-1));
+  await back(); await bulk('Mark all not packed');
+  eq((await stored())[1], 0, 'not packed reaches tucked items');
+  await back();
+
   // A finished section is just the Packed row.
   while (await rows.count()) { await rows.first().locator('.check').click(); await p.waitForTimeout(150); }
   eq(await toggle.innerText(), `Packed · ${total}`, 'finished section shows only its Packed row');

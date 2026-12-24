@@ -42,7 +42,7 @@ node serve.js .. 8125 demo
 
 | Test | Checks |
 |---|---|
-| `guide-test.js` | How-to guide card, ? button, Settings entry |
+| `guide-test.js` | How-to guide card, ? button, Settings entry; crash reports are scrubbed |
 | `install-test.js` | "Get the app" card and iPhone/Android steps |
 | `pack-test.js` | My list first, merged rows, filters, group by person |
 | `tuck-test.js` | Packed items tuck away in each section, open, uncheck |
