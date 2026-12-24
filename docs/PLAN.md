@@ -604,3 +604,12 @@ shared, or one name chosen on purpose), like Library items.
 - **Rules changed:** publish before merging. Messages from older copies of the
   app are still accepted.
 - Test: `tests/feedback-test.js` (emulator).
+
+## 19. A person's list includes Shared: BUILT 2026-12-24 (v13k)
+
+- From feedback: "Everyone should include shared as well". Everyone already did, but
+  picking one name from there showed only that person's own items.
+- Now a name on the Pack tab, or a person's bar on the Overview, shows their items plus
+  Shared, like "My list". Tap Shared to turn it off.
+- A new item added from someone else's list still starts out as theirs.
+- Test: `tests/pack-test.js`.

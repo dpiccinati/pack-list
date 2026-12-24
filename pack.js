@@ -27,6 +27,18 @@ function openOnMyList(trip) {
   if (!S.f.people.length && me && (trip.travelers || []).includes(me)) S.f.people = [me, 'Shared'];
 }
 
+// A person's list is their own items plus Shared (tap Shared to leave it out).
+export const listOf = (p) => (p === 'Shared' ? [p] : [p, 'Shared']);
+
+// Who a new item starts out for, from the list on screen: null when that
+// doesn't settle it (Everyone, several people, or your own list).
+function newItemFor() {
+  const ps = S.f.people;
+  if (ps.length === 1) return ps[0];
+  const named = ps.filter((p) => p !== 'Shared');
+  return named.length === 1 && named[0] !== myName() ? named[0] : null;
+}
+
 export function packTab(trip) {
   openOnMyList(trip);
   const f = S.f;
@@ -94,7 +106,7 @@ export function packTab(trip) {
         toBuy ? h('span', { class: 'muted', text: `${toBuy} still to buy` }) : null))],
     bottom: () => [
       h('div', { class: 'pack-filter-row' },
-        filterChips('Person', 'Everyone', personOpts.map((p) => [p, p, count((e) => e.person === p, 'person')]), f.people, (v) => { f.people = v; }),
+        filterChips('Person', 'Everyone', personOpts.map((p) => [p, p, count((e) => e.person === p, 'person')]), f.people, (v) => { f.people = !f.people.length && v.length === 1 ? listOf(v[0]) : v; }),
         h('button', { type: 'button', class: 'chip search-btn' + (searching ? ' on' : ''), 'aria-label': searching ? 'Close search' : 'Search', 'aria-pressed': String(searching), onclick: toggleSearch }, icon(searching ? 'x' : 'search')),
         h('button', { type: 'button', class: 'chip filter-btn' + (activeFilters ? ' on' : ''), onclick: () => packFilterSheet(trip, catOpts, () => all.filter((e) => match(e))) },
           icon('filter'), activeFilters ? `Filter · ${activeFilters}` : 'Filter')),
@@ -205,7 +217,7 @@ export function quickAddSheet(trip, kind, label, bagId, sectionEntries) {
   let whoPick = null;
   if (kind !== 'person') {
     const perPerson = sectionEntries.filter((e) => e.person !== 'Shared').length;
-    const guess = S.f.people.length === 1 ? S.f.people[0] : perPerson > sectionEntries.length / 2 && travelers.length > 1 ? '__each' : 'Shared';
+    const guess = newItemFor() || (perPerson > sectionEntries.length / 2 && travelers.length > 1 ? '__each' : 'Shared');
     whoPick = choiceChips([['Shared', 'Shared'], ...(travelers.length > 1 ? [['__each', 'Each traveler']] : []), ...travelers.map((p) => [p, p])], guess);
   }
   let catSel = null;
@@ -268,7 +280,7 @@ const bagOptions = (trip) => [['', 'No bag'], ...(trip.bags || []).map((b) => [b
 function addEntrySheet(trip) {
   const name = textInput('', 'Item name');
   const cat = selectEl(categoryOptions(), S.f.cats.length === 1 ? S.f.cats[0] : (packCategories()[0] || 'Other'));
-  const person = selectEl(personOptions(trip, { includeEach: true }), S.f.people.length === 1 ? S.f.people[0] : 'Shared');
+  const person = selectEl(personOptions(trip, { includeEach: true }), newItemFor() || 'Shared');
   const bag = selectEl(bagOptions(trip), '');
   const qty = textInput('', 'e.g. 2');
   const notes = textInput('', 'Optional');
