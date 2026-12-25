@@ -53,11 +53,14 @@ export function packTab(trip) {
   // Shared has no button on a trip without Shared items. If nobody left in the
   // filter has a button, go back to Everyone rather than an empty list.
   if (S.t.loaded.entries && !f.people.some((p) => personOpts.includes(p))) f.people = [];
+  // Fixed for this draw: if a live update resets the filter while the Filter sheet is
+  // open, its bulk actions must not widen to everyone's items.
+  const who = f.people;
   const bags = trip.bags || [];
   const bagName = (id) => bags.find((b) => b.id === id)?.name;
   const q = lc(f.q);
   const match = (e, skip) =>
-    (skip === 'person' || !f.people.length || f.people.includes(e.person)) &&
+    (skip === 'person' || !who.length || who.includes(e.person)) &&
     (skip === 'category' || !f.cats.length || f.cats.includes(e.category)) &&
     (skip === 'status' || f.status === 'all' || e.status === f.status) &&
     (!q || lc(`${e.name} ${e.notes || ''} ${e.qty || ''}`).includes(q));

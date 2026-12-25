@@ -100,8 +100,17 @@ const SS = require('path').join(__dirname, 'out', 'pk-');
   }
 
   // No Shared items left: Shared has no button, so the list goes back to Everyone, never empty.
+  // Someone else removes them while the Filter sheet is open: its actions still cover only Shared.
+  const sharedCount = await p.locator('.group .item').count();
   await p.click('.filter-btn'); await p.waitForTimeout(400);
+  await p.evaluate(async (url) => {
+    const { S, render } = await import(url);
+    S.t.entries = S.t.entries.filter((e) => e.person !== 'Shared');
+    render();
+  }, new URL('ui.js', APP).href);
+  await p.waitForTimeout(400);
   await p.click('.sheet button:has-text("Actions for shown items")'); await p.waitForTimeout(400);
+  ok((await p.locator('.sheet h2').allInnerTexts()).some((t) => t.startsWith(sharedCount + ' items shown')), 'bulk actions stay on the Shared items: ' + sharedCount);
   await p.click('.menu-item:has-text("Delete shown items")'); await p.waitForTimeout(600);
   eq(await prow.locator('.chip:has-text("Shared")').count(), 0, 'no Shared button without Shared items');
   eq(await onChips(), ['Everyone'], 'deleting the last Shared items goes back to Everyone');

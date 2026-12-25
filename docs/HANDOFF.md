@@ -71,8 +71,8 @@ Vanilla JavaScript ES modules, no build step. Edit a file, reload the page.
 1. Make the change and run the relevant tests (see `tests/README.md`).
 2. Bump `VERSION` in `sw.js` (e.g. `pack-list-v10p` → `pack-list-v10q`). Add any
    new file to `SHELL`.
-3. Push the branch and open a pull request. Once it's reviewed and merged (see `CLAUDE.md`), GitHub Pages
-   updates in a few minutes.
+3. Push the branch and open a pull request. Once it's reviewed and merged
+   (see `CLAUDE.md`), GitHub Pages updates in a few minutes.
 4. Open apps show "A new version is ready. Refresh" once the new service worker
    installs (they check each time the app comes back to the foreground).
 
