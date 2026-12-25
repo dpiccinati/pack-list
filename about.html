@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PackTogether: get the whole crew packed</title>
+  <meta name="description" content="A shared packing list for trips. Pick the trip and who’s going, and everyone gets their own list.">
+  <meta property="og:title" content="PackTogether: get the whole crew packed">
+  <meta property="og:description" content="A shared packing list for trips. Pick the trip and who’s going, and everyone gets their own list.">
+  <meta property="og:image" content="https://dpiccinati.github.io/pack-list/icons/icon-512.png">
+  <meta name="theme-color" content="#2b5f92">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <style>
+    :root { color-scheme: light dark; --bg: #f2ede2; --card: #fffcf5; --text: #24291f; --muted: #5f5b4e; --line: #ddd4c2; --forest: #2f4a35; --rust: #a9542a; --sky: #2b5f92; --snow: #f2ede2; --far: #cfdce6;
+      --head: "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", system-ui, sans-serif; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #131813; --card: #1e2620; --text: #ece6d6; --muted: #b0ab98; --line: #2e3a30; --forest: #a9c79f; --rust: #e08a56; --sky: #1b3a5a; --snow: #131813; --far: #3a5571; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 18px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+    h1, h2 { font-family: var(--head); font-weight: 800; line-height: 1.05; margin: 0; text-wrap: balance; }
+    p { margin: 14px 0 0; }
+    .btn { display: inline-block; margin-top: 24px; padding: 14px 24px; border-radius: 14px; background: #c8382b; color: #fff; font-weight: 700; text-decoration: none; }
+    .btn:hover { background: #ad2d22; }
+    .btn:focus-visible, a:focus-visible { outline: 3px solid #ffd36b; outline-offset: 3px; }
+    header { background: var(--sky); color: #fff; overflow: hidden; }
+    .brand { display: flex; align-items: center; gap: 10px; padding-top: 20px; font: 800 20px var(--head); }
+    .brand img { width: 36px; height: 36px; border-radius: 9px; }
+    .hero { display: grid; grid-template-columns: 1.15fr .85fr; gap: 40px; align-items: center; padding-top: 28px; }
+    h1 { font-size: clamp(44px, 7.4vw, 78px); letter-spacing: -.01em; }
+    .hero p { font-size: 20px; max-width: 30em; }
+    .small { font-size: 15px !important; opacity: .9; }
+    .phone { display: block; width: 100%; max-width: 310px; height: auto; margin: 0 auto; border: 9px solid #14211a; border-radius: 38px; box-shadow: 0 24px 50px -18px rgba(0, 0, 0, .5); background: #14211a; }
+    .hero .phone { position: relative; z-index: 1; margin-bottom: -120px; }
+    .hills { display: block; width: 100%; height: 130px; }
+    main { padding: 40px 0 0; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; padding: 48px 0; }
+    .row:nth-of-type(even) .phone { order: -1; }
+    h2 { font-size: clamp(30px, 4.4vw, 44px); }
+    .row p { color: var(--muted); max-width: 32em; }
+    .facts { border-top: 1px solid var(--line); padding: 44px 0; }
+    .facts ul { columns: 2; column-gap: 48px; margin: 20px 0 0; padding-left: 20px; }
+    .facts li { break-inside: avoid; margin-bottom: 12px; }
+    .facts li::marker { color: var(--rust); }
+    footer { background: #2f4a35; color: #fff; padding: 48px 0 56px; text-align: center; }
+    @media (max-width: 760px) {
+      .hero, .row { grid-template-columns: 1fr; gap: 28px; }
+      .hero .phone { max-width: 250px; margin-bottom: -56px; }
+      .hills { height: 80px; }
+      .row { padding: 32px 0; }
+      .row:nth-of-type(even) .phone { order: 0; }
+      .facts ul { columns: 1; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand"><img src="icons/icon-192.png" alt="">PackTogether</div>
+    <div class="hero">
+      <div>
+        <h1>Get the whole crew packed</h1>
+        <p>Pick the trip and who’s going. PackTogether builds the packing list, and everyone checks off their own things.</p>
+        <a class="btn" href="./">Try it now</a>
+        <p class="small">Free during the beta. You can try it without an account.</p>
+      </div>
+      <img class="phone" src="about/crew.webp" width="720" height="1226" alt="A ski trip in PackTogether: 69 of 141 items packed, with a progress bar for each person.">
+    </div>
+  </div>
+  <svg class="hills" viewBox="0 0 1200 130" preserveAspectRatio="none" aria-hidden="true">
+    <path style="fill:var(--far)" d="M0 96 150 34l96 52L396 8l128 82 116-44 140 50L930 26l118 58 152-46v92H0z"/>
+    <path style="fill:var(--snow)" d="M0 112c190-46 380 10 600-10s420-34 600 6v22H0z"/>
+  </svg>
+</header>
+
+<main class="wrap">
+  <section class="row">
+    <div>
+      <h2>One list, split up for you</h2>
+      <p>Toothbrushes go to each person. The tent goes on once. Tick something off and the rest of the crew sees it on their phones, so nobody has to ask who’s got the chargers.</p>
+    </div>
+    <img class="phone" src="about/live.webp" width="720" height="1226" loading="lazy" alt="The Pack tab: gloves, jackets and hats, each with a chip per person showing who has packed theirs.">
+  </section>
+  <section class="row">
+    <div>
+      <h2>It checks the forecast</h2>
+      <p>Add where you’re going and when. If snow, rain, heat or a freezing night turns up, PackTogether suggests the gear and you add it with one tap.</p>
+    </div>
+    <img class="phone" src="about/weather.webp" width="720" height="1226" loading="lazy" alt="A five-day forecast with snow, and a suggestion to add snow boots to the list.">
+  </section>
+  <section class="row">
+    <div>
+      <h2>Kids pack their own bags</h2>
+      <p>Kid mode has big check boxes and a surprise for every item, from fireworks to a dancing gnome. Hand over a tablet and a PIN keeps the grown-up settings locked.</p>
+    </div>
+    <img class="phone" src="about/kids.webp" width="720" height="1226" loading="lazy" alt="Kid mode: a gnome in ski gear dances over the packing list after an item is checked off.">
+  </section>
+  <section class="facts">
+    <h2>Also in the bag</h2>
+    <ul>
+      <li>Starter lists for ski, beach, lake, camping and backpacking trips, plus general travel</li>
+      <li>Share one trip with friends without sharing everything else</li>
+      <li>Works without a signal and catches up later</li>
+      <li>Plans, bookings and door codes next to the list</li>
+      <li>Pets get their own list too</li>
+      <li>Races against a gnome, or each other, if you like a deadline</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <h2>Going somewhere?</h2>
+    <a class="btn" href="./">Start a list</a>
+    <p class="small">Opens in your browser. Add it to your Home Screen on iPhone or Android to use it like an app.</p>
+  </div>
+</footer>
+</body>
+</html>
