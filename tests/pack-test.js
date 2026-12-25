@@ -98,6 +98,17 @@ const SS = require('path').join(__dirname, 'out', 'pk-');
     await p.locator('.pbar', { hasText: who }).click(); await p.waitForTimeout(500);
     eq(await onChips(), want, 'Overview bar: ' + who);
   }
+
+  // No Shared items left: Shared has no button, so the list goes back to Everyone, never empty.
+  await p.click('.filter-btn'); await p.waitForTimeout(400);
+  await p.click('.sheet button:has-text("Actions for shown items")'); await p.waitForTimeout(400);
+  await p.click('.menu-item:has-text("Delete shown items")'); await p.waitForTimeout(600);
+  eq(await prow.locator('.chip:has-text("Shared")').count(), 0, 'no Shared button without Shared items');
+  eq(await onChips(), ['Everyone'], 'deleting the last Shared items goes back to Everyone');
+  await prow.locator('.chip:has-text("Sam")').click(); await p.waitForTimeout(300);
+  eq(await onChips(), ['Sam'], 'a name still works without Shared items');
+  await prow.locator('.chip:has-text("Sam")').click(); await p.waitForTimeout(300);
+  ok((await onChips()).join() === 'Everyone' && await p.locator('.group .item').count() > 20, 'tapping the name off goes back to Everyone');
   await b.close();
   done(errs);
 })();
