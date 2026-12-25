@@ -411,7 +411,7 @@ for the App Store submission.
 ## 12. Third review (consumer, marketing, programmer): DONE 2026-12-08
 
 David picked groups 1–3 and 5 of the third review; group 4 (push reminders,
-landing page, store keywords, pricing, name check) waits for his decisions.
+store keywords, pricing, name check) waits for his decisions.
 
 - **Fixes.** Add item no longer defaults to the "Before You Leave" category
   (new items were vanishing from Pack into the to-dos). The login icon is in
@@ -654,3 +654,8 @@ shared, or one name chosen on purpose), like Library items.
   packed items and the dancing gnome. The kids caption now reads "Big check boxes, a
   surprise for every item and a party at 100%."
 - `tests/store-shots.js` lines each card up below the trip header, so nothing is cut off.
+
+## 24. Landing page: LIVE 2026-12-25
+
+The page introducing PackTogether is online at `/about.html`, with wording David
+approved. Nothing in the app links to it yet.
