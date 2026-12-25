@@ -98,6 +98,26 @@ const SS = require('path').join(__dirname, 'out', 'pk-');
     await p.locator('.pbar', { hasText: who }).click(); await p.waitForTimeout(500);
     eq(await onChips(), want, 'Overview bar: ' + who);
   }
+
+  // No Shared items left: Shared has no button, so the list goes back to Everyone, never empty.
+  // Someone else removes them while the Filter sheet is open: its actions still cover only Shared.
+  const sharedCount = await p.locator('.group .item').count();
+  await p.click('.filter-btn'); await p.waitForTimeout(400);
+  await p.evaluate(async (url) => {
+    const { S, render } = await import(url);
+    S.t.entries = S.t.entries.filter((e) => e.person !== 'Shared');
+    render();
+  }, new URL('ui.js', APP).href);
+  await p.waitForTimeout(400);
+  await p.click('.sheet button:has-text("Actions for shown items")'); await p.waitForTimeout(400);
+  ok((await p.locator('.sheet h2').allInnerTexts()).some((t) => t.startsWith(sharedCount + ' items shown')), 'bulk actions stay on the Shared items: ' + sharedCount);
+  await p.click('.menu-item:has-text("Delete shown items")'); await p.waitForTimeout(600);
+  eq(await prow.locator('.chip:has-text("Shared")').count(), 0, 'no Shared button without Shared items');
+  eq(await onChips(), ['Everyone'], 'deleting the last Shared items goes back to Everyone');
+  await prow.locator('.chip:has-text("Sam")').click(); await p.waitForTimeout(300);
+  eq(await onChips(), ['Sam'], 'a name still works without Shared items');
+  await prow.locator('.chip:has-text("Sam")').click(); await p.waitForTimeout(300);
+  ok((await onChips()).join() === 'Everyone' && await p.locator('.group .item').count() > 20, 'tapping the name off goes back to Everyone');
   await b.close();
   done(errs);
 })();

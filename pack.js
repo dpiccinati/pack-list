@@ -49,11 +49,18 @@ export function packTab(trip) {
   openOnMyList(trip);
   const f = S.f;
   const all = packables();
+  const personOpts = [...new Set([...all.map((e) => e.person), ...(trip.travelers || [])])].sort((a, b) => personIndex(a) - personIndex(b) || a.localeCompare(b));
+  // Shared has no button on a trip without Shared items. If nobody left in the
+  // filter has a button, go back to Everyone rather than an empty list.
+  if (S.t.loaded.entries && !f.people.some((p) => personOpts.includes(p))) f.people = [];
+  // Fixed for this draw: if a live update resets the filter while the Filter sheet is
+  // open, its bulk actions must not widen to everyone's items.
+  const who = f.people;
   const bags = trip.bags || [];
   const bagName = (id) => bags.find((b) => b.id === id)?.name;
   const q = lc(f.q);
   const match = (e, skip) =>
-    (skip === 'person' || !f.people.length || f.people.includes(e.person)) &&
+    (skip === 'person' || !who.length || who.includes(e.person)) &&
     (skip === 'category' || !f.cats.length || f.cats.includes(e.category)) &&
     (skip === 'status' || f.status === 'all' || e.status === f.status) &&
     (!q || lc(`${e.name} ${e.notes || ''} ${e.qty || ''}`).includes(q));
@@ -66,7 +73,6 @@ export function packTab(trip) {
   const mineOnly = f.people.filter((p) => p !== 'Shared');
   const whose = !f.people.length ? '' : mineOnly.length === 1 && mineOnly[0] === myName() ? ' · your list' : mineOnly.length === 1 ? ` · ${mineOnly[0]}` : '';
 
-  const personOpts = [...new Set([...all.map((e) => e.person), ...(trip.travelers || [])])].sort((a, b) => personIndex(a) - personIndex(b) || a.localeCompare(b));
   const catOpts = [...new Set(all.map((e) => e.category))].sort((a, b) => catIndex(a) - catIndex(b) || a.localeCompare(b));
 
   const NOBAG = 'No bag yet';
