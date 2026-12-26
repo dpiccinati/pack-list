@@ -69,6 +69,8 @@ export function syncTrip(id) {
 // "Before You Leave" entries are to-dos (lock the doors, hold the mail), not
 // things to pack: they live on the Overview and stay out of packing counts.
 export const packables = () => S.t.entries.filter((e) => !isTodo(e));
+// A trip for one traveler has a single list: no person buttons or "Shared" labels.
+export const oneTraveler = (trip) => new Set([...packables().map((e) => e.person), ...(trip.travelers || [])].filter((p) => p !== 'Shared')).size <= 1;
 
 // Keep a packed/total summary on the trip so the Trips screen can show progress.
 function queueStats(id) {
@@ -318,13 +320,16 @@ function overviewTab(trip) {
   // The day before and the day of departure (not every day of the trip).
   const until = trip.startDate ? daysBetween(todayStr(), trip.startDate) : -1;
   const leaving = until === 0 || until === 1;
-  return { top: () => [reviewCard(trip), leaving ? sweepCard(trip) : null, homeDay(trip) ? homeCard(trip) : null, gnomeCard(trip), placesCard(trip), weatherCard(trip), packingCard(trip), todoCard(trip), upNextCard(trip), pinnedNotesCard(trip)] };
+  const over = !!trip.startDate && tripEnd(trip) < todayStr(); // no forecast, to-dos or plans to look ahead to
+  return { top: () => [reviewCard(trip), leaving ? sweepCard(trip) : null, homeDay(trip) ? homeCard(trip) : null, gnomeCard(trip), over ? null : [placesCard(trip), weatherCard(trip)], packingCard(trip), over ? null : [todoCard(trip), upNextCard(trip)], pinnedNotesCard(trip)] };
 }
 
 /* ---------- going home ---------- */
 // On the last day, everyone repacks: uncheck what was packed so nothing stays
 // behind. To-dos and food (eaten by now) are left alone.
 const homeDay = (t) => !!t.startDate && tripEnd(t) === todayStr() && t.startDate < todayStr() && !t.homeAt;
+// The ••• menu offers it from the evening before (and on trips without dates).
+export const canPackForHome = (t) => !t.startDate || (t.startDate < todayStr() && todayStr() <= tripEnd(t) && daysBetween(todayStr(), tripEnd(t)) <= 1);
 export function packForHome(trip) {
   const es = S.t.entries.filter((e) => e.status === 'packed' && !isTodo(e) && lc(e.category) !== 'food & water');
   if (!es.length) { toast('Nothing is checked off yet.'); return; }
@@ -467,9 +472,10 @@ function sweepSheet(trip) {
 
 function weatherCard(trip) {
   if (!trip.place) {
+    if (!trip.destination) return null;
     return h('section', { class: 'card' }, cardHead('sun', 'Weather'),
-      h('p', { class: 'muted', text: trip.destination ? 'Pick the exact place to see the forecast.' : 'Add a destination to see the forecast.' }),
-      btn(trip.destination ? 'Set weather location' : 'Add where you’re going', () => editTripSheet(trip), 'small', 'pin'));
+      h('p', { class: 'muted', text: 'Pick the exact place to see the forecast.' }),
+      btn('Set weather location', () => editTripSheet(trip), 'small', 'pin'));
   }
   const w = getForecast(trip.place, render);
   const head = cardHead('sun', 'Weather', h('span', { class: 'card-sub', text: trip.place.label }));
@@ -627,15 +633,18 @@ function packingCard(trip) {
   const packed = E.filter((e) => e.status === 'packed').length;
   const buy = E.filter((e) => e.status === 'buy').length;
   const persons = [...new Set(E.map((e) => e.person))].sort((a, b) => personIndex(a) - personIndex(b) || a.localeCompare(b));
-  return h('section', { class: 'card' },
-    cardHead('backpack', 'Packing', h('a', { class: 'card-link', href: `#/trip/${trip.id}/pack`, text: 'Open list' })),
-    h('div', { class: 'pack-summary' },
+  // The route strip above already shows the count, and a crew race has everyone's bars.
+  const strip = routeState(trip);
+  const bars = !oneTraveler(trip) && !(strip && !strip.count);
+  if (strip?.count && !bars && !buy) return null;
+  return h('section', { class: 'card packing-card' },
+    cardHead('backpack', 'Packing', buy ? h('span', { class: 'buy-pill', text: `${buy} to buy` }) : null),
+    strip?.count ? null : h('div', { class: 'pack-summary' },
       ring(total ? packed / total : 0, 84, 8),
       h('div', {},
         h('div', { class: 'big-num', text: `${packed} / ${total}` }),
-        h('div', { class: 'muted', text: 'items packed' }),
-        buy ? h('span', { class: 'buy-pill', text: `${buy} to buy` }) : null)),
-    h('div', { class: 'person-bars' }, persons.map((p) => {
+        h('div', { class: 'muted', text: 'items packed' }))),
+    !bars ? null : h('div', { class: 'person-bars' }, persons.map((p) => {
       const pe = E.filter((e) => e.person === p);
       const pk = pe.filter((e) => e.status === 'packed').length;
       return h('button', { type: 'button', class: 'pbar', onclick: () => { S.f.people = listOf(p); location.hash = `#/trip/${trip.id}/pack`; } },
@@ -698,12 +707,10 @@ function upNextCard(trip) {
   const now = new Date();
   const nowStr = todayStr() + 'T' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
   const next = tripEvents().filter((e) => (e.at.length === 10 ? e.at >= todayStr() : e.at >= nowStr)).slice(0, 4);
+  if (!next.length) return null; // the Plans tab is where they're added
   return h('section', { class: 'card' },
     cardHead('clock', 'Up next', h('a', { class: 'card-link', href: `#/trip/${trip.id}/plan`, text: 'All plans' })),
-    next.length ? h('div', { class: 'tl' }, next.map((e) => eventRow(e, true)))
-      : h('div', {},
-        h('p', { class: 'muted', text: 'No upcoming bookings or plans.' }),
-        h('div', { class: 'btn-row' }, btn('Add booking', () => bookingSheet(), 'small', 'ticket'), btn('Add plan', () => planSheet(null, { date: trip.startDate }), 'small', 'calendar'))));
+    h('div', { class: 'tl' }, next.map((e) => eventRow(e, true))));
 }
 
 function pinnedNotesCard(trip) {

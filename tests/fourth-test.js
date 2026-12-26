@@ -77,7 +77,7 @@ const day = (n) => new Date(Date.now() + n * 864e5 - new Date().getTimezoneOffse
   ok(nPacked >= 4, 'items checked off: ' + nPacked);
   await p.click('[aria-label="Trip options"]'); await p.waitForTimeout(300);
   const menu = await p.locator('.menu-item').allInnerTexts();
-  ok(menu.includes('Pack for home') && menu.includes('Share list as text') && menu.includes('Print list') && !menu.includes('Uncheck everything'), 'trip menu: ' + menu.join(', '));
+  ok(menu.includes('Pack for home') && menu.includes('Print or send the list') && !menu.includes('Uncheck everything'), 'trip menu: ' + menu.join(', '));
   await p.click('.menu-item:has-text("Pack for home")'); await p.waitForTimeout(600);
   eq((await entries()).filter((e) => e.status === 'packed').length, 0, 'Pack for home unchecks everything');
   ok(!!(await data()).trips[id].homeAt && p.url().endsWith('/pack'), 'marked and opens Pack');
@@ -86,11 +86,11 @@ const day = (n) => new Date(Date.now() + n * 864e5 - new Date().getTimezoneOffse
 
   // Share as text and Print.
   await p.click('[aria-label="Trip options"]'); await p.waitForTimeout(300);
-  await p.click('.menu-item:has-text("Share list as text")'); await p.waitForTimeout(400);
+  await p.click('.menu-item:has-text("Print or send")'); await p.waitForTimeout(400); await p.click('.menu-item:has-text("Send as text")'); await p.waitForTimeout(400);
   const text = await p.evaluate(() => window.__copied || '');
   ok(text.startsWith('Tahoe\n') && text.includes('\nSHARED\n') && text.includes('\nALEX\n') && text.includes('☐ Pajamas') && text.includes('BEFORE YOU LEAVE'), 'list as text');
   await p.click('[aria-label="Trip options"]'); await p.waitForTimeout(300);
-  await p.click('.menu-item:has-text("Print list")'); await p.waitForTimeout(400);
+  await p.click('.menu-item:has-text("Print or send")'); await p.waitForTimeout(400); await p.click('.menu-item:text-is("Print")'); await p.waitForTimeout(400);
   const printed = await p.evaluate(() => [window.__printed || '', window.__printing]);
   ok(printed[0].includes('Tahoe') && printed[0].includes('Sam') && printed[0].includes('Pajamas') && printed[1], 'print page');
 

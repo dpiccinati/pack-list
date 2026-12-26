@@ -24,7 +24,7 @@ function openOnMyList(trip) {
   if (packOpened.has(trip.id) || !S.t.loaded.entries) return;
   packOpened.add(trip.id);
   const me = myName();
-  if (!S.f.people.length && me && (trip.travelers || []).includes(me)) S.f.people = [me, 'Shared'];
+  if (!S.f.people.length && me && (trip.travelers || []).includes(me) && !oneTraveler(trip)) S.f.people = [me, 'Shared'];
 }
 
 // A person's list is their own items plus Shared (tap Shared to leave it out).
@@ -50,6 +50,9 @@ export function packTab(trip) {
   const f = S.f;
   const all = packables();
   const personOpts = [...new Set([...all.map((e) => e.person), ...(trip.travelers || [])])].sort((a, b) => personIndex(a) - personIndex(b) || a.localeCompare(b));
+  // One traveler: everything is one list.
+  const single = S.t.loaded.entries && oneTraveler(trip);
+  if (single) { f.people = []; if (f.group === 'person') f.group = 'category'; }
   // Shared has no button on a trip without Shared items. If nobody left in the
   // filter has a button, go back to Everyone rather than an empty list.
   if (S.t.loaded.entries && !f.people.some((p) => personOpts.includes(p))) f.people = [];
@@ -135,14 +138,13 @@ export function packTab(trip) {
     // The search box sits between the progress strip and the list while open.
     ...(searching ? { key: `trip-${trip.id}-pack-search`, search: { id: 'pack-search', placeholder: 'Search this trip', value: f.q, autofocus: true, onInput: (v) => { S.f.q = v; } } } : {}),
     top: () => [h('div', { class: 'pack-strip' },
-      ring(viewed.length ? packed / viewed.length : 0, 44, 5),
       h('div', { class: 'pack-strip-text' }, h('strong', { text: `${packed} of ${viewed.length} packed` }),
         whose || toBuy ? h('span', { class: 'muted', text: [whose, toBuy ? `${toBuy} still to buy` : ''].filter(Boolean).join(' · ') }) : null),
       h('button', { type: 'button', class: 'chip search-btn' + (searching ? ' on' : ''), 'aria-label': searching ? 'Close search' : 'Search', 'aria-pressed': String(searching), onclick: toggleSearch }, icon(searching ? 'x' : 'search')),
       h('button', { type: 'button', class: 'chip filter-btn' + (activeFilters ? ' on' : ''), onclick: () => packFilterSheet(trip, catOpts, () => all.filter((e) => match(e))) },
         icon('filter'), activeFilters ? `Filter · ${activeFilters}` : 'Filter'))],
     bottom: () => (tucked.clear(), [
-      h('div', { class: 'pack-filter-row' },
+      single ? null : h('div', { class: 'pack-filter-row' },
         filterChips('Person', 'Everyone', personOpts.map((p) => [p, p, count((e) => e.person === p, 'person')]), f.people, (v) => { f.people = !f.people.length && v.length === 1 ? listOf(v[0]) : v; })),
       !S.t.loaded.entries ? h('p', { class: 'empty', text: 'Loading…' })
         : !shown.length ? h('p', { class: 'empty', text: all.length ? 'Nothing matches these filters.' : 'No items yet. Tap + to add some.' })
@@ -165,7 +167,7 @@ function packFilterSheet(trip, catOpts, shownNow) {
   const f = S.f;
   const cats = chipPicker(catOpts, f.cats, () => { S.f.cats = cats.getValue(); render(); }, categoryIcon);
   const status = segmented([['all', 'All'], ['pack', 'To pack'], ['buy', 'To buy'], ['packed', 'Packed']], f.status, (v) => { S.f.status = v; render(); });
-  const group = segmented([['category', 'Category'], ['person', 'Person'], ['bag', 'Bag']], f.group, (v) => { S.f.group = v; render(); });
+  const group = segmented([['category', 'Category'], oneTraveler(trip) ? null : ['person', 'Person'], ['bag', 'Bag']].filter(Boolean), f.group, (v) => { S.f.group = v; render(); });
   const clear = () => {
     Object.assign(S.f, { cats: [], status: 'all' });
     close();
@@ -288,7 +290,7 @@ export function entryRow(trip, e, bagName) {
   const g = S.f.group;
   const solo = S.f.people.filter((p) => p !== 'Shared');
   const meta = [
-    g === 'person' ? e.category : solo.length === 1 && e.person === solo[0] ? null : e.person,
+    g === 'person' ? e.category : oneTraveler(trip) ? null : solo.length === 1 && e.person === solo[0] ? null : e.person,
     g !== 'bag' && bagName(e.bagId) ? '▸ ' + bagName(e.bagId) : null,
     e.notes,
     isPacked && e.checkedBy ? 'packed by ' + e.checkedBy : null,

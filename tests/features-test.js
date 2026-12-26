@@ -26,7 +26,7 @@ const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
   // upcoming trip: 5 days, leaves in 2 days
   await newTrip('Tahoe', day(2), day(6));
   const socks = async () => (await p.locator('.item:has(.item-name:text-is("Socks")) .qty, .item-name:has-text("Socks") .qty').allTextContents());
-  await p.click('.trip-tab:has-text("Pack")'); await p.click('.chip:has-text("Everyone")').catch(() => {}); await p.waitForTimeout(400);
+  await p.click('.trip-tab:has-text("Pack")'); await p.waitForTimeout(400);
   ok((await socks()).every((q) => q === '×5') && (await socks()).length > 0, '"1 per day" is ×5 on a 5-day trip');
   await p.click('[aria-label="Trip options"]'); await p.click('.menu-item:has-text("Edit trip details")'); await p.waitForTimeout(400);
   await p.fill('.sheet input[type=date] >> nth=1', day(4)); await p.click('.sheet button:text-is("Save")'); await p.waitForTimeout(800);

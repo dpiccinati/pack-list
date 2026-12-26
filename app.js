@@ -725,12 +725,11 @@ async function chooseDevicePerson(name) {
     if (!/^\d{4}$/.test(pin.trim())) { toast('The PIN needs exactly 4 numbers.'); render(); return; }
     if (prompt('Type the PIN again') !== pin) { toast('The PINs didn’t match. Try again.'); render(); return; }
     setProfile({ person: name, pin: await hashPin(pin.trim()) });
-    setGamePrefs({ kid: true, playAs: name });
+    setGamePrefs({ kid: true });
     toast(`This ${kind} is now ${name}’s. Grown-up settings are locked.`);
     location.hash = '#/trips';
   } else {
     setProfile({ person: name, pin: '' });
-    setGamePrefs({ playAs: name || 'All' });
     toast(name ? `This ${kind} is now ${name}’s.` : `This ${kind} is yours again.`);
   }
   syncDevice(); render();
@@ -744,7 +743,7 @@ function kidSettingsView() {
     if (pin == null) return;
     if (!(await pinMatches(pin.trim()))) { toast('That’s not the PIN.'); return; }
     setProfile({ person: '', pin: '' });
-    setGamePrefs({ kid: false, playAs: 'All' });
+    setGamePrefs({ kid: false });
     toast(`Unlocked. This ${kind} is yours again.`);
     syncDevice(); render();
   };

@@ -74,7 +74,6 @@ const TRIPS = [
     await head(`${theme}-0`);
     // pack about a third of everyone's items
     await toTab('Pack');
-    await p.locator('.chip-row[aria-label="Person"] .chip:has-text("Everyone")').click(); await p.waitForTimeout(300);
     const n = await p.locator('.check').count();
     for (let i = 0; i < Math.ceil(n / 3); i++) { await p.locator('.check:not(.on)').first().click(); await p.waitForTimeout(40); }
     // The strip is on the Pack tab too: he walks as you tick. Stay past the

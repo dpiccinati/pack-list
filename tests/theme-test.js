@@ -35,7 +35,7 @@ const U = APP;
   await p.screenshot({ path: SS + 'ski.png' });
 
   // Scroll: big title fades, slim bar with the name stays.
-  await p.goto(U + `#/trip/${ski}/pack`); await p.waitForTimeout(600);
+  await p.goto(U + `#/trip/${ski}`); await p.waitForTimeout(600);
   await p.evaluate(() => window.scrollTo(0, 600)); await p.waitForTimeout(300);
   const top = await p.locator('.th-top').boundingBox();
   ok(top && top.y >= -1 && top.y < 2, 'slim bar stays at the top when scrolled');

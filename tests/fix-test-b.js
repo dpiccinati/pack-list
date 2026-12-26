@@ -24,7 +24,6 @@ const SS = require('path').join(__dirname, 'out', 'fx-');
   await p.screenshot({ path: SS + '1-overview.png' });
   await p.locator('text=PACK').first().click(); await p.waitForTimeout(600);
   // Pack opens on "My list" the first time; these checks want everyone.
-  await p.locator('.chip-row[aria-label="Person"] .chip:has-text("Everyone")').click(); await p.waitForTimeout(300);
   await p.screenshot({ path: SS + '2-pack.png' });
   const prow = p.locator('.chip-row[aria-label="Person"]');
   await prow.locator('.chip').nth(2).click(); await p.waitForTimeout(200);
