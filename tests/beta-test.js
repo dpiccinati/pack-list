@@ -23,6 +23,8 @@ const until = async (fn, ms = 6000) => { const t = Date.now(); while (Date.now()
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', (e) => { if (!/boom-test/.test(e.message)) errs.push(e.message); });
   p.on('dialog', (d) => d.accept());
+  await p.addInitScript(() => { navigator.share = async (d) => { window.__shared = d; }; });
+  const shared = async () => { await p.waitForFunction(() => window.__shared, null, { timeout: 10000 }); return p.evaluate(() => { const d = window.__shared; window.__shared = null; return d; }); };
   await p.route('**/firebase-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: CFG }));
   await p.route('**/open-meteo.com/**', (r) => r.fulfill({ contentType: 'application/json', body: '{}' }));
 
@@ -44,6 +46,17 @@ const until = async (fn, ms = 6000) => { const t = Date.now(); while (Date.now()
   await p.fill('.sheet textarea', 'Love the last sweep');
   await p.click('.sheet button:text-is("Send")'); await p.waitForTimeout(800);
   ok(await until(async () => (await docs('feedback')).some((f) => f.t === 'Love the last sweep')), 'feedback recorded');
+
+  // Messages people send say it's a beta and point at the feedback button.
+  const beta = (d) => /test/.test(d.text) && /tap the speech bubble/.test(d.text) && !/object|undefined/.test(d.text);
+  await p.click('button:has-text("Share PackTogether")');
+  const app = await shared();
+  ok(beta(app) && app.url === new URL('about.html', URL0).href, 'Share PackTogether asks for testers and links to the landing page: ' + app.url);
+  // Without a share sheet (most computers) the message is copied along with the link.
+  await p.evaluate(() => { window.__share = navigator.share; navigator.share = undefined; navigator.clipboard.writeText = async (t) => { window.__copied = t; }; });
+  await p.click('button:has-text("Share PackTogether")'); await p.waitForFunction(() => window.__copied, null, { timeout: 5000 });
+  ok(await p.evaluate(() => window.__copied) === app.text + '\n\n' + app.url, 'without a share sheet, the message is copied with its link');
+  await p.evaluate(() => { navigator.share = window.__share; });
 
   // The rules refuse anything off-script, and nobody can read these back.
   const probes = await p.evaluate(async () => {
@@ -91,6 +104,10 @@ const until = async (fn, ms = 6000) => { const t = Date.now(); while (Date.now()
   await p.screenshot({ path: SS + '1-invite.png' });
   ok(await until(async () => (await docs('events')).some((e) => e.e === 'trip_create')), 'trip_create event recorded');
 
+  await p.click('.sheet button:has-text("Send invite")');
+  const trip = await shared();
+  ok(beta(trip) && trip.text.startsWith('Cal, your packing list for “Coast”') && trip.url.includes('#/join/'), 'the trip invite names the trip and mentions the beta');
+
   // Size checks on trip data.
   const tid = p.url().split('/trip/')[1]?.split('/')[0];
   const big = await p.evaluate(async (tid) => {
@@ -103,6 +120,9 @@ const until = async (fn, ms = 6000) => { const t = Date.now(); while (Date.now()
     };
   }, tid);
   ok(big.longName === 'permission-denied' && big.normal === 'ok', 'trip entries are size-checked: ' + JSON.stringify(big));
+  await p.goto(URL0 + '#/settings'); await p.click('button:has-text("Invite to crew")');
+  const crew = await shared();
+  ok(beta(crew) && crew.text.startsWith('Join our crew on PackTogether'), 'the crew invite reads properly: ' + crew.text.split('\n')[0]);
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();
   console.log(fails.length ? `${fails.length} FAILED` : 'ALL PASS');

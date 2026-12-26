@@ -716,3 +716,13 @@ David approved this pruning after the user review (the feedback button stays on 
   after leaving a crew. A safety net: seen only on a worn-out test emulator, never reported by
   a person (`tests/signup-test.js`).
 - Test: `tests/simple-test.js` (replaces `gnome-test.js`).
+
+## 28. Beta share text: BUILT 2026-12-25 (v13w)
+
+- **Share PackTogether** and both kinds of invite now say it's a beta and ask people to tap the
+  speech bubble often. All of it is in `share.js`; `BETA = false` switches to the release wording.
+- **Share PackTogether** is in Settings too (it only came up once, after "Love it"), and links
+  to the landing page.
+- **Fixed:** the crew invite from Settings started with "[object PointerEvent]".
+- Without a share sheet (most computers), the message is copied along with the link.
+- Test: `tests/beta-test.js` (emulator).

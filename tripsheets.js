@@ -13,7 +13,7 @@ import { enjoyPrompt } from './feedback.js';
 import { categoriesSheet } from './categories.js';
 import { STARTER_ITEMS } from './starter-data.js';
 import { gnomeCard, onCheck, claimButton, gameSheet } from './game.js';
-import { inviteText } from './install.js';
+import { inviteText } from './share.js';
 
 import { addToCalendar, canPackForHome, entriesFromLibrary, entry, isJustMe, isOwner, isShared, myPeople, ownedBag, packForHome, removeTripDeep, rescaleEntries, savePetItems, scaleForTrip, scopePicker, st, tp, travelerPicker } from './trip.js';
 import { bagsSheet, choiceChips, listOf } from './pack.js';

@@ -16,7 +16,6 @@ import { categoriesSheet } from './categories.js';
 import { STARTER_ITEMS } from './starter-data.js';
 import { gnomeCard, onCheck, claimButton, gameSheet, routeState } from './game.js';
 import { themeKey, sceneNodes, routeStrip } from './themes.js';
-import { inviteText } from './install.js';
 
 import { entryRow, listOf, packTab, quickAddSheet, setPacked } from './pack.js';
 import { bookingDetail, bookingSheet, plansTab, noteSheet, planSheet, setItinView } from './itinerary.js';

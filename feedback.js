@@ -1,14 +1,14 @@
 // "Enjoying PackTogether?" (asked once, at a happy moment) and the feedback form.
 // When the app ships natively, the "Love it" branch is where the store's own
 // review prompt goes.
-import { S, h, toast, btn, iconBtn, field, textArea, openSheet, shareLink, kidDevice, uid } from './ui.js';
+import { S, h, toast, btn, iconBtn, field, textArea, openSheet, kidDevice, uid } from './ui.js';
 import { icon } from './icons.js';
 import { track, sendFeedback } from './telemetry.js';
 import { K, pref } from './prefs.js';
 import { deviceKind } from './device.js';
+import { shareApp } from './share.js';
 
 const ASKED = K.enjoyAsked;
-const APP_URL = location.origin + location.pathname;
 
 export function enjoyPrompt() {
   if (pref.get(ASKED) || kidDevice()) return;
@@ -27,7 +27,7 @@ function shareSheet() {
     h('p', { text: 'Know someone planning a trip? Packing is easier when the whole crew uses it.' }),
   ], [
     btn('Not now', () => close()),
-    btn('Share PackTogether', () => { close(); shareLink(APP_URL, 'I use PackTogether to get everyone packed for trips. Free, and the list builds itself:'); }, 'primary'),
+    btn('Share PackTogether', () => { close(); shareApp(); }, 'primary'),
   ]);
 }
 

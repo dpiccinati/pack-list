@@ -12,7 +12,6 @@ import { enjoyPrompt } from './feedback.js';
 import { categoriesSheet } from './categories.js';
 import { STARTER_ITEMS } from './starter-data.js';
 import { gnomeCard, onCheck, claimButton, gameSheet } from './game.js';
-import { inviteText } from './install.js';
 
 import { addrButton, cardHead, contactLinks, eventRow, forecastFor, linkify, st, telHref, tp, tripEvents } from './trip.js';
 import { editTripSheet } from './tripsheets.js';
