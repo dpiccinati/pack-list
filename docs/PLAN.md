@@ -707,7 +707,8 @@ David approved this pruning after the user review (the feedback button stays on 
   from the day before the trip ends (always on trips without dates).
 - **Progress shows once** on the Overview (the gnome's strip) and once on Pack (the count).
 - **Empty or outdated Overview cards are hidden:** weather without a destination, Up next without
-  plans; directions, weather, to-dos and plans once the trip is over.
+  plans; directions, weather, to-dos and plans once the trip is over (a booking or plan
+  still ahead, like the flight home, keeps them).
 - **Trips for one** have no person buttons, "Shared" labels or grouping by person. (A pet counts
   as a second traveler.)
 - The header's sun and moon moved left, clear of the feedback and share buttons.

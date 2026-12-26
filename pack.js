@@ -14,17 +14,18 @@ import { STARTER_ITEMS } from './starter-data.js';
 import { gnomeCard, onCheck, claimButton, gameSheet } from './game.js';
 import { inviteText } from './install.js';
 
-import { bagIconFor, entry, oneTraveler, ownedBag, packables, st, tp } from './trip.js';
+import { bagIconFor, entry, groupBy, oneTraveler, ownedBag, packables, st, tp } from './trip.js';
 
 /* ---------- pack ---------- */
 // The Pack tab opens on "My list" (you + Shared) the first time a trip is
 // opened in this session; after that your chosen filter stays.
 const packOpened = new Set();
 function openOnMyList(trip) {
-  if (packOpened.has(trip.id) || !S.t.loaded.entries) return;
+  // A trip for one has nothing to pick yet; if someone joins, it opens on your list then.
+  if (packOpened.has(trip.id) || !S.t.loaded.entries || oneTraveler(trip)) return;
   packOpened.add(trip.id);
   const me = myName();
-  if (!S.f.people.length && me && (trip.travelers || []).includes(me) && !oneTraveler(trip)) S.f.people = [me, 'Shared'];
+  if (!S.f.people.length && me && (trip.travelers || []).includes(me)) S.f.people = [me, 'Shared'];
 }
 
 // A person's list is their own items plus Shared (tap Shared to leave it out).
@@ -52,7 +53,8 @@ export function packTab(trip) {
   const personOpts = [...new Set([...all.map((e) => e.person), ...(trip.travelers || [])])].sort((a, b) => personIndex(a) - personIndex(b) || a.localeCompare(b));
   // One traveler: everything is one list.
   const single = S.t.loaded.entries && oneTraveler(trip);
-  if (single) { f.people = []; if (f.group === 'person') f.group = 'category'; }
+  if (single) f.people = [];
+  const group = groupBy(trip);
   // Shared has no button on a trip without Shared items. If nobody left in the
   // filter has a button, go back to Everyone rather than an empty list.
   if (S.t.loaded.entries && !f.people.some((p) => personOpts.includes(p))) f.people = [];
@@ -79,8 +81,8 @@ export function packTab(trip) {
   const catOpts = [...new Set(all.map((e) => e.category))].sort((a, b) => catIndex(a) - catIndex(b) || a.localeCompare(b));
 
   const NOBAG = 'No bag yet';
-  const keyOf = (e) => (f.group === 'person' ? e.person : f.group === 'bag' ? bagName(e.bagId) || NOBAG : e.category || 'Other');
-  const order = (k) => (f.group === 'person' ? personIndex(k) : f.group === 'bag' ? (k === NOBAG ? 999 : bags.findIndex((b) => b.name === k)) : catIndex(k));
+  const keyOf = (e) => (group === 'person' ? e.person : group === 'bag' ? bagName(e.bagId) || NOBAG : e.category || 'Other');
+  const order = (k) => (group === 'person' ? personIndex(k) : group === 'bag' ? (k === NOBAG ? 999 : bags.findIndex((b) => b.name === k)) : catIndex(k));
   const groups = new Map();
   for (const e of shown) { const k = keyOf(e); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
   const names = [...groups.keys()].sort((a, b) => order(a) - order(b) || a.localeCompare(b));
@@ -89,7 +91,7 @@ export function packTab(trip) {
   // Same item for several people (e.g. "Lift tickets" x4) shows as one row
   // with a check chip per person, unless the list is grouped by person or
   // narrowed to one person.
-  const merge = f.group !== 'person' && f.people.length !== 1;
+  const merge = group !== 'person' && f.people.length !== 1;
   // Returns the section's rows, split into still to pack and packed. A row for
   // several people counts as packed once everyone's is.
   const rowsFor = (list) => {
@@ -112,7 +114,7 @@ export function packTab(trip) {
   const sectionRows = (g, list) => {
     const rows = rowsFor(list);
     if (!tuck || !rows.packed.length) return [...rows.open, ...rows.packed];
-    const key = `${trip.id}|${f.group}|${g}`;
+    const key = `${trip.id}|${group}|${g}`;
     const isOpen = packedOpen.has(key);
     if (!isOpen) rows.ids.forEach((id) => tucked.add(id));
     const toggle = () => { if (isOpen) packedOpen.delete(key); else packedOpen.add(key); render(); };
@@ -129,8 +131,8 @@ export function packTab(trip) {
   };
 
   const groupBadge = (g) => {
-    if (f.group === 'person') return h('span', { class: 'avatar sm', text: g === 'Shared' ? '★' : initials(g) });
-    if (f.group === 'bag') return h('span', { class: 'cat-ic', style: '--c:var(--rust)' }, icon(g === NOBAG ? 'x' : bagIcon(bags.find((b) => b.name === g))));
+    if (group === 'person') return h('span', { class: 'avatar sm', text: g === 'Shared' ? '★' : initials(g) });
+    if (group === 'bag') return h('span', { class: 'cat-ic', style: '--c:var(--rust)' }, icon(g === NOBAG ? 'x' : bagIcon(bags.find((b) => b.name === g))));
     return h('span', { class: 'cat-ic', style: `--c:${catColor(g)}` }, icon(categoryIcon(g)));
   };
 
@@ -153,7 +155,7 @@ export function packTab(trip) {
           const done = list.filter((e) => e.status === 'packed').length;
           return h('section', { class: 'group' },
             h('h3', { class: 'group-head' }, groupBadge(g), h('span', { class: 'group-name', text: g }), h('span', { class: 'group-count', text: `${done}/${list.length}` }),
-              iconBtn('plus', `Add to ${g}`, () => quickAddSheet(trip, f.group, g, g === NOBAG ? null : bags.find((b) => b.name === g)?.id || null, groups.get(g)), 'small add-here')),
+              iconBtn('plus', `Add to ${g}`, () => quickAddSheet(trip, group, g, g === NOBAG ? null : bags.find((b) => b.name === g)?.id || null, groups.get(g)), 'small add-here')),
             h('div', { class: 'list' }, sectionRows(g, list)));
         }),
       fab('Add item', () => addEntrySheet(trip)),
@@ -167,7 +169,7 @@ function packFilterSheet(trip, catOpts, shownNow) {
   const f = S.f;
   const cats = chipPicker(catOpts, f.cats, () => { S.f.cats = cats.getValue(); render(); }, categoryIcon);
   const status = segmented([['all', 'All'], ['pack', 'To pack'], ['buy', 'To buy'], ['packed', 'Packed']], f.status, (v) => { S.f.status = v; render(); });
-  const group = segmented([['category', 'Category'], oneTraveler(trip) ? null : ['person', 'Person'], ['bag', 'Bag']].filter(Boolean), f.group, (v) => { S.f.group = v; render(); });
+  const group = segmented([['category', 'Category'], oneTraveler(trip) ? null : ['person', 'Person'], ['bag', 'Bag']].filter(Boolean), groupBy(trip), (v) => { S.f.group = v; render(); });
   const clear = () => {
     Object.assign(S.f, { cats: [], status: 'all' });
     close();
@@ -287,10 +289,12 @@ export function quickAddSheet(trip, kind, label, bagId, sectionEntries) {
 export function entryRow(trip, e, bagName) {
   const path = `${tp('entries')}/${e.id}`;
   const isPacked = e.status === 'packed';
-  const g = S.f.group;
+  const g = groupBy(trip);
+  // On a trip for one, only a to-do someone else is doing needs a name.
+  const alone = oneTraveler(trip) && (e.person === 'Shared' || !isTodo(e) || (trip.travelers || []).includes(e.person));
   const solo = S.f.people.filter((p) => p !== 'Shared');
   const meta = [
-    g === 'person' ? e.category : oneTraveler(trip) ? null : solo.length === 1 && e.person === solo[0] ? null : e.person,
+    g === 'person' ? e.category : alone ? null : solo.length === 1 && e.person === solo[0] ? null : e.person,
     g !== 'bag' && bagName(e.bagId) ? '▸ ' + bagName(e.bagId) : null,
     e.notes,
     isPacked && e.checkedBy ? 'packed by ' + e.checkedBy : null,

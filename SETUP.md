@@ -107,10 +107,11 @@ The app has a built-in guide for this too: Settings → **How to install on a ph
 - **Plans:** three views. **Day by day** is the schedule, **Bookings** holds
   flights, lodging, rentals and more (with confirmations and attachments), and
   **Notes** holds door codes, Wi-Fi and other details, plus files.
-- **⋯ menu:** edit, share, bags, game, Refresh list from Library, Save as
-  template (or update the one the trip came from), **Add to calendar** (an .ics
-  file with two packing reminders), share the list as text, print it, **Pack for
-  home** (unchecks the list so everyone repacks), delete or leave.
+- **⋯ menu:** edit (bags and Refresh list from Library are in there), share,
+  game, Save as template (or update the one the trip came from), **Add to
+  calendar** (an .ics file with two packing reminders), print or send the list,
+  **Pack for home** near the end of the trip (unchecks the list so everyone
+  repacks), delete or leave.
 
 ## Settings
 

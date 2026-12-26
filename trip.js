@@ -71,6 +71,7 @@ export function syncTrip(id) {
 export const packables = () => S.t.entries.filter((e) => !isTodo(e));
 // A trip for one traveler has a single list: no person buttons or "Shared" labels.
 export const oneTraveler = (trip) => new Set([...packables().map((e) => e.person), ...(trip.travelers || [])].filter((p) => p !== 'Shared')).size <= 1;
+export const groupBy = (trip) => (S.f.group === 'person' && oneTraveler(trip) ? 'category' : S.f.group);
 
 // Keep a packed/total summary on the trip so the Trips screen can show progress.
 function queueStats(id) {
@@ -320,7 +321,8 @@ function overviewTab(trip) {
   // The day before and the day of departure (not every day of the trip).
   const until = trip.startDate ? daysBetween(todayStr(), trip.startDate) : -1;
   const leaving = until === 0 || until === 1;
-  const over = !!trip.startDate && tripEnd(trip) < todayStr(); // no forecast, to-dos or plans to look ahead to
+  // Nothing left to look ahead to. A later booking or plan (the flight home) keeps the trip going.
+  const over = !!trip.startDate && tripEnd(trip) < todayStr() && !upcoming().length;
   return { top: () => [kidDevice() ? null : reviewCard(trip), leaving ? sweepCard(trip) : null, homeDay(trip) && !kidDevice() ? homeCard(trip) : null, gnomeCard(trip), over ? null : [placesCard(trip), weatherCard(trip)], packingCard(trip), over ? null : [todoCard(trip), upNextCard(trip)], pinnedNotesCard(trip)] };
 }
 
@@ -328,8 +330,9 @@ function overviewTab(trip) {
 // On the last day, everyone repacks: uncheck what was packed so nothing stays
 // behind. To-dos and food (eaten by now) are left alone.
 const homeDay = (t) => !!t.startDate && tripEnd(t) === todayStr() && t.startDate < todayStr() && !t.homeAt;
-// The ••• menu offers it from the evening before (and on trips without dates).
-export const canPackForHome = (t) => !t.startDate || (t.startDate < todayStr() && todayStr() <= tripEnd(t) && daysBetween(todayStr(), tripEnd(t)) <= 1);
+// The ••• menu offers it from the evening before (and on trips without dates), or while
+// something is still ahead after the end date.
+export const canPackForHome = (t) => !t.startDate || (t.startDate <= todayStr() && (todayStr() <= tripEnd(t) ? daysBetween(todayStr(), tripEnd(t)) <= 1 : upcoming().length > 0));
 export function packForHome(trip) {
   const es = S.t.entries.filter((e) => e.status === 'packed' && !isTodo(e) && lc(e.category) !== 'food & water');
   if (!es.length) { toast('Nothing is checked off yet.'); return; }
@@ -628,6 +631,7 @@ export function forecastFor(trip, date) {
 }
 
 function packingCard(trip) {
+  if (!S.t.loaded.entries) return null;
   const E = packables();
   const total = E.length;
   const packed = E.filter((e) => e.status === 'packed').length;
@@ -703,10 +707,14 @@ export const contactLinks = (b) => (b.phone || b.email) ? h('div', { class: 'con
   b.phone ? h('a', { class: 'contact-link', href: telHref(b.phone), onclick: (ev) => ev.stopPropagation() }, icon('phone'), b.phone) : null,
   b.email ? h('a', { class: 'contact-link', href: 'mailto:' + b.email, onclick: (ev) => ev.stopPropagation() }, icon('mail'), b.email) : null) : null;
 
-function upNextCard(trip) {
+function upcoming() {
   const now = new Date();
   const nowStr = todayStr() + 'T' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-  const next = tripEvents().filter((e) => (e.at.length === 10 ? e.at >= todayStr() : e.at >= nowStr)).slice(0, 4);
+  return tripEvents().filter((e) => (e.at.length === 10 ? e.at >= todayStr() : e.at >= nowStr));
+}
+
+function upNextCard(trip) {
+  const next = upcoming().slice(0, 4);
   if (!next.length) return null; // the Plans tab is where they're added
   return h('section', { class: 'card' },
     cardHead('clock', 'Up next', h('a', { class: 'card-link', href: `#/trip/${trip.id}/plan`, text: 'All plans' })),

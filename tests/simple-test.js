@@ -58,6 +58,20 @@ const K = 'travel-checklist-data-v1';
   await patch(solo, { startDate: day(-9), endDate: day(-2), destination: 'Moab' });
   await p.goto(U + `#/trip/${solo}`); await p.waitForTimeout(500);
   eq(await cards(), ['did you forget anything?'], 'finished trip: only the review');
+  // A flight home after the end date: not over yet.
+  await p.evaluate(async ([id, at]) => { const { ctx } = await import('./ui.js'); ctx.store.set(`trips/${id}/bookings/fl`, { type: 'flight', title: 'Flight home', start: at }); }, [solo, day(2) + 'T10:00']); await p.waitForTimeout(500);
+  ok((await cards()).includes('up next') && (await menu()).includes('Pack for home'), 'flight home still ahead: Up next and Pack for home stay'); await closeSheet();
+  // Two-day trip, first evening.
+  await patch(solo, { startDate: day(0), endDate: day(1) });
+  ok((await menu()).includes('Pack for home'), 'first day of a two-day trip: Pack for home'); await closeSheet();
+  // Someone at home does a to-do: their name shows.
+  await p.evaluate(async (id) => { const { ctx } = await import('./ui.js'); ctx.store.set(`trips/${id}/entries/plants`, { name: 'Water the plants', category: 'Before You Leave', person: 'Pat', status: 'pack' }); }, solo); await p.waitForTimeout(500);
+  ok(/Pat/.test(await p.locator('.item:has-text("Water the plants")').innerText()), 'a to-do for someone else keeps their name');
+  // Grouping by person elsewhere survives a look at a solo trip.
+  await p.evaluate(async () => { const { S } = await import('./ui.js'); S.f.group = 'person'; });
+  await p.goto(U + `#/trip/${solo}/pack`); await p.waitForTimeout(500);
+  eq(await p.evaluate(async () => (await import('./ui.js')).S.f.group), 'person', 'a solo trip leaves the grouping alone');
+  await p.evaluate(async () => { const { S } = await import('./ui.js'); S.f.group = 'category'; });
 
   // Two travelers, on a phone and trip still set to the Gnome race.
   await p.goto(U + '#/settings'); await p.waitForTimeout(400);
