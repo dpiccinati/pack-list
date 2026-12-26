@@ -116,6 +116,10 @@ development team's in `isDev()` (his own only, for now) and clicks Publish. Publ
 - Progress shows once per tab: on the route strip on the Overview, in the count line on Pack. If games are
   hidden there's no strip, so the Packing card shows it. `oneTraveler(trip)` (trip.js) turns off everything
   about "who" on a trip for one.
+- **Settings can look missing when they aren't.** A device's saved copy can say `meta/settings` doesn't
+  exist and Firebase won't correct it, even after a reload. `findSettings()` (app.js) asks the server with a
+  different query (`getLive('meta')`) before creating settings or waiting. Don't go back to trusting an empty
+  `watchDoc`: people got stuck on "Loading your lists…".
 - Live data can redraw a screen while someone is typing. A text field on a screen (not in a sheet) must
   come from `keptInput`/`kept` in ui.js, with a key that starts with the view's key.
 - Two kinds of invite: a **trip** invite shows one trip; a **crew** invite switches the person to this

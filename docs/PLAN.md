@@ -712,4 +712,6 @@ David approved this pruning after the user review (the feedback button stays on 
 - **Trips for one** have no person buttons, "Shared" labels or grouping by person. (A pet counts
   as a second traveler.)
 - The header's sun and moon moved left, clear of the feedback and share buttons.
+- **Also fixed: stuck on "Loading your lists…"** when opening the app again after signing up, or
+  after leaving a crew. An older bug, found while testing (`tests/signup-test.js`).
 - Test: `tests/simple-test.js` (replaces `gnome-test.js`).

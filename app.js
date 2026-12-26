@@ -992,31 +992,44 @@ function mergeBackup(data) {
 }
 
 /* ================= boot ================= */
+// The device can hold a saved copy saying this crew has no settings when it does (the
+// listener started before they were made and missed it). Firebase then keeps trusting that
+// copy, so ask the server with a different query before waiting on it, or making new ones.
+async function findSettings(onFound) {
+  const session = unsubs;
+  if (settingsCreated || deleting) return;
+  try {
+    const found = st().mode === 'firebase' && (await st().getLive('meta')).find((x) => x.id === 'settings');
+    if (session !== unsubs || settingsCreated || deleting) return;
+    if (found) { onFound(found); return; }
+    settingsCreated = true;
+    st().set('meta/settings', { ...STARTER_SETTINGS, people: [{ name: S.user.name, kind: 'adult' }] });
+    // Only a brand-new crew has no settings yet: load the starter Library
+    // (if it's empty) and ask who travels with them.
+    st().get('items').then((have) => { if (!have.length) st().addMany('items', STARTER_ITEMS); }).catch(() => {});
+    S.welcome = true;
+  } catch {
+    // No signal: keep trying while the loading screen is up.
+    setTimeout(() => { if (session === unsubs && !S.settings) findSettings(onFound); }, 4000);
+  }
+}
+
 function startData() {
   if (unsubs.length) return;
+  const onSettings = (d) => {
+    if (!d) { findSettings(onSettings); return; }
+    // "Other" was a placeholder in the first starter set; people are now
+    // added by name (in Settings or while creating a trip).
+    if (!d.otherRemoved && (d.people || []).some((p) => p.name === 'Other')) {
+      st().update('meta/settings', { people: d.people.filter((p) => p.name !== 'Other'), otherRemoved: true });
+    }
+    S.settings = { ...STARTER_SETTINGS, ...d };
+    setCategoryIcons(S.settings.categoryIcons);
+    askWhichTraveler();
+    render();
+  };
   unsubs.push(
-    st().watchDoc('meta/settings', (d, meta) => {
-      if (!d) {
-        if (!meta?.fromCache && !settingsCreated && !deleting) {
-          settingsCreated = true;
-          st().set('meta/settings', { ...STARTER_SETTINGS, people: [{ name: S.user.name, kind: 'adult' }] });
-          // Only a brand-new crew has no settings yet: load the starter Library
-          // (if it's empty) and ask who travels with them.
-          st().get('items').then((have) => { if (!have.length) st().addMany('items', STARTER_ITEMS); }).catch(() => {});
-          S.welcome = true;
-        }
-        return;
-      }
-      // "Other" was a placeholder in the first starter set; people are now
-      // added by name (in Settings or while creating a trip).
-      if (!d.otherRemoved && (d.people || []).some((p) => p.name === 'Other')) {
-        st().update('meta/settings', { people: d.people.filter((p) => p.name !== 'Other'), otherRemoved: true });
-      }
-      S.settings = { ...STARTER_SETTINGS, ...d };
-      setCategoryIcons(S.settings.categoryIcons);
-      askWhichTraveler();
-      render();
-    }),
+    st().watchDoc('meta/settings', onSettings),
     st().watch('items', (l) => { S.items = l; S.loaded.items = true; splitBeachLake(); render(); }),
     st().watch('templates', (l) => { S.templates = l; S.loaded.templates = true; splitBeachLake(); render(); }),
     st().watch('trips', (l) => { S.trips = l; S.loaded.trips = true; renameOldCrew(); splitBeachLake(); render(); }),
