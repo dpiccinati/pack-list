@@ -52,7 +52,7 @@ const until = async (fn, ms = 6000) => { const t = Date.now(); while (Date.now()
   await p.click('button:has-text("Share PackTogether")');
   const app = await shared();
   ok(beta(app) && app.url === new URL('about.html', URL0).href, 'Share PackTogether asks for testers and links to the landing page: ' + app.url);
-  // Without a share sheet (most computers) the message is copied along with the link.
+  // In a browser without a share sheet (some computers) the message is copied along with the link.
   await p.evaluate(() => { window.__share = navigator.share; navigator.share = undefined; navigator.clipboard.writeText = async (t) => { window.__copied = t; }; });
   await p.click('button:has-text("Share PackTogether")'); await p.waitForFunction(() => window.__copied, null, { timeout: 5000 });
   ok(await p.evaluate(() => window.__copied) === app.text + '\n\n' + app.url, 'without a share sheet, the message is copied with its link');

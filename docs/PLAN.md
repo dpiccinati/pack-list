@@ -724,5 +724,5 @@ David approved this pruning after the user review (the feedback button stays on 
 - **Share PackTogether** is in Settings too (it only came up once, after "Love it"), and links
   to the landing page.
 - **Fixed:** the crew invite from Settings started with "[object PointerEvent]".
-- Without a share sheet (most computers), the message is copied along with the link.
+- In a browser without a share sheet (some computers), the message is copied along with the link.
 - Test: `tests/beta-test.js` (emulator).
