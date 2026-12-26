@@ -547,15 +547,25 @@ function resetLibrary() {
   toast(`Library reset to ${STARTER_ITEMS.length} starter items`);
 }
 
+// Adds missing starter items. Trip types this crew didn't have yet also go onto the
+// items it already has (Water bottle gets "Day Hike"), so a new type's list is whole.
+// Types it already had are left alone: someone may have taken an item off on purpose.
 function loadStarter() {
-  const have = new Set(S.items.map((i) => lc(i.name)));
-  const add = STARTER_ITEMS.filter((i) => !have.has(lc(i.name)));
-  st().addMany('items', add);
   const s = S.settings;
   const cats = [...new Set([...s.categories, ...STARTER_SETTINGS.categories])];
-  const types = [...new Set([...s.tripTypes, ...STARTER_SETTINGS.tripTypes])];
-  if (cats.length !== s.categories.length || types.length !== s.tripTypes.length) st().update('meta/settings', { categories: cats, tripTypes: types });
-  toast(add.length ? `Loaded ${add.length} starter items` : 'All starter items are already in your library');
+  const newTypes = STARTER_SETTINGS.tripTypes.filter((t) => !s.tripTypes.includes(t));
+  const have = new Map(S.items.map((i) => [lc(i.name), i]));
+  const add = STARTER_ITEMS.filter((i) => !have.has(lc(i.name)));
+  const tag = STARTER_ITEMS.flatMap((i) => {
+    const mine = have.get(lc(i.name));
+    const more = mine ? i.tripTypes.filter((t) => newTypes.includes(t) && !(mine.tripTypes || []).includes(t)) : [];
+    return more.length ? [{ id: mine.id, data: { tripTypes: [...(mine.tripTypes || []), ...more] } }] : [];
+  });
+  if (add.length) st().addMany('items', add);
+  if (tag.length) st().updateMany('items', tag);
+  if (cats.length !== s.categories.length || newTypes.length) st().update('meta/settings', { categories: cats, tripTypes: [...s.tripTypes, ...newTypes] });
+  const did = [newTypes.length ? `${newTypes.length} trip type${newTypes.length > 1 ? 's' : ''}` : '', add.length ? `${add.length} starter item${add.length > 1 ? 's' : ''}` : ''].filter(Boolean);
+  toast(did.length ? `Loaded ${did.join(' and ')}` : 'All starter items are already in your library');
 }
 
 /* ================= delete account ================= */

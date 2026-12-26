@@ -139,7 +139,12 @@ const TYPE_THEMES = {
   'Beach': { color: '#2f8299', icon: 'sun' },
   'Lake & Boating': { color: '#0f4f5c', icon: 'paddle' },
   'Beach & Lake': { color: '#2f7f8f', icon: 'sun' },
-  'General Travel': { color: '#2f6866', icon: 'plane' },
+  'General Travel': { color: '#2f6866', icon: 'suitcase' },
+  'Day Hike': { color: '#5b7553', icon: 'boot' },
+  'Theme Park': { color: '#7a5c74', icon: 'ticket' },
+  'Beach Day': { color: '#2f8299', icon: 'umbrella' },
+  'Flying': { color: '#4f6d7a', icon: 'plane' },
+  'Cabin': { color: '#8c6a4f', icon: 'home' },
 };
 export const typeTheme = (t) => TYPE_THEMES[t] || { color: catColor(t), icon: 'compass' };
 export const tripTheme = (trip) => typeTheme((trip.tripTypes || [])[0]);

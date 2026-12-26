@@ -88,7 +88,7 @@ const U = APP;
   eq(after.trip, ['Beach', 'Lake & Boating'], 'old trip gets both types');
   eq(after.old, 0, 'no Library items left on the old type');
   eq(after.dry, 1, 'lake starter items added');
-  eq(after.towels, ['Beach', 'Lake & Boating'], 'item moves to both types');
+  eq(after.towels.filter((t) => t !== 'Beach Day'), ['Beach', 'Lake & Boating'], 'item moves to both types');
 
   await b.close();
   done(errs);
