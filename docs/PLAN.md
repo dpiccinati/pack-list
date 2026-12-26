@@ -674,6 +674,7 @@ David picked these from eight ideas (left out: Tournament Day, Cruise, Visiting 
   gets Day Hike). Types on the crew's
   list aren't touched; a type it had removed comes back with its items.
 - Code: `starter-data.js`, `loadStarter()` in `app.js`. Test: `tests/lists-test.js`.
+- The landing page (`about.html`) names all 11 trip types (v13t).
 
 ## 26. Seven fixes from the user review: BUILT 2026-12-25 (v13u)
 
