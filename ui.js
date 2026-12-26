@@ -76,12 +76,13 @@ export function friendlyError(e) {
   if (code.includes('Quota')) return 'This device is out of storage for demo mode. Remove some attachments.';
   return e?.message || 'Something went wrong.';
 }
-// Share sheet on phones; copy to clipboard elsewhere.
+// Share sheet on phones. Elsewhere, copy the message with its link last: the
+// "paste an invite" boxes read the code from the end.
 export async function shareLink(url, text) {
   if (navigator.share) {
     try { await navigator.share({ title: 'PackTogether', text, url }); return; } catch (e) { if (e?.name === 'AbortError') return; }
   }
-  copyText(url, 'Link copied');
+  copyText(text ? `${text}\n\n${url}` : url, text ? 'Message and link copied' : 'Link copied');
 }
 export const inviteUrl = (code) => `${location.origin}${location.pathname}#/join/${code}`;
 export async function copyText(text, label = 'Copied') {

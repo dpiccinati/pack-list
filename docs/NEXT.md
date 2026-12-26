@@ -18,6 +18,7 @@ Each item should fit in one chat. Remove an item when it's done.
 | # | Subproject | Done looks like | Waiting on |
 |---|---|---|---|
 | 12 | **Run the beta** | Testers outside David's crew have used the app on a real trip and their feedback is collected. | 9 |
+| 20 | **Switch off the beta wording** | On release day: `BETA` in `share.js` is `false` (this switches the share and invite messages to the release wording), and the word "beta" is gone from Settings (`planLine` and the last line, `app.js`), "Enjoying PackTogether?" (`feedback.js`), `about.html` and `privacy.html`. | 12, David's OK on the release wording |
 | 13 | **Act on beta results** | The Crew race and weather-tip thresholds are kept, changed or cut based on feedback. | 12 |
 | 14 | **Native wrapper** | The app runs on an iPhone as a Capacitor build from Xcode. | A Mac, 12 |
 | 15 | **Push reminders** | A packing reminder reaches a phone while the app is closed. | David's OK on any Firebase cost, 12; may be easier after 14 |

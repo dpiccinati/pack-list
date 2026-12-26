@@ -16,7 +16,8 @@ import { newTripSheet, joinTripSheet } from './tripsheets.js';
 import { choiceChips, whenField } from './pack.js';
 import { categoriesSheet } from './categories.js';
 import { gameSettingsCard, gamesSummary, setGamePrefs } from './game.js';
-import { installCard, installSheet, afterJoinInstall, inviteText, isStandalone } from './install.js';
+import { installCard, installSheet, afterJoinInstall, isStandalone } from './install.js';
+import { inviteText, shareApp } from './share.js';
 import { guideSheet, guideCard } from './guide.js';
 import { templateView, typedTemplate } from './templates.js';
 
@@ -867,7 +868,7 @@ function settingsView() {
         h('div', { class: 'people' }, Object.values(S.household?.members || {}).map((n) => h('div', { class: 'person' },
           h('span', { class: 'avatar sm', text: n.slice(0, 2).toUpperCase() }), h('span', { class: 'person-name', text: n })))),
         h('div', { class: 'btn-row' },
-          btn('Invite to crew', familyInvite, 'primary', 'people'),
+          btn('Invite to crew', () => familyInvite(), 'primary', 'people'),
           btn('Rename', () => { const n = prompt('Crew name', S.household?.name || ''); if (n && n.trim()) st().update(`households/${st().hid}`, { name: n.trim() }); }, '', 'edit'),
           // Only for people who joined someone else's crew, and never the last one in it.
           st().me !== 'u:' + st().hid && Object.keys(S.household?.members || {}).length > 1 ? btn('Leave crew', leaveCrew, 'danger') : null)) : null,
@@ -888,6 +889,7 @@ function settingsView() {
           btn('How to use PackTogether', () => guideSheet(), '', 'help'),
           btn('How to install on a phone', () => installSheet(), '', 'phone'),
           btn('Send feedback', () => feedbackSheet(), '', 'chat'),
+          btn('Share PackTogether', () => shareApp(), '', 'link'),
           st().mode === 'firebase' ? btn('Sign out', signOutHere, 'danger') : null)),
       h('details', { class: 'advanced', open: S.advancedOpen || null, ontoggle: (ev) => { S.advancedOpen = ev.target.open; } },
         h('summary', { class: 'card settings-row' },

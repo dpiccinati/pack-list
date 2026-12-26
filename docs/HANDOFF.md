@@ -40,6 +40,7 @@ Vanilla JavaScript ES modules, no build step. Edit a file, reload the page.
 | `themes.js` | Trip themes: colors per trip type, day/night header scenes, the shrinking header |
 | `telemetry.js` | Anonymous funnel events, crash reports, feedback (see below) |
 | `feedback.js` | "Enjoying PackTogether?", the feedback button (every top bar, not on kid devices) and form |
+| `share.js` | Every message people send: "Share PackTogether" and invite links. `BETA` switches between the beta and release wording |
 | `inbox.js` | Settings → Feedback inbox, for the development team only: read messages and sort them |
 | `ui.js` | Tiny DOM helper `h()`, sheets, chips, buttons, shared state `S` |
 | `store.js` | Data layer: `localStorage` demo mode, or Firebase (Auth + Firestore, offline cache) |

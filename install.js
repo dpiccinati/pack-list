@@ -72,6 +72,3 @@ export function installCard() {
       h('button', { type: 'button', class: 'icon-btn small', 'aria-label': 'Hide', onclick: () => { pref.set(DISMISS, '1'); render(); } }, icon('x'))),
     btn('Show me how', () => installSheet(), 'primary small'));
 }
-
-// Text that goes along with an invite link.
-export const inviteText = (what) => `${what}\n\nOpen the link in Safari (iPhone) or Chrome (Android) and create a free account. Then add PackTogether to your Home Screen; the app shows you how.`;
