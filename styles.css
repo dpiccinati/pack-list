@@ -760,7 +760,7 @@ body.kid-mode .check { width: 58px; height: 58px; }
 .rs-goal { position: absolute; overflow: visible; }
 .rs-line { position: absolute; left: 10px; right: 64px; top: 5px; font-size: 12.5px; line-height: 15px; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,.45); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* The Pack list has its own count, right below. */
-.slim .rs-line.count { display: none; }
+.slim .rs-line.packed-line { display: none; }
 .rs-gnome, .rs-dot { position: absolute; transform: translate(-50%, -100%); }
 .rs-gnome { width: 26px; height: 33px; z-index: 2; }
 .rs-gnome img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }

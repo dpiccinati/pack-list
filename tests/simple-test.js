@@ -68,6 +68,7 @@ const K = 'travel-checklist-data-v1';
   await p.goto(U + `#/trip/${two}`); await p.waitForTimeout(500);
   eq([await p.locator('.gnome-card').count(), /% packed/.test(await p.locator('.rs-line').innerText()), await p.locator('.rs-gnome').count()], [0, true, 1], 'an old Gnome race trip is a plain trip, gnome still walking');
   eq([await p.locator('.pbar').count(), await p.locator('.pack-summary').count()], [3, 0], 'Overview: a bar per person, the count only on the strip');
+  eq(await p.locator('.rs-line').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)', 'the count is plain text on the strip');
   await p.screenshot({ path: SS + '4-two.png' });
   await menu(); await p.click('.menu-item:has-text("Game")'); await p.waitForTimeout(400);
   eq(await p.locator('.sheet .mode-name').allInnerTexts(), ['No game', 'Crew race'], 'two games to pick from');

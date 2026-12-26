@@ -45,13 +45,13 @@ node serve.js .. 8125 demo
 | `guide-test.js` | How-to guide card, ? button, Settings entry; crash reports are scrubbed |
 | `install-test.js` | "Get the app" card and iPhone/Android steps |
 | `pack-test.js` | My list first, merged rows, filters, group by person |
+| `simple-test.js` | Progress once per tab, no empty cards, short ••• menu, solo trips, leftovers of the old Gnome race |
 | `daily-test.js` | A trip stays current through its last evening, kid devices can't edit items, the Pack list starts high |
 | `tuck-test.js` | Packed items tuck away in each section, open, uncheck |
 | `features-test.js` | Per-day quantities, calendar file, reminders, copy from a past trip |
 | `wx-test.js` | Weather packing tips: add once, dismiss |
 | `family-test.js` | Crew race scoring, claims, kid mode |
 | `kid-test.js` | Kid mode: a different show per check-off, the 100% celebration, Reduce Motion |
-| `gnome-test.js` | Packing gnome race and the victory sheet |
 | `addr-test.js`, `fix-test-b.js` | Tappable addresses / directions, chip filters, booking links |
 | `backup-test.js` | Backup export (download and share sheet) |
 | `caticon-test.js` | Category icon picker |

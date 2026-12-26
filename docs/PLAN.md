@@ -695,3 +695,20 @@ partner, a kid on their own phone and a pet owner. David approved fixing these:
   joining at once both get on; ••• → **Which traveler are you?** links someone who skipped it;
   Edit trip, the post-trip review and Pack for home are closed on kid devices.
 - No rules change. Tests: `crew-test.js`, `join-test.js` (emulator), `daily-test.js`.
+
+## 27. Less on screen: BUILT 2026-12-25 (v13v)
+
+David approved this pruning after the user review (the feedback button stays on trip screens):
+
+- **Gnome race removed**, with its speeds and gnome collection. The Crew race, Kid mode and
+  the walking gnome stay. Trips and phones still set to it show no game.
+- **••• menu:** down from 11 choices to 7. Bags and Refresh list are in Edit trip details; print and
+  text are one choice; updating a template is under Save as template. Pack for home shows
+  from the day before the trip ends (always on trips without dates).
+- **Progress shows once** on the Overview (the gnome's strip) and once on Pack (the count).
+- **Empty or outdated Overview cards are hidden:** weather without a destination, Up next without
+  plans; directions, weather, to-dos and plans once the trip is over.
+- **Trips for one** have no person buttons, "Shared" labels or grouping by person. (A pet counts
+  as a second traveler.)
+- The header's sun and moon moved left, clear of the feedback and share buttons.
+- Test: `tests/simple-test.js` (replaces `gnome-test.js`).

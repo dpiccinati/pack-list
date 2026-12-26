@@ -226,7 +226,7 @@ export function routeStrip(key, s) {
       `<svg class='rs-goal' viewBox='0 0 ${S0.gw} ${S0.gh}' style='left:calc(${(S0.gx / SW * 100).toFixed(2)}% + ${S0.gdx}px);top:${S0.gy - S0.gh}px;width:${S0.gw}px;height:${S0.gh}px' aria-hidden='true'>${S0.goal(n)}</svg>`;
     wrap.append(layer);
   }
-  wrap.append(el('span', 'rs-line' + (s.count ? ' count' : ''), s.line));
+  wrap.append(el('span', 'rs-line' + (s.count ? ' packed-line' : ''), s.line));
   // People: badges along the path; bunched-up ones stack a little higher.
   const lanes = [];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
