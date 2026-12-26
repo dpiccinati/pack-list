@@ -19,7 +19,7 @@ async function open(b, device, label) {
 }
 async function login(p, signup) {
   await p.goto(U); await p.waitForSelector('form.login', { timeout: 15000 });
-  if (signup) { await p.click('.segmented button:text-is("Create account")'); await p.fill('input[autocomplete=given-name]', 'David'); }
+  if (signup) { await p.click('.segmented button:text-is("Create account")'); await p.fill('input[autocomplete=given-name]', 'David'); } else { await p.click('.segmented button:text-is("Sign in")'); await p.waitForSelector('.login .on:text-is("Sign in")'); }
   await p.fill('input[type=email]', 'david@test.com'); await p.fill('input[type=password]', 'secret123');
   await p.click('form button[type=submit]'); await p.waitForSelector('.trip-card', { timeout: 20000 });
   await p.waitForTimeout(1500);

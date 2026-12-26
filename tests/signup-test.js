@@ -30,8 +30,16 @@ const errs = [];
     return p;
   }));
   eq((await Promise.all(pages.map((p) => p.locator('header button:has-text("New trip")').count()))), N.map(() => 1), 'opening the app again shows the trips, not a loading screen');
+  // New people start on Create account; a phone that has had an account starts on Sign in.
+  const mode = (p) => p.locator('.login .segmented button.on').innerText();
+  const fresh = await open(); eq(await mode(fresh), 'Create account', 'someone new starts on Create account'); await fresh.close();
+  await pages[4].goto(U + '#/settings'); await pages[4].click('button:has-text("Sign out")'); await pages[4].waitForSelector('form.login'); await pages[4].waitForTimeout(1500);
+  eq(await mode(pages[4]), 'Sign in', 'after signing out: Sign in');
+  await pages[4].reload(); await pages[4].waitForSelector('form.login'); eq(await mode(pages[4]), 'Sign in', 'and the next time too');
   // Someone added on another phone still arrives.
   const q = await open();
+  await q.fill('input[type=email]', 'pat0@signup.test'); await q.click('.segmented button:text-is("Sign in")'); await q.waitForSelector('.login .on:text-is("Sign in")');
+  eq(await q.inputValue('input[type=email]'), 'pat0@signup.test', 'switching to Sign in keeps the email');
   await q.fill('input[type=email]', 'pat0@signup.test'); await q.fill('input[type=password]', 'secret123'); await q.click('form button[type=submit]');
   await q.waitForSelector('header button:has-text("New trip")'); await q.goto(U + '#/settings'); await q.waitForTimeout(600);
   await q.fill('.add-person > input', 'Robin'); await q.click('.add-person-row button:has-text("Add")'); await q.waitForTimeout(2500);
@@ -46,6 +54,7 @@ const errs = [];
     if (!j.includes('__looked = 1') || !j.includes('fromCache: true })); return')) throw new Error('store.js changed: update this patch');
     return x.fulfill({ contentType: 'text/javascript', body: j });
   }));
+  await r.click('.segmented button:text-is("Sign in")'); await r.waitForSelector('.login .on:text-is("Sign in")');
   await r.fill('input[type=email]', 'pat0@signup.test'); await r.fill('input[type=password]', 'secret123'); await r.click('form button[type=submit]');
   await r.waitForTimeout(5000);
   const ppl = (p) => p.evaluate(async () => (await import('./ui.js')).S.settings.people.map((x) => x.name));

@@ -137,7 +137,10 @@ function loadingView(msg) {
   return { key: 'loading', top: () => h('div', { class: 'splash' }, icon('mountain', 'splash-ic'), h('p', { text: msg || 'Loading your lists…' })) };
 }
 
-let loginMode = pref.get(K.signup) ? 'signup' : 'signin';
+// New people start on Create account. The Home Screen app opens on Sign in: on an
+// iPhone it can't see the account just made in Safari.
+const startMode = () => (pref.get(K.hadAccount) || isStandalone() ? 'signin' : 'signup');
+let loginMode = { 1: 'signup', 0: 'signin' }[pref.get(K.signup)] || startMode();
 pref.remove(K.signup);
 const LOCAL_DATA = K.data;
 const CARRY_KEY = K.trialCarry;
@@ -150,7 +153,7 @@ function startTrial() {
 function endTrial(signup = true) {
   pref.remove(TRIAL_KEY);
   pref.set(CARRY_KEY, '1');
-  if (signup) pref.set(K.signup, '1');
+  pref.set(K.signup, signup ? '1' : '0');
   location.reload();
 }
 function trialBanner() {
@@ -182,10 +185,12 @@ function carryCard() {
       btn('No thanks', done, 'small')));
 }
 
+let loginEmail = ''; // kept when switching between Create account and Sign in
 function loginView() {
   const signup = loginMode === 'signup';
   const invited = !!pref.get(K.invite);
-  const email = textInput('', 'you@example.com', 'email');
+  const email = textInput(loginEmail, 'you@example.com', 'email');
+  email.addEventListener('input', () => { loginEmail = email.value; });
   email.autocomplete = 'username';
   const pw = textInput('', signup ? 'At least 6 characters' : 'Password', 'password');
   pw.autocomplete = signup ? 'new-password' : 'current-password';
@@ -217,7 +222,7 @@ function loginView() {
     top: () => [
       h('div', { class: 'login-hero' }, h('img', { class: 'login-logo', src: 'icons/icon-512.png', alt: '' }), h('h1', { text: 'PackTogether' }),
         h('p', { class: 'tagline', text: 'Get the whole crew packed' }),
-        h('p', { text: invited ? 'You’ve been invited. Sign in or create a free account to join.' : 'Shared packing lists and trip plans for your crew.' })),
+        h('p', { text: invited ? 'You’ve been invited. Create a free account to join, or sign in if you have one.' : 'Shared packing lists and trip plans for your crew.' })),
       invited ? null : h('div', { class: 'try-first' },
         btn('Try it first, no account needed', startTrial, 'small', 'compass')),
       h('form', { class: 'card login', onsubmit: submit },
@@ -297,14 +302,16 @@ function askWhichTraveler() {
   ], [btn('Save', save, 'primary')]);
 }
 
+// Someone new who came for a trip goes straight to it, not to "Who travels with you?".
+let cameForTrip = false;
+
 // After sign-in: find the user's family (joining or claiming one if needed).
 async function resolveProfile() {
   S.profile = undefined; render();
   const pending = pref.get(K.invite);
-  let profile;
+  let profile, invite = null;
   try {
     profile = await st().getProfile();
-    let invite = null;
     if (pending && st().mode === 'firebase') {
       invite = await st().getInvite(pending);
       if (!invite) { pref.remove(K.invite); toast('That invite link isn’t valid anymore.'); }
@@ -321,7 +328,7 @@ async function resolveProfile() {
     if (!profile && st().mode === 'firebase') {
       // Everyone else gets their own crew straight away; joining one stays possible from an invite.
       S.busy = 'Setting up your crew…'; render();
-      try { await st().createHousehold(`${S.user?.name || 'My'}’s crew`); profile = { householdId: st().hid }; S.welcome = true; } catch { profile = null; }
+      try { await st().createHousehold(`${S.user?.name || 'My'}’s crew`); profile = { householdId: st().hid }; cameForTrip = invite?.type === 'trip'; S.welcome = !cameForTrip; } catch { profile = null; }
     }
   } catch (ex) {
     S.profile = null; toast(friendlyError(ex)); render(); return;
@@ -413,9 +420,11 @@ async function acceptInvite(code) {
     track('invite_join');
     afterJoinInstall();
     location.hash = `#/trip/${invite.tripId}/pack`;
-    // The trip can take a moment to arrive after joining.
-    const ask = (tries) => setTimeout(() => (S.trips.some((t) => t.id === invite.tripId) ? joinTripSheet(invite.tripId) : tries && ask(tries - 1)), 900);
-    ask(10);
+    // The trip can take a moment to arrive after joining. So can a new account's
+    // starter Library, which their list is made from.
+    const ready = () => S.trips.some((t) => t.id === invite.tripId) && S.settings && S.loaded.items && (S.items.length || !cameForTrip);
+    const ask = (tries) => setTimeout(() => (ready() ? joinTripSheet(invite.tripId) : tries && ask(tries - 1)), 900);
+    ask(20);
   } catch (ex) { toast(friendlyError(ex)); }
 }
 
@@ -1019,7 +1028,7 @@ async function findSettings(onFound, tries = 0) {
     // Only a brand-new crew has no settings yet: load the starter Library
     // (if it's empty) and ask who travels with them.
     st().get('items').then((have) => { if (!have.length) st().addMany('items', STARTER_ITEMS); }).catch(() => {});
-    S.welcome = true;
+    S.welcome = !cameForTrip;
   } catch (e) {
     // Keep trying while the loading screen is up. Say so once if it's more than no signal.
     if (!tries && e.message !== 'offline' && !over()) toast(friendlyError(e));
@@ -1099,7 +1108,7 @@ function stopData() {
   unsubs = [];
   clearInbox();
   syncTrip(null);
-  settingsCreated = false; deleting = false; beachSplit = false; leaving = false; S.devices = null;
+  settingsCreated = false; cameForTrip = false; deleting = false; beachSplit = false; leaving = false; S.devices = null;
   Object.assign(S, { welcome: false, profile: undefined, household: null, settings: null, items: [], templates: [], trips: [], loaded: { items: false, trips: false, templates: false } });
 }
 
@@ -1107,6 +1116,7 @@ async function boot() {
   watchErrors();
   ctx.familyInvite = familyInvite;
   ctx.feedbackButton = feedbackButton;
+  ctx.createAccount = () => endTrial();
   document.documentElement.style.setProperty('--topo', TOPO);
   render();
   try {
@@ -1119,7 +1129,11 @@ async function boot() {
   st().onAuth((u) => {
     stopData();
     S.user = u;
-    if (u) resolveProfile();
+    if (u) {
+      loginEmail = '';
+      if (st().mode === 'firebase' && !st().trial) { pref.set(K.hadAccount, '1'); loginMode = 'signin'; }
+      resolveProfile();
+    }
     render();
   });
   if ('serviceWorker' in navigator && location.protocol === 'https:') {

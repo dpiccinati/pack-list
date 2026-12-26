@@ -28,7 +28,7 @@ export function tripMenu(trip) {
   }
   menuSheet(trip.name, [
     ['Edit trip details', () => editTripSheet(trip), false, 'edit'],
-    [isJustMe(trip) ? 'Invite people' : 'Share with another crew', () => shareTripSheet(trip), false, 'people'],
+    ['Invite people', () => shareTripSheet(trip), false, 'people'],
     unlinked(trip) ? ['Which traveler are you?', () => joinTripSheet(trip.id), false, 'star'] : null,
     ['Game', () => gameSheet(trip), false, 'star'],
     ['Save as template', () => templateMenu(trip), false, 'layers'],
@@ -136,10 +136,10 @@ export function shareTripSheet(trip) {
       status.textContent = solo ? 'Only the person who opens this link joins. Their crew doesn’t see the trip.' : 'Anyone with this link can join the trip with their crew.';
     } catch (ex) { status.textContent = friendlyError(ex); }
   };
-  openSheet(solo ? 'Invite people' : 'Share trip', [
+  openSheet('Invite people', [
     h('p', { text: solo
       ? 'This is a “Just me” trip. Invite anyone, from your crew or not: only the people who open the link join, and they see the full trip (checklist, plan, bookings, notes and files) and can edit it. Everyone else’s Library and other trips stay private.'
-      : 'Invite another crew to this trip. Their whole crew sees the full trip (checklist, plan, bookings, notes and files) and can edit it. Their Library and other trips stay private, and so do yours.' }),
+      : 'Invite friends to this trip. Whoever opens the link joins, along with anyone in their crew. They see the full trip (checklist, plan, bookings, notes and files) and can edit it. Their Library and other trips stay private, and so do yours.' }),
     families.length ? field(solo ? 'On this trip' : 'Crews on this trip', h('div', { class: 'people' }, families.map(([hid, name]) => h('div', { class: 'person' },
       h('span', { class: 'avatar sm', text: name.slice(0, 2).toUpperCase() }),
       h('span', { class: 'person-name', text: name + (hid === trip.owner ? ' (organizer)' : '') + (hid === st().hid || hid === st().me ? ' · you' : '') }))))) : null,

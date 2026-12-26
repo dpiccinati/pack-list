@@ -46,7 +46,9 @@ const clearSheets = (p) => p.evaluate(() => document.querySelectorAll('.sheet-ba
   await o.click('.sheet button:text-is("Send invite")'); const link = await shared(o);
   // The organizer doesn't want any Shared items.
   await o.evaluate(async (id) => { const F = await import('./vendor/firebase.js'); const s = await F.getDocs(F.collection(F.getFirestore(), `trips/${id}/entries`)); const w = F.writeBatch(F.getFirestore()); s.forEach((d) => { if (d.data().person === 'Shared') w.delete(d.ref); }); await w.commit(); }, id);
-  const join = async (name) => { const p = await user(b, name, link); await skip(p); await p.waitForSelector('.sheet h2:has-text("Welcome to")'); await p.waitForTimeout(400); return p; };
+
+  // New people with a trip invite go straight to the trip: "Who travels with you?" would block this.
+  const join = async (name) => { const p = await user(b, name, link); await p.waitForSelector('.sheet h2:has-text("Welcome to")'); await p.waitForTimeout(400); return p; };
   const pickName = async (p, n) => { await p.click(`.sheet .chip:text-is("${n}")`); await p.click('.sheet button:text-is("Join the list")'); await p.waitForTimeout(900); };
   const trip = () => o.evaluate(async (id) => { const { S } = await import('./ui.js'); const t = S.trips.find((x) => x.id === id); return [[...t.travelers].sort(), Object.values(t.iam).sort()]; }, id);
   const [x, y] = await Promise.all([join('Xena'), join('Yuri')]);

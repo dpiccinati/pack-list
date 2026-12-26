@@ -83,7 +83,7 @@ The app has a built-in guide for this too: Settings → **How to install on a ph
 - **Invite to crew:** Settings → your crew card → **Invite to crew**. The
   person opens the link, creates an account and joins your crew. A crew shares
   one Library, templates, travelers and trips.
-- **Share one trip with another crew:** open the trip → people icon →
+- **Invite friends or another crew to one trip:** open the trip → people icon →
   **Send invite link**. When they join, they choose which of their travelers are
   coming, and those travelers' items come from *their* Library. Both crews see
   and edit the whole trip; nothing else is shared.

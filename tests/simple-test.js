@@ -40,7 +40,7 @@ const K = 'travel-checklist-data-v1';
   ok(await clear('th-day'), 'the sun is clear of the buttons');
   eq(await p.locator('.th-top [aria-label="Send feedback"]').count(), 1, 'the feedback button is still in the trip header');
   await p.emulateMedia({ colorScheme: 'dark' }); ok(await clear('th-night'), 'and the moon'); await p.screenshot({ path: SS + '2-night.png' }); await p.emulateMedia({ colorScheme: 'light' });
-  eq(await menu(), ['Edit trip details', 'Share with another crew', 'Game', 'Save as template', 'Add to calendar', 'Print or send the list', 'Pack for home', 'Delete trip'], 'the menu, on a trip without dates');
+  eq(await menu(), ['Edit trip details', 'Invite people', 'Game', 'Save as template', 'Add to calendar', 'Print or send the list', 'Pack for home', 'Delete trip'], 'the menu, on a trip without dates');
   await closeSheet();
   await p.click('.trip-tab:has-text("Pack")'); await p.waitForTimeout(600);
   eq([await p.locator('.chip-row[aria-label="Person"]').count(), await p.locator('.item .meta').evaluateAll((els) => els.filter((e) => /^(Shared|Me)\b/.test(e.textContent)).length)], [0, 0], 'solo: no person buttons or Shared labels');
