@@ -120,7 +120,8 @@ development team's in `isDev()` (his own only, for now) and clicks Publish. Publ
   exist and Firebase won't correct it, even after a reload. `findSettings()` (app.js) asks the server with a
   different query, and creates settings only when a
   write (`existsLive`) fails with not-found: an empty read isn't proof. Don't go back to trusting an empty
-  `watchDoc`: people got stuck on "Loading your lists…".
+  `watchDoc`: the app then stays on "Loading your lists…". Only ever seen on a test emulator that had been
+  running for hours (never on a fresh one, or reported by a person), so this is a safety net.
 - Live data can redraw a screen while someone is typing. A text field on a screen (not in a sheet) must
   come from `keptInput`/`kept` in ui.js, with a key that starts with the view's key.
 - Two kinds of invite: a **trip** invite shows one trip; a **crew** invite switches the person to this

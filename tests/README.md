@@ -71,6 +71,8 @@ These use fake accounts on a local emulator; they never touch the real database.
    ```
    `prepare-rules.js` copies `../../firestore.rules` and swaps the placeholder
    emails for the test accounts.
+   Restart it if account tests start failing for no clear reason: after a few hours of heavy use
+   it stops passing on some live updates (`device`, `signup` and `crew` failed that way).
 2. `node run-all.js --emulator` loads this folder's `firestore.rules` into the emulator,
    so it doesn't matter which folder started it, and reseeds the data before each
    account test. To run a file by hand (`tour.js`, for example), start the app server
