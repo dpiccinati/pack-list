@@ -11,10 +11,11 @@ const CFG = 'export const firebaseConfig = { apiKey: "fake-key", authDomain: "de
 const errs = [];
 (async () => {
   const b = await chromium.launch();
-  const open = async () => {
+  const open = async (before) => {
     const p = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); p.setDefaultTimeout(20000);
     p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => d.accept());
     await p.route('**/firebase-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: CFG }));
+    if (before) await before(p);
     await p.goto(U); await p.waitForSelector('form.login');
     return p;
   };
@@ -36,5 +37,18 @@ const errs = [];
   await q.fill('.add-person > input', 'Robin'); await q.click('.add-person-row button:has-text("Add")'); await q.waitForTimeout(2500);
   eq(await pages[0].evaluate(async () => (await import('./ui.js')).S.settings.people.map((x) => x.name)), ['Pat', 'Robin'], 'a person added on another phone shows up');
   eq(await pages[0].evaluate(async () => (await import('./ui.js')).S.items.length > 100), true, 'with the starter Library');
+  // The worst case: this device is sure there are no settings, and its first look at the server
+  // comes back empty too. The real ones must survive.
+  const r = await open(async (p) => p.route('**/store.js', (x) => {
+    let j = require('fs').readFileSync(require('path').join(__dirname, '..', 'store.js'), 'utf8');
+    j = j.replace('async getLive(p) {', "async getLive(p) { if (p === 'meta' && !window.__looked) { window.__looked = 1; return []; }");
+    j = j.replace('watchDoc(p, cb) {\n      return', "watchDoc(p, cb) {\n      if (p === 'meta/settings') { setTimeout(() => cb(null, { fromCache: true })); return () => {}; }\n      return").replace('watchDoc(p, cb) {\r\n      return', "watchDoc(p, cb) {\n      if (p === 'meta/settings') { setTimeout(() => cb(null, { fromCache: true })); return () => {}; }\n      return");
+    if (!j.includes('__looked = 1') || !j.includes('fromCache: true })); return')) throw new Error('store.js changed: update this patch');
+    return x.fulfill({ contentType: 'text/javascript', body: j });
+  }));
+  await r.fill('input[type=email]', 'pat0@signup.test'); await r.fill('input[type=password]', 'secret123'); await r.click('form button[type=submit]');
+  await r.waitForTimeout(5000);
+  const ppl = (p) => p.evaluate(async () => (await import('./ui.js')).S.settings.people.map((x) => x.name));
+  eq([await r.evaluate(() => window.__looked), await ppl(r), await ppl(q)], [1, ['Pat', 'Robin'], ['Pat', 'Robin']], 'real settings are never replaced by starter ones');
   await b.close(); done(errs);
 })().catch((e) => { console.log('FAIL crashed: ' + e.message.split('\n').slice(0, 3).join(' ')); process.exit(1); });

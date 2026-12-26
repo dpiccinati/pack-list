@@ -994,23 +994,34 @@ function mergeBackup(data) {
 /* ================= boot ================= */
 // The device can hold a saved copy saying this crew has no settings when it does (the
 // listener started before they were made and missed it). Firebase then keeps trusting that
-// copy, so ask the server with a different query before waiting on it, or making new ones.
-async function findSettings(onFound) {
+// copy, so ask the server with a different query. New settings are only made when the server
+// itself says there are none: anything less could replace a crew's real ones.
+async function findSettings(onFound, tries = 0) {
   const session = unsubs;
-  if (settingsCreated || deleting) return;
+  const over = () => session !== unsubs || settingsCreated || deleting || S.settings;
+  if (over()) return;
   try {
-    const found = st().mode === 'firebase' && (await st().getLive('meta')).find((x) => x.id === 'settings');
-    if (session !== unsubs || settingsCreated || deleting) return;
-    if (found) { onFound(found); return; }
+    if (st().mode === 'firebase') {
+      const look = async () => (await st().getLive('meta')).find((x) => x.id === 'settings');
+      let found = await look();
+      if (over()) return;
+      if (!found && await st().existsLive('meta/settings')) {
+        found = await look();
+        if (!found) throw new Error('offline'); // there, but not readable yet: try again
+      }
+      if (over()) return;
+      if (found) { onFound(found); return; }
+    }
     settingsCreated = true;
     st().set('meta/settings', { ...STARTER_SETTINGS, people: [{ name: S.user.name, kind: 'adult' }] });
     // Only a brand-new crew has no settings yet: load the starter Library
     // (if it's empty) and ask who travels with them.
     st().get('items').then((have) => { if (!have.length) st().addMany('items', STARTER_ITEMS); }).catch(() => {});
     S.welcome = true;
-  } catch {
-    // No signal: keep trying while the loading screen is up.
-    setTimeout(() => { if (session === unsubs && !S.settings) findSettings(onFound); }, 4000);
+  } catch (e) {
+    // Keep trying while the loading screen is up. Say so once if it's more than no signal.
+    if (!tries && e.message !== 'offline' && !over()) toast(friendlyError(e));
+    setTimeout(() => { if (!over()) findSettings(onFound, tries + 1); }, 4000);
   }
 }
 
