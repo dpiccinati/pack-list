@@ -22,6 +22,12 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails.p
   if (await p.locator('button:has-text("Skip for now")').count()) { await p.click('button:has-text("Skip for now")'); await p.waitForTimeout(800); }
   await p.evaluate(() => document.querySelectorAll('.sheet-backdrop').forEach((x) => x.remove()));
   ok(await p.locator('.banner.trial').count() === 1, 'trial banner on Trips');
+  // An iPhone's Home Screen app starts empty, so the trial asks for an account before suggesting it.
+  ok(await p.locator('.install-card:has-text("Get the app")').count() === 0, 'no "Get the app" card in an iPhone trial');
+  await p.goto(URL0 + '#/settings'); await p.click('button:has-text("How to install on a phone")'); await p.waitForTimeout(400);
+  ok(await p.locator('.sheet .install-warn button:has-text("Create account")').count() === 1, 'the install steps say to create an account first');
+  await p.screenshot({ path: SS + '1b-install.png' });
+  await p.locator('.sheet [aria-label=Close]').last().click(); await p.goto(URL0 + '#/trips'); await p.waitForTimeout(500);
   await p.click('header button:has-text("New trip")'); await p.waitForTimeout(500);
   await p.fill('.sheet input >> nth=0', 'Trial trip');
   await p.click('.sheet .chip:text-is("Ski")');

@@ -19,7 +19,7 @@ async function open(b, device, label) {
 }
 async function login(p, signup) {
   await p.goto(U); await p.waitForSelector('form.login', { timeout: 15000 });
-  if (signup) { await p.click('.segmented button:text-is("Create account")'); await p.fill('input[autocomplete=given-name]', 'David'); }
+  if (signup) { await p.click('.segmented button:text-is("Create account")'); await p.fill('input[autocomplete=given-name]', 'David'); } else { await p.click('.segmented button:text-is("Sign in")'); await p.waitForSelector('.login .on:text-is("Sign in")'); }
   await p.fill('input[type=email]', 'david@test.com'); await p.fill('input[type=password]', 'secret123');
   await p.click('form button[type=submit]'); await p.waitForSelector('.trip-card', { timeout: 20000 });
   await p.waitForTimeout(1500);
@@ -53,7 +53,7 @@ const texts = async (p, sel) => (await p.locator(sel).allTextContents()).map((s)
 
   // Max checks something off on JMT: it counts for Max.
   await pad.click('.trip-card:has-text("JMT")'); await pad.waitForTimeout(800);
-  eq(await pad.locator('[aria-label="Share trip"]').count(), 0, 'no Share on a kid’s device');
+  eq(await pad.locator('[aria-label="Invite people"]').count(), 0, 'no Share on a kid’s device');
   await pad.click('[aria-label="Trip options"]'); await pad.waitForTimeout(300);
   const menu = (await pad.locator('.sheet').last().innerText()).split('\n').map((s) => s.trim()).filter(Boolean);
   ok(menu.includes('Game') && menu.includes('Add to calendar') && !menu.some((m) => /Delete|Edit trip|Leave/.test(m)), 'kid trip menu: ' + menu.join(', '));

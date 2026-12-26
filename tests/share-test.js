@@ -60,7 +60,7 @@ const texts = async (p, sel) => (await p.locator(sel).allTextContents()).map((s)
   await k.fill('.add-person > input', 'Jen'); await k.click('.add-person-row button:has-text("Add")'); await k.waitForTimeout(500);
 
   // 4. David shares JMT
-  await d.click('[aria-label="Share trip"]'); await d.waitForTimeout(400);
+  await d.click('[aria-label="Invite people"]'); await d.waitForTimeout(400);
   await d.click('text=Send invite link'); await d.waitForFunction(() => window.__shared, null, { timeout: 10000 });
   const tripLink = await d.evaluate(() => window.__shared);
   ok(/#\/join\/\w+$/.test(tripLink), 'trip invite link');

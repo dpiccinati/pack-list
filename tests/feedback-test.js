@@ -98,8 +98,8 @@ const probe = (p) => p.evaluate(async () => {
   }
   await go(david, trip + '/pack');
   await david.screenshot({ path: SS + '3-trip.png' });
-  await david.click(BTN); await david.fill('.sheet textarea', 'Bags are great'); await sendBtn(david).click();
-  const fromTrip = await until(async () => (await saved()).find((f) => f.t === 'Bags are great'));
+  await david.click(BTN); await david.fill('.sheet textarea', 'Bags are great'); await david.fill('.sheet input', 'Dee'); await sendBtn(david).click();
+  const fromTrip = await until(async () => (await saved()).find((f) => f.t === 'Bags are great\n\nFrom: Dee'));
   eq(fromTrip?.p, 'Trip: Pack', 'the screen is sent without the trip’s id');
 
   // ---- who can read it ----
@@ -127,7 +127,7 @@ const probe = (p) => p.evaluate(async () => {
   ok(await until(async () => (await saved()).filter((f) => ['todo', 'no'].includes(f.st)).length === 2), 'both choices are saved');
   await david.reload(); await david.waitForSelector('.fb-msg', { timeout: 15000 });
   eq(await inList(), ['From an older version'], 'New keeps only what’s unsorted, also after a reload');
-  await chip('To work on'); await david.waitForTimeout(200); eq(await inList(), ['Bags are great'], 'To work on');
+  await chip('To work on'); await david.waitForTimeout(200); eq(await inList(), ['Bags are great\n\nFrom: Dee'], 'To work on');
   await chip('Disregarded'); await david.waitForTimeout(200); eq(await inList(), ['Sign-in is confusing'], 'Disregarded');
   await david.click('.fb-msg button:text-is("Mark done")'); await david.click('#toast button:has-text("Undo")'); await david.waitForTimeout(300);
   eq(await inList(), ['Sign-in is confusing'], 'Undo puts it back');
@@ -144,6 +144,7 @@ const probe = (p) => p.evaluate(async () => {
     await shared.waitForTimeout(1000);
     await shared.evaluate(() => document.querySelectorAll('.sheet-backdrop').forEach((x) => x.remove()));
   };
+  await shared.click('.segmented button:text-is("Sign in")'); await shared.waitForSelector('.login .on:text-is("Sign in")');
   await signIn('david@test.com');
   await go(shared, '#/settings/feedback'); await shared.waitForSelector('.fb-msg');
   await go(shared, '#/settings'); await shared.click('button:has-text("Sign out")'); await shared.waitForSelector('form.login');

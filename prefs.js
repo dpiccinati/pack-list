@@ -5,7 +5,8 @@ export const K = {
   name: 'travel-checklist-name', // name used in demo mode
   trial: 'pack-list-try', // "Try it first" is on
   trialCarry: 'pack-list-trial-carry', // offer to bring the trial into the new account
-  signup: 'pack-list-signup', // open the login screen on "Create account"
+  signup: 'pack-list-signup', // leaving the trial: open the login screen on Create account (1) or Sign in (0)
+  hadAccount: 'pack-list-had-account', // someone has signed in here, so the login screen opens on Sign in
   invite: 'pendingInvite', // invite code waiting for sign-in
   game: 'pack-list-game-v1', // game settings
   guideSeen: 'pack-list-guide-dismissed',

@@ -1,6 +1,6 @@
 // "Add to Home Screen" help. Links (invites) open in the browser, so new
 // people need steps for installing the app on iPhone and Android.
-import { h, openSheet, segmented, btn, render } from './ui.js';
+import { ctx, h, openSheet, segmented, btn, render } from './ui.js';
 import { icon } from './icons.js';
 import { K, pref } from './prefs.js';
 
@@ -21,8 +21,15 @@ addEventListener('appinstalled', () => { deferred = null; });
 const step = (n, ...kids) => h('li', { class: 'install-step' }, h('span', { class: 'step-num', text: String(n) }), h('span', {}, ...kids));
 const b = (t) => h('b', { text: t });
 
+// An iPhone's Home Screen app can't see what was made in Safari, so lists from
+// "Try it first" would seem to vanish. They need an account to come along.
+const trialOnIOS = () => isIOS() && !!ctx.store?.trial;
+
 function iosSteps() {
   return [
+    ctx.store?.trial ? h('div', { class: 'install-warn' },
+      h('p', { text: 'Create a free account first. The Home Screen app starts empty, and only an account brings your lists along.' }),
+      btn('Create account', () => ctx.createAccount(), 'primary small')) : null,
     inAppBrowser() || !/Safari/.test(ua) || /CriOS|FxiOS|EdgiOS/.test(ua)
       ? h('p', { class: 'install-warn', text: 'First open this page in Safari: tap the ••• or share button and choose “Open in Safari” (or copy the link into Safari).' }) : null,
     h('ol', { class: 'install-steps' },
@@ -64,7 +71,7 @@ export function afterJoinInstall() {
 // Card for the Trips screen when someone is using a phone's browser.
 const DISMISS = K.installSeen;
 export function installCard() {
-  if (isStandalone() || !isPhone() || pref.get(DISMISS)) return null;
+  if (isStandalone() || !isPhone() || pref.get(DISMISS) || trialOnIOS()) return null;
   return h('section', { class: 'card install-card' },
     h('div', { class: 'install-card-row' },
       h('span', { class: 'cat-ic lg', style: '--c:var(--moss)' }, icon('phone')),

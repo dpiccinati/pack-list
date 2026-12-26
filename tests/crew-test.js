@@ -81,7 +81,7 @@ const crewCount = (p) => p.locator('.pack-strip-text').innerText();
   ok(await f.evaluate(async (s) => { const F = await import('./vendor/firebase.js'); try { await F.getDoc(F.doc(F.getFirestore(), 'trips/' + s)); return false; } catch (e) { return e.code === 'permission-denied'; } }, secret), 'and can’t open the organizer’s other trips');
 
   // Someone who isn't listed, with the same name as someone who is.
-  const d2 = await user(b, 'Dev', tripLink); await skip(d2);
+  const d2 = await user(b, 'Dev', tripLink);
   await d2.waitForSelector('text=Which traveler are you?');
   ok(!(await d2.locator('.sheet .chip').allTextContents()).includes('Priya'), 'a name someone took isn’t offered');
   await d2.click('.sheet .chip:text-is("I’m not listed")'); await d2.click('.sheet button:text-is("Join the list")');

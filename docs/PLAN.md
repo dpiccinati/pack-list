@@ -726,3 +726,16 @@ David approved this pruning after the user review (the feedback button stays on 
 - **Fixed:** the crew invite from Settings started with "[object PointerEvent]".
 - In a browser without a share sheet (some computers), the message is copied along with the link.
 - Test: `tests/beta-test.js` (emulator).
+
+## 29. Smoother first run: BUILT 2026-12-26 (v13x)
+
+Five fixes from the usability look before the beta, which David asked for:
+
+- **New people start on Create account.** Phones that have had an account, and the Home Screen
+  app, start on Sign in.
+- **iPhone trials:** no "Get the app" card, and the install steps ask for an account first,
+  because the Home Screen app can't see lists made in Safari.
+- **Friends with a trip invite go straight to the trip**, without "Who travels with you?".
+- **"Invite people"** is the name everywhere for inviting someone to a trip.
+- **Feedback has an optional name.** It's added to the end of the message, so no rules change.
+- Tests: `signup-test.js`, `trial-test.js`, `join-test.js`, `feedback-test.js` (emulator).

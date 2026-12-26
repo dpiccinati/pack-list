@@ -1,7 +1,7 @@
 // "Enjoying PackTogether?" (asked once, at a happy moment) and the feedback form.
 // When the app ships natively, the "Love it" branch is where the store's own
 // review prompt goes.
-import { S, h, toast, btn, iconBtn, field, textArea, openSheet, kidDevice, uid } from './ui.js';
+import { S, h, toast, btn, iconBtn, field, textArea, textInput, openSheet, kidDevice, uid } from './ui.js';
 import { icon } from './icons.js';
 import { track, sendFeedback } from './telemetry.js';
 import { K, pref } from './prefs.js';
@@ -51,13 +51,16 @@ export function screenName() {
 
 export function feedbackSheet(title = 'Send feedback') {
   const screen = screenName();
-  const text = textArea('', 'What’s confusing, missing or broken? Leave your name if you’d like a reply.', 5);
-  text.maxLength = 2000;
+  const text = textArea('', 'What’s confusing, missing or broken?', 5);
+  text.maxLength = 1900; // the rules allow 2000, and the name goes in the same text
+  const name = textInput('', 'If you’d like a reply');
+  name.maxLength = 60;
   const err = h('p', { class: 'error', role: 'alert' });
   let id, idFor; // one id per wording, so trying again can't send it twice
   const send = async () => {
-    const t = text.value.trim();
-    if (!t) { text.focus(); return; }
+    if (!text.value.trim()) { text.focus(); return; }
+    const from = name.value.trim();
+    const t = text.value.trim() + (from ? `\n\nFrom: ${from}` : '');
     if (t !== idFor) { id = uid(); idFor = t; }
     err.textContent = '';
     sendBtn.disabled = true; sendBtn.textContent = 'Sending…';
@@ -73,7 +76,8 @@ export function feedbackSheet(title = 'Send feedback') {
   };
   const sendBtn = btn('Send', send, 'primary');
   const close = openSheet(title, [
-    field('Your feedback', text, 'Sent without your name or email. We also get the screen you’re on, your type of device and the app version. Your lists aren’t included.'),
+    field('Your feedback', text),
+    field('Your name (optional)', name, 'We only know who wrote this if you add your name. We also get the screen you’re on, your type of device and the app version. Your lists aren’t included.'),
     err,
   ], [btn('Cancel', () => close()), sendBtn]);
   setTimeout(() => text.focus(), 250);

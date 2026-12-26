@@ -125,6 +125,9 @@ development team's in `isDev()` (his own only, for now) and clicks Publish. Publ
   running for hours (never on a fresh one, or reported by a person), so this is a safety net.
 - Live data can redraw a screen while someone is typing. A text field on a screen (not in a sheet) must
   come from `keptInput`/`kept` in ui.js, with a key that starts with the view's key.
+- The sign-in screen opens on Create account for new people, and on Sign in once someone has signed in
+  there (`hadAccount`) or in the Home Screen app. Someone new who opens a trip invite skips "Who travels
+  with you?" (`cameForTrip`) and waits for the starter Library before picking who they are.
 - Two kinds of invite: a **trip** invite shows one trip; a **crew** invite switches the person to this
   crew's Library and all its trips. The prompt after New trip sends a trip invite. Joining a crew keeps
   the person's own crew (id = their uid), and Settings → Leave crew goes back to it.
