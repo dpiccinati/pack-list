@@ -8,7 +8,7 @@ const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-const DEMO = ['addr', 'theme', 'group-edit', 'caticon', 'features', 'fix-test-b', 'gnome', 'guide', 'install', 'pack', 'tuck', 'wx', 'family', 'kid', 'backup', 'sweep', 'review', 'fourth', 'route', 'todo-for', 'template', 'daily'];
+const DEMO = ['addr', 'theme', 'group-edit', 'caticon', 'features', 'fix-test-b', 'gnome', 'guide', 'install', 'pack', 'tuck', 'wx', 'family', 'kid', 'backup', 'sweep', 'review', 'fourth', 'route', 'todo-for', 'template', 'lists', 'daily'];
 const EMU = ['device', 'race', 'share', 'crew', 'justme', 'delete', 'trial', 'beta', 'feedback'];
 const args = process.argv.slice(2);
 const withEmu = args.includes('--emulator');

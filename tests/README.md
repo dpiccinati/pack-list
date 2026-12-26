@@ -56,6 +56,7 @@ node serve.js .. 8125 demo
 | `backup-test.js` | Backup export (download and share sheet) |
 | `caticon-test.js` | Category icon picker |
 | `sweep-test.js` | Before You Leave to-dos (weeks before / day you leave), last sweep, early nudge |
+| `lists-test.js` | Day Hike, Theme Park, Beach Day, Flying and Cabin lists; Load starter lists for an older crew |
 | `review-test.js` | Post-trip review, then "Enjoying PackTogether?" |
 | `store-shots.js` | Not a test: makes the App Store screenshots in `docs/store/` |
 
