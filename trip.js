@@ -318,7 +318,7 @@ function overviewTab(trip) {
   // The day before and the day of departure (not every day of the trip).
   const until = trip.startDate ? daysBetween(todayStr(), trip.startDate) : -1;
   const leaving = until === 0 || until === 1;
-  return { top: () => [reviewCard(trip), leaving ? sweepCard(trip) : null, homeDay(trip) ? homeCard(trip) : null, gnomeCard(trip), placesCard(trip), weatherCard(trip), packingCard(trip), todoCard(trip), upNextCard(trip), pinnedNotesCard(trip)] };
+  return { top: () => [kidDevice() ? null : reviewCard(trip), leaving ? sweepCard(trip) : null, homeDay(trip) && !kidDevice() ? homeCard(trip) : null, gnomeCard(trip), placesCard(trip), weatherCard(trip), packingCard(trip), todoCard(trip), upNextCard(trip), pinnedNotesCard(trip)] };
 }
 
 /* ---------- going home ---------- */
@@ -467,6 +467,7 @@ function sweepSheet(trip) {
 
 function weatherCard(trip) {
   if (!trip.place) {
+    if (kidDevice()) return null;
     return h('section', { class: 'card' }, cardHead('sun', 'Weather'),
       h('p', { class: 'muted', text: trip.destination ? 'Pick the exact place to see the forecast.' : 'Add a destination to see the forecast.' }),
       btn(trip.destination ? 'Set weather location' : 'Add where you’re going', () => editTripSheet(trip), 'small', 'pin'));

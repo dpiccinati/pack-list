@@ -1,7 +1,7 @@
 // Trip-level sheets: the trip menu, sharing and joining, New trip and Edit trip,
 // syncing with the Library and saving templates.
 import {
-  S, ctx, render, emptyTrip, h, lc, toast, sameFirstName, myCrewName, kidDevice, friendlyError, copyText, people, kindOf, KINDS, kindInput, isPet, humans, catIndex, personIndex, myName, initials,
+  S, ctx, render, emptyTrip, h, lc, toast, sameFirstName, myCrewName, unlinked, kidDevice, friendlyError, copyText, people, kindOf, KINDS, kindInput, isPet, humans, catIndex, personIndex, myName, initials,
   btn, iconBtn, field, selectEl, textInput, textArea, chipRow, filterChips, chipPicker, segmented, openSheet, menuSheet, ring, shareLink, inviteUrl,
   todayStr, addDays, daysBetween, fmtDay, fmtRange, fmtTime, fmtWhen, countdown, uid, bar, fab,
   TODO_CAT, isTodo, todoWhen, WHEN_OPTS, packCategories,
@@ -29,6 +29,7 @@ export function tripMenu(trip) {
   menuSheet(trip.name, [
     ['Edit trip details', () => editTripSheet(trip), false, 'edit'],
     [isJustMe(trip) ? 'Invite people' : 'Share with another crew', () => shareTripSheet(trip), false, 'people'],
+    unlinked(trip) ? ['Which traveler are you?', () => joinTripSheet(trip.id), false, 'star'] : null,
     ['Manage bags', () => bagsSheet(trip), false, 'bag'],
     ['Game', () => gameSheet(trip), false, 'star'],
     ['Refresh list from Library', () => syncListWithTrip(trip), false, 'books'],
@@ -147,8 +148,8 @@ export function joinTripSheet(tripId) {
   const trip = S.trips.find((t) => t.id === tripId);
   if (!trip) return;
   const me = myCrewName();
-  const taken = Object.entries(trip.iam || {}).filter(([k]) => k !== st().me).map(([, n]) => n);
-  const open = humans(trip.travelers || []).filter((n) => !taken.includes(n));
+  const takenOn = (t) => Object.entries(t.iam || {}).filter(([k]) => k !== st().me).map(([, n]) => n);
+  const open = humans(trip.travelers || []).filter((n) => !takenOn(trip).includes(n));
   const others = myPeople().filter((n) => n !== me);
   const which = open.length ? choiceChips([...open.map((n) => [n, n]), ['', 'I’m not listed']], sameFirstName(open, me) ?? null) : null;
   const who = chipPicker(others, []);
@@ -157,15 +158,18 @@ export function joinTripSheet(tripId) {
     if (mine == null) { toast('Pick your name, or “I’m not listed”.'); return; }
     // Without the trip's list we can't tell who already has items.
     if (S.t.id !== tripId || !S.t.loaded.entries) { toast('Still loading the trip’s list. Try again in a second.'); return; }
-    const listed = trip.travelers || [];
+    // Others may have joined while this was open.
+    const now = S.trips.find((t) => t.id === tripId) || trip;
+    if (mine && takenOn(now).includes(mine)) { toast(`Someone else just joined as ${mine}. Pick again.`); close(); joinTripSheet(tripId); return; }
+    const listed = now.travelers || [];
     // Not listed, but someone else on the trip has your name: "Sam (2)".
     if (!mine) { mine = me; for (let i = 2; listed.includes(mine); i++) mine = `${me} (${i})`; }
     const chosen = who.getValue();
     const has = (p) => S.t.entries.some((e) => e.person === p);
     const need = [me, ...chosen].filter((p) => !has(p === me ? mine : p));
-    st().update(`trips/${trip.id}`, { travelers: [...new Set([...listed, mine, ...chosen])], [`iam.${st().me}`]: mine });
+    st().addTravelers(trip.id, [mine, ...chosen], mine);
     const add = scaleForTrip(entriesFromLibrary(trip.tripTypes || [], need)
-      .filter((e) => e.person !== 'Shared' || !S.t.entries.some((x) => lc(x.name) === lc(e.name) && x.person === 'Shared'))
+      .filter((e) => e.person !== 'Shared') // the organizer decides what's shared
       .map((e) => (e.person === me ? { ...e, person: mine } : e)), trip);
     if (add.length) st().addMany(`trips/${trip.id}/entries`, add);
     savePetItems(chosen);
@@ -275,6 +279,8 @@ function whereField(trip = {}) {
 }
 
 export function editTripSheet(trip) {
+  // Taking a traveler off deletes their items, so every way in stops here on a kid's device.
+  if (kidDevice()) { toast('Ask a grown-up to change the trip.'); return; }
   const name = textInput(trip.name);
   const dest = whereField(trip);
   const addressLabel = textInput(trip.addressLabel || '', 'e.g. Cabin, Trailhead');
