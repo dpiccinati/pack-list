@@ -455,7 +455,7 @@ export function familyInvite(message) {
 async function leaveCrew() {
   const name = S.household?.name || 'this crew';
   if (!navigator.onLine) { toast('You need a connection to leave a crew.'); return; }
-  if (!confirm(`Leave “${name}”? You go back to your own Library and trips. “${name}” keeps its trips, and you won’t see them anymore.`)) return;
+  if (!confirm(`Leave “${name}”? You go back to your own Library and trips. “${name}” keeps its trips, and you won’t see them anymore. Your other devices will need to sign in again.`)) return;
   // Stop listening first: this device leaving the crew's list would look like someone removed it.
   const names = [S.user.name, myCrewName()];
   stopData();
