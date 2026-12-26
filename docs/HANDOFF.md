@@ -48,7 +48,7 @@ Vanilla JavaScript ES modules, no build step. Edit a file, reload the page.
 | `guide.js`, `install.js` | "How to use" guide; Add to Home Screen help |
 | `icons.js`, `categories.js` | SVG icons, category icon picker |
 | `weather.js` | Open-Meteo forecast and geocoding (no key) |
-| `starter-data.js` | Starter Library (126 items) and default categories / trip types |
+| `starter-data.js` | Starter Library (173 items, 11 trip types) and default categories / trip types |
 | `firestore.rules` | Security rules (template; published by hand in the Firebase console) |
 | `sw.js` | Service worker: caches the files in `SHELL` for offline use |
 

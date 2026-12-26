@@ -660,3 +660,17 @@ shared, or one name chosen on purpose), like Library items.
 
 The page introducing PackTogether is online at `/about.html`, with wording David
 approved. Nothing in the app links to it yet.
+
+## 25. Five more starter lists: DONE 2026-12-25 (v13s)
+
+David picked these from eight ideas (left out: Tournament Day, Cruise, Visiting Family).
+
+- **Day Hike, Theme Park, Beach Day:** one day out, so nothing for staying overnight.
+- **Flying:** only what a flight adds, to pick along with another type (Beach + Flying).
+- **Cabin:** a full list for a cabin or any vacation rental, with kitchen supplies.
+- General Travel's icon is now a suitcase; Flying has the plane.
+- **Crews that already have a Library** get them from Settings → Advanced → **Load starter
+  lists**. It now also puts the new types on items the crew already has (Water bottle
+  gets Day Hike). Types on the crew's
+  list aren't touched; a type it had removed comes back with its items.
+- Code: `starter-data.js`, `loadStarter()` in `app.js`. Test: `tests/lists-test.js`.
