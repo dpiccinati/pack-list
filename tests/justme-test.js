@@ -56,7 +56,7 @@ const probe = (p, path) => p.evaluate(async (path) => {
   eq([await tripNames(d), await probe(d, 'trips/' + tid), await probe(d, `trips/${tid}/entries/x`)], [['JMT'], 'permission-denied', 'permission-denied'], 'crew-mate can’t see a Just me trip');
   // Regan invites Kyle (another family) and David
   await r.goto(URL0 + '#/trip/' + tid); await r.waitForTimeout(1000);
-  await r.click('[aria-label="Share trip"]'); await r.waitForTimeout(400);
+  await r.click('[aria-label="Invite people"]'); await r.waitForTimeout(400);
   eq(await r.locator('.sheet h2').last().textContent(), 'Invite people', 'Just me share sheet');
   await r.click('text=Send invite link'); await r.waitForFunction(() => window.__shared, null, { timeout: 10000 });
   const link = await r.evaluate(() => window.__shared);

@@ -78,7 +78,7 @@ const uidOf = (p) => p.evaluate(() => new Promise((res, rej) => { const r = inde
   // Ann (another crew) shares a trip with Kyle's crew
   const a = await user(b, 'Ann'); await signup(a, 'Ann', 'ann@test.com'); await skipWelcome(a);
   const annTrip = await newTrip(a, 'Ann trip');
-  await a.click('[aria-label="Share trip"]'); await a.waitForTimeout(400);
+  await a.click('[aria-label="Invite people"]'); await a.waitForTimeout(400);
   await a.click('text=Send invite link'); await a.waitForFunction(() => window.__shared, null, { timeout: 10000 });
   const tripLink = await a.evaluate(() => window.__shared);
   await k.goto(tripLink); await k.waitForTimeout(3000);

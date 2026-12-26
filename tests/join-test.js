@@ -81,5 +81,9 @@ const clearSheets = (p) => p.evaluate(() => document.querySelectorAll('.sheet-ba
   await q.goto(U + '#/settings'); await q.waitForTimeout(600); await q.context().setOffline(true);
   await q.click('button:has-text("Leave crew")'); await q.waitForTimeout(500);
   ok(await q.locator('button:has-text("Leave crew")').count() === 1 && /connection/.test(await q.locator('#toast').innerText()), 'offline: says why and stays put');
+  // An invite to a trip that's gone: someone new sets up as usual.
+  const gone = await o.evaluate(async () => { const { ctx } = await import('./ui.js'); return ctx.store.createInvite({ type: 'trip', tripId: 'deleted-trip', tripName: 'Gone', personal: true }); }).catch((e) => e.message);
+  const late = await user(b, 'Late', U + '#/join/' + gone);
+  ok(await late.waitForSelector('text=Who travels with you?').then(() => true, () => false), 'an invite to a deleted trip: "Who travels with you?" as usual');
   await b.close(); done(errs);
 })().catch((e) => { console.log('FAIL crashed: ' + e.message.split('\n').filter((l) => !/retrying|waiting \d+ms/.test(l)).slice(0, 10).join(' ')); process.exit(1); });

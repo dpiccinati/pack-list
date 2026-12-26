@@ -261,7 +261,7 @@ export function tripView(id, tab) {
     theme,
     slim: tab === 'pack', // the list starts higher without the scene
     header: () => [
-      tripHead(trip, theme, [st().mode === 'firebase' && !kidDevice() ? iconBtn('people', 'Share trip', () => shareTripSheet(trip)) : null, iconBtn('more', 'Trip options', () => tripMenu(trip))].filter(Boolean)),
+      tripHead(trip, theme, [st().mode === 'firebase' && !kidDevice() ? iconBtn('people', 'Invite people', () => shareTripSheet(trip)) : null, iconBtn('more', 'Trip options', () => tripMenu(trip))].filter(Boolean)),
       h('nav', { class: 'trip-tabs' }, TABS.map(([k, label, ic]) =>
         h('a', { href: `#/trip/${id}/${k}`, class: 'trip-tab' + (tab === k ? ' on' : '') }, icon(ic), h('span', { text: label })))),
       // The route to the trip's goal stays pinned under the tabs while you pack.

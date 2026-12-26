@@ -418,14 +418,18 @@ async function acceptInvite(code) {
     await st().joinTrip(code, invite, invite.personal ? S.user.name : S.household?.name || `${S.user.name}’s crew`, !!invite.personal);
     toast('You joined the trip');
     track('invite_join');
-    afterJoinInstall();
     location.hash = `#/trip/${invite.tripId}/pack`;
     // The trip can take a moment to arrive after joining. So can a new account's
-    // starter Library, which their list is made from.
+    // starter Library, which their list is made from. Saying who you are comes first;
+    // the Trips screen has a "Get the app" card.
     const ready = () => S.trips.some((t) => t.id === invite.tripId) && S.settings && S.loaded.items && (S.items.length || !cameForTrip);
-    const ask = (tries) => setTimeout(() => (ready() ? joinTripSheet(invite.tripId) : tries && ask(tries - 1)), 900);
+    const ask = (tries) => setTimeout(() => (ready() ? joinTripSheet(invite.tripId) : tries ? ask(tries - 1) : afterJoinInstall()), 900);
     ask(20);
-  } catch (ex) { toast(friendlyError(ex)); }
+  } catch (ex) {
+    toast(friendlyError(ex));
+    // The trip is gone, so set up like anyone else new.
+    if (cameForTrip) { cameForTrip = false; S.welcome = true; render(); }
+  }
 }
 
 // Links open in Safari, not the home-screen app, so let people paste them too.
