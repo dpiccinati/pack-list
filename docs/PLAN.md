@@ -671,5 +671,6 @@ David picked these from eight ideas (left out: Tournament Day, Cruise, Visiting 
 - General Travel's icon is now a suitcase; Flying has the plane.
 - **Crews that already have a Library** get them from Settings → Advanced → **Load starter
   lists**. It now also puts the new types on items the crew already has (Water bottle
-  gets Day Hike). Types the crew already had aren't touched.
+  gets Day Hike). Types on the crew's
+  list aren't touched; a type it had removed comes back with its items.
 - Code: `starter-data.js`, `loadStarter()` in `app.js`. Test: `tests/lists-test.js`.

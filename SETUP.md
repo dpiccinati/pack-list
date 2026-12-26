@@ -79,7 +79,7 @@ The app has a built-in guide for this too: Settings → **How to install on a ph
 ## Crews, invites and shared trips
 
 - **Create account:** a new person gets their own crew automatically, picks who
-  travels with them, and gets the starter Library (172 items).
+  travels with them, and gets the starter Library (173 items).
 - **Invite to crew:** Settings → your crew card → **Invite to crew**. The
   person opens the link, creates an account and joins your crew. A crew shares
   one Library, templates, travelers and trips.

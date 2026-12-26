@@ -54,6 +54,8 @@ const KEY = 'travel-checklist-data-v1';
       if (!it.tripTypes.length) delete d.items[id];
       if (it.name === 'Goggles') it.tripTypes = ['Backpacking'];
     }
+    // Two Library items can share a name (one for adults, one for kids).
+    const hat = Object.values(d.items).find((i) => i.name === 'Sunglasses'); d.items.twin = { ...hat, who: 'kids' };
     localStorage.setItem(k, JSON.stringify(d));
   }, [KEY, NEW]);
   const load = async () => {
@@ -66,10 +68,11 @@ const KEY = 'travel-checklist-data-v1';
   let d = await data();
   const items = Object.values(d.items);
   ok(NEW.every((t) => d.meta.settings.tripTypes.includes(t)), 'the five types are added');
-  const names = (l, t) => l.filter((i) => i.tripTypes.includes(t)).map((i) => i.name).sort();
+  const names = (l, t) => [...new Set(l.filter((i) => i.tripTypes.includes(t)).map((i) => i.name))].sort();
   for (const t of NEW) eq(names(items, t), names(fresh, t), `${t}: same list as a new crew`);
   eq(items.find((i) => i.name === 'Goggles').tripTypes, ['Backpacking'], 'their own changes to older types stay');
-  eq(items.length, new Set(items.map((i) => i.name)).size, 'no duplicates');
+  ok(d.items.twin.tripTypes.includes('Beach Day'), 'both items with the same name get the new types');
+  eq(items.length - 1, new Set(items.map((i) => i.name)).size, 'no duplicates');
 
   // Loading again doesn't undo an item taken off a new type.
   await p.goto(U + 'privacy.html');
@@ -81,6 +84,18 @@ const KEY = 'travel-checklist-data-v1';
   ok(/already in your library/.test(await load()), 'second load: nothing to add');
   d = await data();
   ok(!Object.values(d.items).find((i) => i.name === 'Water bottle').tripTypes.includes('Day Hike'), 'second load: an item taken off stays off');
+
+  // A crew's own type with different capitals is used, not doubled.
+  await p.goto(U + 'privacy.html');
+  await p.evaluate((k) => {
+    const d = JSON.parse(localStorage.getItem(k));
+    d.meta.settings.tripTypes = d.meta.settings.tripTypes.map((t) => (t === 'Cabin' ? 'cabin' : t));
+    for (const [id, it] of Object.entries(d.items)) if (it.name === 'Slippers') delete d.items[id];
+    localStorage.setItem(k, JSON.stringify(d));
+  }, KEY);
+  await load(); d = await data();
+  eq(d.meta.settings.tripTypes.filter((t) => /^cabin$/i.test(t)), ['cabin'], 'their own "cabin" type is not doubled');
+  eq(Object.values(d.items).find((i) => i.name === 'Slippers').tripTypes, ['cabin'], 'and gets the cabin items');
 
   await b.close();
   done(errs);

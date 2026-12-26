@@ -549,16 +549,19 @@ function resetLibrary() {
 
 // Adds missing starter items. Trip types this crew didn't have yet also go onto the
 // items it already has (Water bottle gets "Day Hike"), so a new type's list is whole.
-// Types it already had are left alone: someone may have taken an item off on purpose.
+// Types on its list now are left alone: someone may have taken an item off on purpose.
 function loadStarter() {
+  if (!S.loaded.items) { toast('Your Library is still loading. Try again in a second.'); return; }
   const s = S.settings;
   const cats = [...new Set([...s.categories, ...STARTER_SETTINGS.categories])];
-  const newTypes = STARTER_SETTINGS.tripTypes.filter((t) => !s.tripTypes.includes(t));
-  const have = new Map(S.items.map((i) => [lc(i.name), i]));
-  const add = STARTER_ITEMS.filter((i) => !have.has(lc(i.name)));
-  const tag = STARTER_ITEMS.flatMap((i) => {
-    const mine = have.get(lc(i.name));
-    const more = mine ? i.tripTypes.filter((t) => newTypes.includes(t) && !(mine.tripTypes || []).includes(t)) : [];
+  // A crew's own "day hike" counts as Day Hike.
+  const own = new Map(s.tripTypes.map((t) => [lc(t), t]));
+  const newTypes = STARTER_SETTINGS.tripTypes.filter((t) => !own.has(lc(t)));
+  const starters = new Map(STARTER_ITEMS.map((i) => [lc(i.name), i]));
+  const have = new Set(S.items.map((i) => lc(i.name)));
+  const add = STARTER_ITEMS.filter((i) => !have.has(lc(i.name))).map((i) => ({ ...i, tripTypes: i.tripTypes.map((t) => own.get(lc(t)) || t) }));
+  const tag = S.items.flatMap((mine) => {
+    const more = (starters.get(lc(mine.name))?.tripTypes || []).filter((t) => newTypes.includes(t) && !(mine.tripTypes || []).includes(t));
     return more.length ? [{ id: mine.id, data: { tripTypes: [...(mine.tripTypes || []), ...more] } }] : [];
   });
   if (add.length) st().addMany('items', add);

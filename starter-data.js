@@ -131,7 +131,7 @@ const RAW = [
   ['Health & First Aid', 'Allergy & motion sickness medicine', 'shared', 'GSCWPFV'],
 
   ['Electronics', 'Phone & charger', 'adults', 'GSBCWHPDFV'],
-  ['Electronics', 'Portable battery pack', 'shared', 'GSBCWHPDFV'],
+  ['Electronics', 'Portable battery pack', 'shared', 'GSBCWHPDFV', '', 'When flying, keep it in your carry-on'],
   ['Electronics', 'Car charger & cables', 'shared', 'GSCWV'],
   ['Electronics', 'Plug adapter', 'shared', 'GWF', '', 'International trips only'],
   ['Electronics', 'Tablets & chargers', 'kids', 'GSCWFV'],
@@ -158,7 +158,7 @@ const RAW = [
   ['Car & Luggage', 'Ski rack / roof box', 'shared', 'S'],
   ['Car & Luggage', 'Snow chains & ice scraper', 'shared', 'S'],
 
-  ['Beach Gear', 'Beach towels', 'each', 'WD', '', 'Check if the rental provides them'],
+  ['Beach Gear', 'Beach towels', 'each', 'WD', '', 'If staying over, check if the rental provides them'],
   ['Beach Gear', 'Beach umbrella / sun shade', 'shared', 'WD'],
   ['Beach Gear', 'Beach chairs', 'adults', 'WD'],
   ['Beach Gear', 'Snorkel gear', 'each', 'WD'],
@@ -188,8 +188,8 @@ const RAW = [
   ['Toiletries', 'Wet wipes', 'shared', 'PD'],
   ['Fun & Comfort', 'Cooling towels', 'each', 'P'],
   ['Kids', 'Bracelet with your phone number', 'kids', 'PD', '', 'In case you get separated'],
-  ['Kids', 'Stroller', 'shared', 'PF', '', 'If you have a little one'],
-  ['Kids', 'Diapers & wipes', 'shared', 'PDFV', '', 'If you have a little one; swim diapers for the water'],
+  ['Kids', 'Stroller', 'kids', 'PF', '', 'If you have a little one'],
+  ['Kids', 'Diapers', 'kids', 'PDFV', '', 'If you have a little one; swim diapers if there is water'],
   ['Before You Leave', 'Check tides & swim conditions', 'shared', 'D'],
   ['Clothing', 'Rash guard / swim shirt', 'each', 'D'],
   ['Beach Gear', 'Beach bag', 'shared', 'D'],
@@ -200,7 +200,8 @@ const RAW = [
   ['Before You Leave', 'Confirm passports & entry rules', 'shared', 'F', '', 'International trips only; many countries want 6 months left'],
   ['Before You Leave', 'Arrange a bank travel notice', 'shared', 'F', '', 'If your bank asks for one'],
   ['Before You Leave', 'Check in & save boarding passes', 'shared', 'F'],
-  ['Before You Leave', 'Check bag size & weight limits', 'shared', 'F'],
+  ['Before You Leave', 'Confirm bag size & weight limits', 'shared', 'F'],
+  ['Before You Leave', 'Arrange a vet health certificate', 'pets', 'F', '', 'Some airlines and countries require one'],
   ['Documents & Money', 'Copies of passports & bookings', 'shared', 'F', '', 'Keep apart from the originals'],
   ['Clothing', 'Change of clothes in the carry-on', 'each', 'F', '', 'In case a checked bag is late'],
   ['Toiletries', 'Clear bag for liquids', 'each', 'F', '', 'Many airports limit liquids to 3.4 oz (100 ml)'],
@@ -208,7 +209,7 @@ const RAW = [
   ['Car & Luggage', 'Luggage tags / trackers', 'each', 'F'],
   ['Fun & Comfort', 'Neck pillow', 'each', 'F'],
   ['Fun & Comfort', 'Eye mask & earplugs', 'adults', 'F'],
-  ['Pets', 'Vet health certificate', 'pets', 'F', '', 'Some airlines and countries require it'],
+  ['Pets', 'Vet health certificate', 'pets', 'F', '', 'If your airline or destination requires it'],
 
   // Cabin
   ['Before You Leave', 'Find out what the cabin provides', 'shared', 'V', '', 'Linens, towels, soap, coffee maker'],
@@ -223,7 +224,7 @@ const RAW = [
   ['Toiletries', 'Toilet paper', 'shared', 'V', '', 'Many rentals leave only a roll or two'],
   ['Toiletries', 'Laundry detergent', 'shared', 'V'],
   ['Electronics', 'Portable speaker', 'shared', 'V'],
-  ['Kids', 'Night light', 'shared', 'V'],
+  ['Kids', 'Night light', 'kids', 'V'],
 ];
 
 export const STARTER_ITEMS = RAW.map(([category, name, who, types, qty = '', notes = '']) => ({
