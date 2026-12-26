@@ -200,9 +200,9 @@ async function createFirebaseStore(cfg) {
               await b.commit();
             }
           }
-          if (drop.length) {
+          if (drop.length || t.iam?.[me]) {
             await F.updateDoc(F.doc(db, 'trips', t.id), {
-              households: F.arrayRemove(...drop), ...Object.fromEntries(drop.map((k) => [`familyNames.${k}`, F.deleteField()])),
+              [`iam.${me}`]: F.deleteField(), ...(drop.length ? { households: F.arrayRemove(...drop) } : {}), ...Object.fromEntries(drop.map((k) => [`familyNames.${k}`, F.deleteField()])),
             });
           }
         }
@@ -213,6 +213,7 @@ async function createFirebaseStore(cfg) {
           for (const sub of ['items', 'templates', 'meta', 'devices']) await wipe(`households/${hid}/${sub}`);
           await F.deleteDoc(F.doc(db, 'households', hid));
         } else {
+          await F.updateDoc(F.doc(db, 'households', hid, 'meta', 'settings'), { [`iam.${me}`]: F.deleteField() }).catch(() => {});
           // Their name shouldn't stay on the crew's device list. Entries hold a name, not
           // an id, so if someone else in the crew shares it, only this device goes.
           const names = hs.data().members, name = names[u.uid];
@@ -270,6 +271,17 @@ async function createFirebaseStore(cfg) {
       store.hid = invite.householdId;
       await F.updateDoc(F.doc(db, 'households', invite.householdId), { [`members.${u.uid}`]: name });
     },
+    // Leave a crew you joined and go back to your own (made now if you never had one).
+    async leaveCrew(device) {
+      const u = auth.currentUser, old = store.hid;
+      await F.deleteDoc(F.doc(db, 'households', old, 'devices', device)).catch(() => {});
+      await F.updateDoc(F.doc(db, 'households', old, 'meta', 'settings'), { [`iam.${meKey()}`]: F.deleteField() }).catch(() => {});
+      await F.updateDoc(F.doc(db, 'households', old), { [`members.${u.uid}`]: F.deleteField() });
+      const name = await store._writeProfile(u.uid);
+      const own = await F.getDoc(F.doc(db, 'households', u.uid));
+      if (!own.exists()) await F.setDoc(F.doc(db, 'households', u.uid), { name: `${name}’s crew`, members: { [u.uid]: name }, createdAt: Date.now() });
+      store.hid = u.uid;
+    },
     async getInvite(code) {
       const s = await F.getDoc(F.doc(db, 'invites', code));
       return s.exists() ? s.data() : null;
@@ -290,7 +302,7 @@ async function createFirebaseStore(cfg) {
     leaveTrip(tripId) {
       const me = meKey();
       store._fire(F.updateDoc(F.doc(db, 'trips', tripId), {
-        households: F.arrayRemove(store.hid, me), [`familyNames.${store.hid}`]: F.deleteField(), [`familyNames.${me}`]: F.deleteField(),
+        [`iam.${me}`]: F.deleteField(), households: F.arrayRemove(store.hid, me), [`familyNames.${store.hid}`]: F.deleteField(), [`familyNames.${me}`]: F.deleteField(),
       }));
     },
     // Switch a trip between the family's and "Just me".

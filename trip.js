@@ -257,6 +257,7 @@ export function tripView(id, tab) {
   return {
     key: `trip-${id}-${tab}`,
     theme,
+    slim: tab === 'pack', // the list starts higher without the scene
     header: () => [
       tripHead(trip, theme, [st().mode === 'firebase' && !kidDevice() ? iconBtn('people', 'Share trip', () => shareTripSheet(trip)) : null, iconBtn('more', 'Trip options', () => tripMenu(trip))].filter(Boolean)),
       h('nav', { class: 'trip-tabs' }, TABS.map(([k, label, ic]) =>

@@ -82,7 +82,7 @@ const uidOf = (p) => p.evaluate(() => new Promise((res, rej) => { const r = inde
   await a.click('text=Send invite link'); await a.waitForFunction(() => window.__shared, null, { timeout: 10000 });
   const tripLink = await a.evaluate(() => window.__shared);
   await k.goto(tripLink); await k.waitForTimeout(3000);
-  const joinBtn = k.locator('.sheet button:text-is("Add to the list")');
+  const joinBtn = k.locator('.sheet button:text-is("Join the list")');
   if (await joinBtn.count()) { await joinBtn.click(); await k.waitForTimeout(1200); } else log('!! no join sheet');
   const kHid = (await admin(`users/${await uidOf(k)}`)).fields.householdId.stringValue;
   const jUid = await uidOf(j);

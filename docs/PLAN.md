@@ -660,3 +660,20 @@ shared, or one name chosen on purpose), like Library items.
 
 The page introducing PackTogether is online at `/about.html`, with wording David
 approved. Nothing in the app links to it yet.
+
+## 26. Seven fixes from the user review: BUILT 2026-12-25 (v13u)
+
+The app was tried as a parent with three kids, a solo traveler, a group of friends, a
+partner, a kid on their own phone and a pet owner. David approved fixing these:
+
+- **Friends get a trip-only invite.** The prompt after New trip used to invite people to the
+  whole crew, which hid their own trips. Crew invites stay in Settings, which now has
+  **Leave crew** for anyone who joined someone else's.
+- **"Which traveler are you?"** on joining a trip or crew, so Samantha gets Sam's list.
+  Whoever already has a list keeps it: joining no longer adds every item twice.
+- **Typing isn't lost** when live data redraws "Who travels with you?" or Settings.
+- **Dates are local**: a trip ending today isn't under Past trips in the evening.
+- **Kid devices** can't edit or delete items or bags; tapping a row checks it off.
+- **The Pack list starts higher**: slim header, and Search and Filter moved up beside the
+  count, which leaves the whole row for people.
+- No rules change. Tests: `crew-test.js` (emulator), `daily-test.js`.

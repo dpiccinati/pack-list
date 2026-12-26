@@ -1,7 +1,7 @@
 // Trip-level sheets: the trip menu, sharing and joining, New trip and Edit trip,
 // syncing with the Library and saving templates.
 import {
-  S, ctx, render, emptyTrip, h, lc, toast, kidDevice, friendlyError, copyText, people, kindOf, KINDS, kindInput, isPet, humans, catIndex, personIndex, myName, initials,
+  S, ctx, render, emptyTrip, h, lc, toast, sameFirstName, myCrewName, kidDevice, friendlyError, copyText, people, kindOf, KINDS, kindInput, isPet, humans, catIndex, personIndex, myName, initials,
   btn, iconBtn, field, selectEl, textInput, textArea, chipRow, filterChips, chipPicker, segmented, openSheet, menuSheet, ring, shareLink, inviteUrl,
   todayStr, addDays, daysBetween, fmtDay, fmtRange, fmtTime, fmtWhen, countdown, uid, bar, fab,
   TODO_CAT, isTodo, todoWhen, WHEN_OPTS, packCategories,
@@ -16,7 +16,7 @@ import { gnomeCard, onCheck, claimButton, gameSheet } from './game.js';
 import { inviteText } from './install.js';
 
 import { addToCalendar, entriesFromLibrary, entry, isJustMe, isOwner, isShared, myPeople, ownedBag, packForHome, removeTripDeep, rescaleEntries, savePetItems, scaleForTrip, scopePicker, st, tp, travelerPicker } from './trip.js';
-import { bagsSheet } from './pack.js';
+import { bagsSheet, choiceChips, listOf } from './pack.js';
 import { checkSheet, convertTemplate, entriesFromTemplate, sharedBags, templateEntries, templateForTrip, typedTemplate, updateTemplateFromTrip } from './templates.js';
 
 /* ================= trip-level sheets ================= */
@@ -107,6 +107,15 @@ export function printList(trip) {
 }
 
 /* ================= sharing ================= */
+// Makes a trip invite and opens the share sheet. personal: only the person who
+// opens it joins; otherwise their whole crew does.
+async function sendTripInvite(trip, personal, message) {
+  const myKey = (trip.households || []).includes(st().hid) ? st().hid : st().me;
+  if (!trip.familyNames?.[myKey]) st().update(`trips/${trip.id}`, { [`familyNames.${myKey}`]: myKey === st().me ? S.user.name : S.household?.name || 'Your crew' });
+  const code = await st().createInvite({ type: 'trip', tripId: trip.id, tripName: trip.name, personal });
+  track('invite_send');
+  return shareLink(inviteUrl(code), inviteText(message));
+}
 export function shareTripSheet(trip) {
   if (st().mode !== 'firebase') { toast('Sharing needs an account. See SETUP.md.'); return; }
   const families = Object.entries(trip.familyNames || {});
@@ -115,12 +124,8 @@ export function shareTripSheet(trip) {
   const invite = async () => {
     status.textContent = 'Creating link…';
     try {
-      const myKey = (trip.households || []).includes(st().hid) ? st().hid : st().me;
-      if (!trip.familyNames?.[myKey]) st().update(`trips/${trip.id}`, { [`familyNames.${myKey}`]: myKey === st().me ? S.user.name : S.household?.name || 'Your crew' });
-      const code = await st().createInvite({ type: 'trip', tripId: trip.id, tripName: trip.name, personal: solo });
+      await sendTripInvite(trip, solo, `Join ${solo ? 'my' : 'our'} “${trip.name}” trip on PackTogether`);
       status.textContent = solo ? 'Only the person who opens this link joins. Their crew doesn’t see the trip.' : 'Anyone with this link can join the trip with their crew.';
-      track('invite_send');
-      shareLink(inviteUrl(code), inviteText(`Join ${solo ? 'my' : 'our'} “${trip.name}” trip on PackTogether`));
     } catch (ex) { status.textContent = friendlyError(ex); }
   };
   openSheet(solo ? 'Invite people' : 'Share trip', [
@@ -135,28 +140,45 @@ export function shareTripSheet(trip) {
   ]);
 }
 
-// Shown right after joining someone else's trip: pick who from your family is
-// going, then their items come from your own Library.
+// Shown right after joining someone else's trip: which traveler you are, and who
+// else from your crew is going. Anyone the organizer already made a list for
+// keeps that list; the others get their items from your own Library.
 export function joinTripSheet(tripId) {
   const trip = S.trips.find((t) => t.id === tripId);
   if (!trip) return;
-  const mine = myPeople();
-  const who = chipPicker(mine, mine.length ? [S.user.name].filter((n) => mine.includes(n)) : []);
+  const me = myCrewName();
+  const taken = Object.entries(trip.iam || {}).filter(([k]) => k !== st().me).map(([, n]) => n);
+  const open = humans(trip.travelers || []).filter((n) => !taken.includes(n));
+  const others = myPeople().filter((n) => n !== me);
+  const which = open.length ? choiceChips([...open.map((n) => [n, n]), ['', 'I’m not listed']], sameFirstName(open, me) ?? null) : null;
+  const who = chipPicker(others, []);
   const save = () => {
+    let mine = which ? which.getValue() : '';
+    if (mine == null) { toast('Pick your name, or “I’m not listed”.'); return; }
+    // Without the trip's list we can't tell who already has items.
+    if (S.t.id !== tripId || !S.t.loaded.entries) { toast('Still loading the trip’s list. Try again in a second.'); return; }
+    const listed = trip.travelers || [];
+    // Not listed, but someone else on the trip has your name: "Sam (2)".
+    if (!mine) { mine = me; for (let i = 2; listed.includes(mine); i++) mine = `${me} (${i})`; }
     const chosen = who.getValue();
-    const travelers = [...new Set([...(trip.travelers || []), ...chosen])];
-    st().update(`trips/${trip.id}`, { travelers });
-    const add = scaleForTrip(entriesFromLibrary(trip.tripTypes || [], chosen)
-      .filter((e) => e.person !== 'Shared' || !S.t.entries.some((x) => lc(x.name) === lc(e.name) && x.person === 'Shared')), trip);
+    const has = (p) => S.t.entries.some((e) => e.person === p);
+    const need = [me, ...chosen].filter((p) => !has(p === me ? mine : p));
+    st().update(`trips/${trip.id}`, { travelers: [...new Set([...listed, mine, ...chosen])], [`iam.${st().me}`]: mine });
+    const add = scaleForTrip(entriesFromLibrary(trip.tripTypes || [], need)
+      .filter((e) => e.person !== 'Shared' || !S.t.entries.some((x) => lc(x.name) === lc(e.name) && x.person === 'Shared'))
+      .map((e) => (e.person === me ? { ...e, person: mine } : e)), trip);
     if (add.length) st().addMany(`trips/${trip.id}/entries`, add);
     savePetItems(chosen);
+    S.f.people = listOf(mine);
     close();
-    toast(add.length ? `Added ${add.length} items from your Library` : 'Travelers updated');
+    render();
+    toast(add.length ? `Added ${add.length} items from your Library` : 'Your list is ready');
   };
   const close = openSheet(`Welcome to ${trip.name}`, [
-    h('p', { text: 'Who from your crew is coming? Their packing items come from your own Library. Shared items the trip already has are skipped.' }),
-    mine.length ? field('Travelers', who) : h('p', { class: 'hint', text: 'Add your crew in Settings \u2192 Travelers first.' }),
-  ], [btn('Not now', () => close()), btn('Add to the list', save, 'primary')]);
+    which ? field('Which traveler are you?', which) : null,
+    others.length ? field('Who else from your crew is coming?', who) : null,
+    h('p', { class: 'hint', text: 'Anyone who already has a list on this trip keeps it. New people get their items from your own Library.' }),
+  ], [btn('Not now', () => close()), btn('Join the list', save, 'primary')]);
 }
 
 // Bring the checklist in line with the trip's travelers and trip types:
@@ -320,19 +342,23 @@ function saveTemplateSheet(trip) {
   ], [btn('Save template', save, 'primary')]);
 }
 
-// Right after a crew trip is made: adults on it who aren't in the crew yet
-// get a one-tap invite, so they can check off their own list.
-function crewInvitePrompt(tripName, names) {
-  if (st().mode !== 'firebase' || st().trial || !ctx.familyInvite) return;
-  const members = Object.values(S.household?.members || {}).map(lc);
-  const want = humans(names).filter((n) => kindOf(n) !== 'kid' && lc(n) !== lc(myName()) && !members.includes(lc(n)));
-  if (!want.length) return;
+// Right after a crew trip is made: adults on it who aren't in the crew yet get a
+// one-tap invite to this trip only. Joining the crew (its Library and every trip)
+// is a bigger step, so that invite stays in Settings.
+function tripInvitePrompt(tripId, names) {
+  if (st().mode !== 'firebase' || st().trial) return;
+  const inCrew = [...Object.values(S.household?.members || {}), ...Object.values(S.settings.iam || {})].map(lc);
+  const want = humans(names).filter((n) => kindOf(n) !== 'kid' && lc(n) !== lc(myName()) && !inCrew.includes(lc(n)));
+  const trip = S.trips.find((t) => t.id === tripId);
+  if (!want.length || !trip) return;
   const who = want.length === 1 ? want[0] : `${want.slice(0, -1).join(', ')} and ${want[want.length - 1]}`;
+  const many = want.length > 1;
   const close = openSheet(`Pack together with ${who}?`, [
-    h('p', { text: `Invite ${want.length > 1 ? 'them' : want[0]} to your crew to see “${tripName}” and check off ${want.length > 1 ? 'their own lists' : 'their own list'} on ${want.length > 1 ? 'their phones' : 'their phone'}.` }),
+    h('p', { text: `Invite ${many ? 'them' : want[0]} to “${trip.name}” to check off ${many ? 'their own lists on their phones' : 'their own list on their phone'}. They see this trip only.` }),
+    h('p', { class: 'hint', text: 'For someone who should see all your trips and the Library, like a partner, use Settings → Invite to crew.' }),
   ], [
     btn('Not now', () => close()),
-    btn('Send invite', () => { close(); ctx.familyInvite(`${who}, your packing list for “${tripName}” is ready on PackTogether. Join our crew to see it.`); }, 'primary', 'people'),
+    btn('Send invite', () => { close(); sendTripInvite(trip, true, `${who}, your packing list for “${trip.name}” is ready on PackTogether.`).catch((ex) => toast(friendlyError(ex))); }, 'primary', 'people'),
   ]);
 }
 
@@ -358,7 +384,7 @@ export function newTripSheet(preset = {}) {
   const travelers = travelerPicker(preset.travelers || set.people.map((p) => p.name), () => upd());
   const scope = scopePicker(preset.justMe ? 'me' : 'family', (v) => {
     // A "Just me" trip usually means just you are packing.
-    if (v === 'me' && myPeople().includes(S.user.name)) travelers.setValue([S.user.name]);
+    if (v === 'me' && myPeople().includes(myCrewName())) travelers.setValue([myCrewName()]);
     upd();
   });
   const tpl = () => (src.value.startsWith('tpl:') ? S.templates.find((t) => 'tpl:' + t.id === src.value) : null);
@@ -410,6 +436,8 @@ export function newTripSheet(preset = {}) {
       startDate: start.value || '', endDate: end.value || start.value || '',
       tripTypes: types.getValue(), travelers: travelers.getValue(), bags, ...(t ? { templateId: t.id } : {}),
       stats: { total: entries.length, packed: 0 }, createdAt: Date.now(),
+      // Who made it, so people who join later aren't offered this name as theirs.
+      ...(st().me && who.includes(myCrewName()) ? { iam: { [st().me]: myCrewName() } } : {}),
       ...(scope?.getValue() === 'me' ? { justMe: true, familyNames: { [st().me]: S.user.name } } : {}),
     });
     st().addMany(`trips/${id}/entries`, entries);
@@ -419,7 +447,7 @@ export function newTripSheet(preset = {}) {
     close();
     location.hash = '#/trip/' + id;
     track('trip_create');
-    if (scope?.getValue() !== 'me') setTimeout(() => crewInvitePrompt(name.value.trim(), travelers.getValue()), 900);
+    if (scope?.getValue() !== 'me') setTimeout(() => tripInvitePrompt(id, travelers.getValue()), 900);
   };
   const close = openSheet('New trip', [
     field('Trip name', name), dest.el,

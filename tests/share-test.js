@@ -70,7 +70,7 @@ const texts = async (p, sel) => (await p.locator(sel).allTextContents()).map((s)
   // 5. Kyle opens the link
   await k.goto(tripLink); await k.waitForTimeout(3000);
   await k.screenshot({ path: SS + '4-join.png' });
-  const joinBtn = k.locator('.sheet button:text-is("Add to the list")');
+  const joinBtn = k.locator('.sheet button:text-is("Join the list")');
   if (await joinBtn.count()) {
     await k.click('.sheet .chip:text-is("Jen")');
     await joinBtn.click(); await k.waitForTimeout(1200);

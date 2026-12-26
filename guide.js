@@ -48,8 +48,9 @@ const SECTIONS = [
   ]],
   ['people', 'Sharing', () => [
     list(
-      [b('Your crew'), ': Settings → ', b('Invite to crew'), '. They see all your crew’s trips, the Library and templates.'],
-      [b('Another crew'), ': open a trip and tap the ', b('people icon'), ' at the top. They see that trip only, and their items come from their own Library.'],
+      [b('Your crew'), ': Settings → ', b('Invite to crew'), '. They see all your crew’s trips, the Library and templates. Best for a partner or family.'],
+      [b('Friends, or another crew'), ': open a trip and tap the ', b('people icon'), ' at the top. They see that trip only, and pick which traveler they are. Anyone without a list yet gets one from their own Library.'],
+      [b('Leaving'), ': joined a crew by mistake? Settings → ', b('Leave crew'), ' takes you back to your own trips.'],
       [b('Just me trips'), ': only you see them. Their invite link adds just the person who opens it, not their crew. Switch a trip between Crew and Just me in ', b('••• → Edit trip details'), '.']),
     p('Everyone sees changes as they happen. Without a signal, changes are saved on your phone and sync when you’re back online.'),
   ]],
@@ -60,7 +61,7 @@ const SECTIONS = [
       [b('Crew race'), ': everyone races to pack their own things. Claiming and packing a shared job earns bonus points.'],
       [b('No game'), ': just the list.']),
     p('In ', b('Settings → Devices & games'), ' you can change the gnome’s attitude, turn on Kid mode (fireworks, a dancing gnome or another surprise for every item), or hide games on your phone.'),
-    p('Packing with a kid’s phone or tablet? There, set ', b('This device'), ' to your kid. Their list opens first, Kid mode turns on, and a PIN locks the grown-up settings.'),
+    p('Packing with a kid’s phone or tablet? There, set ', b('This device'), ' to your kid. Their list opens first, Kid mode turns on, items can’t be edited or deleted, and a PIN locks the grown-up settings.'),
   ]],
   ['phone', 'Get the app on your phone', () => [
     p('PackTogether works best from your Home Screen: full screen, and it works without a signal.'),

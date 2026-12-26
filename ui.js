@@ -37,6 +37,14 @@ export function h(tag, props, ...kids) {
   return el;
 }
 export const lc = (s) => (s || '').trim().toLowerCase();
+// Best guess at someone's name on a list: the same name, else the same first name
+// ("Kyle" for "Kyle Fox"), else the start of it ("Sam" for "Samantha"). Undefined if unsure.
+export function sameFirstName(names, me) {
+  const first = (n) => lc(n).split(/\s+/)[0], mine = first(me);
+  const one = (test) => { const hits = names.filter(test); return hits.length === 1 ? hits[0] : undefined; };
+  return one((n) => lc(n) === lc(me)) ?? one((n) => first(n) === mine)
+    ?? one((n) => Math.min(first(n).length, mine.length) >= 3 && (first(n).startsWith(mine) || mine.startsWith(first(n))));
+}
 export const byName = (a, b) => (a.name || '').localeCompare(b.name || '');
 
 let toastTimer;
@@ -118,12 +126,40 @@ export const personIndex = (p) => {
 };
 // The person using this device: the account holder, or whoever the device is
 // set to (a kid's iPad signed in to a parent's account).
-export const myName = () => profile().person || S.user?.name || 'Someone';
+export const myName = () => profile().person || myTraveler() || S.user?.name || 'Someone';
+// The list name can differ from the account name ("Sam" on the list, "Samantha" on
+// the account). `iam` maps u:<account id> to a traveler: on a trip for people who
+// joined that trip, in the crew's settings for people who joined the crew.
+const iamIn = (doc, names) => { const n = doc?.iam?.[ctx.store?.me]; return n && names.includes(n) ? n : ''; };
+export const myCrewName = () => iamIn(S.settings, people().map((p) => p.name)) || S.user?.name || '';
+function myTraveler() {
+  const trip = S.t.id && S.trips.find((t) => t.id === S.t.id);
+  return (trip && iamIn(trip, trip.travelers || [])) || myCrewName();
+}
 // A device set to a kid hides the grown-up parts of the app.
 export const kidDevice = () => { const p = profile().person; return !!p && kindOf(p) === 'kid'; };
 export const initials = (n) => (n || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 
 /* ---------- controls ---------- */
+// Fields on a screen (not in a sheet) that must survive a redraw: live data can
+// rebuild the screen at any moment, and a fresh field would lose what's being typed.
+// Keys start with the view's key, and app.js drops the other views' fields.
+const keptEls = new Map();
+export function kept(key, make) {
+  if (!keptEls.has(key)) keptEls.set(key, make());
+  return keptEls.get(key);
+}
+export const forgetKept = (view) => { for (const k of keptEls.keys()) if (!k.startsWith(view + ':')) keptEls.delete(k); };
+// A kept text field; Enter runs the newest onEnter.
+export function keptInput(key, placeholder, onEnter, value = '') {
+  const el = kept(key, () => {
+    const i = textInput(value, placeholder);
+    i.addEventListener('keydown', (e) => { if (e.key === 'Enter' && i.onEnter) { e.preventDefault(); i.onEnter(); } });
+    return i;
+  });
+  el.onEnter = onEnter;
+  return el;
+}
 export const btn = (label, onclick, cls = '', ic) =>
   h('button', { type: 'button', class: 'btn ' + cls, onclick }, ic ? icon(ic) : null, label);
 export const iconBtn = (ic, label, onclick, cls = '') =>

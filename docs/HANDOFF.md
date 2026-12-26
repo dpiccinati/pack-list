@@ -58,7 +58,7 @@ Vanilla JavaScript ES modules, no build step. Edit a file, reload the page.
 - `households/{hid}`: the family, `{ name, members }`, with `items` (Library),
   `templates` and `meta/settings` (people, categories, trip types) underneath.
   The original family's id is `family`.
-- `trips/{id}`: `{ households: [...], owner, familyNames, joinCode, game, raceFinish, ... }`
+- `trips/{id}`: `{ households: [...], owner, familyNames, iam, joinCode, game, raceFinish, ... }`
   with `entries`, `bookings`, `plans`, `notes`, `files`, `fileData` underneath.
   `households` lists who can see the trip: family ids, or `u:<uid>` for one
   person ("Just me" trips).
@@ -103,7 +103,8 @@ development team's in `isDev()` (his own only, for now) and clicks Publish. Publ
   up the trip (`tripDoc(t)`) refuse its sub-collections until then; `store.watch` retries
   permission-denied a few times for that reason. Don't remove it.
 - `myName()` is the person using the device (a kid's iPad says "Max"); `S.user.name` is the
-  account holder. Use `myName()` for "who did this", `S.user.name` for account things.
+  account holder. Someone's list can be under another name ("Sam" for Samantha): `iam` on a trip,
+  or in the crew's `meta/settings`, maps `u:<uid>` to a traveler, and `myName()` follows it. Use `myName()` for "who did this", `S.user.name` for account things.
   `kidDevice()` gates the grown-up parts of the app.
 - Trip themes: `themeKey` picks the theme from a trip's first type by keyword, so custom
   types ("Kayaking", "Winter cabin") get a matching look. The theme is a `<style id=trip-theme>`
@@ -112,4 +113,9 @@ development team's in `isDev()` (his own only, for now) and clicks Publish. Publ
 - Every redraw rebuilds the route strip, and one always lands about 1 s after a tick (the trip's saved
   progress). `seen()` in game.js remembers when a walk began so the new strip carries it on. Tests that
   check short animations should record them inside the page (see `route-test.js`), not look once after a wait.
+- Live data can redraw a screen while someone is typing. A text field on a screen (not in a sheet) must
+  come from `keptInput`/`kept` in ui.js, with a key that starts with the view's key.
+- Two kinds of invite: a **trip** invite shows one trip; a **crew** invite switches the person to this
+  crew's Library and all its trips. The prompt after New trip sends a trip invite. Joining a crew keeps
+  the person's own crew (id = their uid), and Settings → Leave crew goes back to it.
 - Trial mode (`pack-list-try` in localStorage) uses the demo store even when Firebase is set up; the trial data stays in `travel-checklist-data-v1` until it is brought over.

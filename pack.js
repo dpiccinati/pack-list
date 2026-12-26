@@ -1,6 +1,6 @@
 // The Pack tab: rows, filters, quick add, editing entries and bags.
 import {
-  S, ctx, render, emptyTrip, h, lc, toast, friendlyError, copyText, people, kindOf, KINDS, kindInput, isPet, humans, catIndex, personIndex, myName, initials,
+  S, ctx, render, emptyTrip, h, lc, toast, kidDevice, friendlyError, copyText, people, kindOf, KINDS, kindInput, isPet, humans, catIndex, personIndex, myName, initials,
   btn, iconBtn, field, selectEl, textInput, textArea, chipRow, filterChips, chipPicker, segmented, openSheet, menuSheet, ring, shareLink, inviteUrl,
   todayStr, addDays, daysBetween, fmtDay, fmtRange, fmtTime, fmtWhen, countdown, uid, bar, fab,
   TODO_CAT, isTodo, todoWhen, WHEN_OPTS, packCategories,
@@ -71,7 +71,7 @@ export function packTab(trip) {
   const packed = viewed.filter((e) => e.status === 'packed').length;
   const toBuy = viewed.filter((e) => e.status === 'buy').length;
   const mineOnly = f.people.filter((p) => p !== 'Shared');
-  const whose = !f.people.length ? '' : mineOnly.length === 1 && mineOnly[0] === myName() ? ' · your list' : mineOnly.length === 1 ? ` · ${mineOnly[0]}` : '';
+  const whose = !f.people.length ? '' : mineOnly.length === 1 && mineOnly[0] === myName() ? 'Your list' : mineOnly.length === 1 ? `${mineOnly[0]}’s list` : '';
 
   const catOpts = [...new Set(all.map((e) => e.category))].sort((a, b) => catIndex(a) - catIndex(b) || a.localeCompare(b));
 
@@ -136,14 +136,14 @@ export function packTab(trip) {
     ...(searching ? { key: `trip-${trip.id}-pack-search`, search: { id: 'pack-search', placeholder: 'Search this trip', value: f.q, autofocus: true, onInput: (v) => { S.f.q = v; } } } : {}),
     top: () => [h('div', { class: 'pack-strip' },
       ring(viewed.length ? packed / viewed.length : 0, 44, 5),
-      h('div', { class: 'pack-strip-text' }, h('strong', { text: `${packed} of ${viewed.length} packed${whose}` }),
-        toBuy ? h('span', { class: 'muted', text: `${toBuy} still to buy` }) : null))],
+      h('div', { class: 'pack-strip-text' }, h('strong', { text: `${packed} of ${viewed.length} packed` }),
+        whose || toBuy ? h('span', { class: 'muted', text: [whose, toBuy ? `${toBuy} still to buy` : ''].filter(Boolean).join(' · ') }) : null),
+      h('button', { type: 'button', class: 'chip search-btn' + (searching ? ' on' : ''), 'aria-label': searching ? 'Close search' : 'Search', 'aria-pressed': String(searching), onclick: toggleSearch }, icon(searching ? 'x' : 'search')),
+      h('button', { type: 'button', class: 'chip filter-btn' + (activeFilters ? ' on' : ''), onclick: () => packFilterSheet(trip, catOpts, () => all.filter((e) => match(e))) },
+        icon('filter'), activeFilters ? `Filter · ${activeFilters}` : 'Filter'))],
     bottom: () => (tucked.clear(), [
       h('div', { class: 'pack-filter-row' },
-        filterChips('Person', 'Everyone', personOpts.map((p) => [p, p, count((e) => e.person === p, 'person')]), f.people, (v) => { f.people = !f.people.length && v.length === 1 ? listOf(v[0]) : v; }),
-        h('button', { type: 'button', class: 'chip search-btn' + (searching ? ' on' : ''), 'aria-label': searching ? 'Close search' : 'Search', 'aria-pressed': String(searching), onclick: toggleSearch }, icon(searching ? 'x' : 'search')),
-        h('button', { type: 'button', class: 'chip filter-btn' + (activeFilters ? ' on' : ''), onclick: () => packFilterSheet(trip, catOpts, () => all.filter((e) => match(e))) },
-          icon('filter'), activeFilters ? `Filter · ${activeFilters}` : 'Filter')),
+        filterChips('Person', 'Everyone', personOpts.map((p) => [p, p, count((e) => e.person === p, 'person')]), f.people, (v) => { f.people = !f.people.length && v.length === 1 ? listOf(v[0]) : v; })),
       !S.t.loaded.entries ? h('p', { class: 'empty', text: 'Loading…' })
         : !shown.length ? h('p', { class: 'empty', text: all.length ? 'Nothing matches these filters.' : 'No items yet. Tap + to add some.' })
         : names.map((g) => {
@@ -175,7 +175,7 @@ function packFilterSheet(trip, catOpts, shownNow) {
     field('Categories', catOpts.length ? cats : h('p', { class: 'hint', text: 'No items yet.' })),
     field('Show', status),
     field('Group by', group),
-    h('div', { class: 'btn-row' },
+    kidDevice() ? null : h('div', { class: 'btn-row' },
       btn('Manage bags', () => { close(); bagsSheet(trip); }, 'small', 'bag'),
       btn('Actions for shown items', () => { close(); bulkMenu(trip, shownNow()); }, 'small', 'more')),
   ], [btn('Clear filters', clear), btn('Done', () => close(), 'primary')]);
@@ -204,7 +204,7 @@ function mergedRow(trip, es, bagName) {
   const meta = [S.f.group !== 'bag' && bagsUsed.length === 1 ? '▸ ' + bagsUsed[0] : null, es.every((e) => e.notes === first.notes) ? first.notes : null].filter(Boolean).join(' · ');
   const buys = es.filter((e) => e.status === 'buy');
   const toggleAll = () => es.filter((e) => (e.status === 'packed') === allPacked).forEach((e) => setPacked(trip, e, !allPacked));
-  const pickToEdit = () => editItemSheet(trip, first);
+  const pickToEdit = () => { if (!kidDevice()) editItemSheet(trip, first); };
   return h('div', { class: 'item merged' + (allPacked ? ' packed' : '') },
     h('button', { type: 'button', class: 'check' + (allPacked ? ' on' : ''), role: 'checkbox', 'aria-checked': String(allPacked), 'aria-label': `${first.name} for everyone (${done} of ${es.length} packed)`, onclick: toggleAll },
       h('span', { class: 'box' }, allPacked ? icon('check') : null), h('span', { class: 'check-all', text: 'All', 'aria-hidden': 'true' })),
@@ -224,7 +224,7 @@ function mergedRow(trip, es, bagName) {
 }
 
 // Single-choice chip row.
-function choiceChips(options, value) {
+export function choiceChips(options, value) {
   let cur = value;
   // Buttons stay in place and only their state changes (see chipPicker): a
   // rebuilt button is no longer inside the field's <label>, so the label
@@ -297,7 +297,8 @@ export function entryRow(trip, e, bagName) {
   return h('div', { class: 'item' + (isPacked ? ' packed' : '') },
     h('button', { type: 'button', class: 'check' + (isPacked ? ' on' : ''), role: 'checkbox', 'aria-checked': String(isPacked), 'aria-label': `${e.name} for ${e.person}`, onclick: toggle },
       h('span', { class: 'box' }, isPacked ? icon('check') : null)),
-    h('button', { type: 'button', class: 'item-main', onclick: () => editItemSheet(trip, e) },
+    // On a kid's device the row checks the item off: editing and deleting are for grown-ups.
+    h('button', { type: 'button', class: 'item-main', onclick: () => (kidDevice() ? toggle() : editItemSheet(trip, e)) },
       h('span', { class: 'item-name' }, e.name, e.qty ? h('span', { class: 'qty', text: e.qty }) : null),
       meta ? h('span', { class: 'meta', text: meta }) : null),
     claimButton(trip, e),
@@ -338,7 +339,7 @@ function addEntrySheet(trip) {
     h('div', { class: 'two' }, field('Category', cat), field('For', person)),
     h('div', { class: 'two' }, field('Quantity', qty), field('Bag', bag)),
     field('Notes', notes), field('Status', status),
-    h('label', { class: 'check-line' }, toLib, h('span', { text: `Also save to Library for ${(trip.tripTypes || []).join(', ') || 'this trip type'}` })),
+    kidDevice() ? null : h('label', { class: 'check-line' }, toLib, h('span', { text: `Also save to Library for ${(trip.tripTypes || []).join(', ') || 'this trip type'}` })),
   ], [btn('Add & next', () => save(true)), btn('Add', () => save(false), 'primary')]);
   setTimeout(() => name.focus(), 250);
 }

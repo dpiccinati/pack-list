@@ -67,14 +67,14 @@ const probe = (p, path) => p.evaluate(async (path) => {
   await k.click('button:has-text("Skip for now")');
   await k.waitForSelector('text=No trips yet', { timeout: 20000 });
   await k.goto(link); await k.waitForTimeout(3000);
-  const jb = k.locator('.sheet button:text-is("Add to the list")'); if (await jb.count()) { await jb.click(); await k.waitForTimeout(1000); }
+  const jb = k.locator('.sheet button:text-is("Join the list")'); if (await jb.count()) { await jb.click(); await k.waitForTimeout(1000); }
   await k.goto(URL0 + '#/trips'); await k.waitForTimeout(1200);
   eq(await tripNames(k), ['Girls weekend'], 'Kyle joined by link');
   const tdoc = await r.evaluate(async (id) => { const F = await import('./vendor/firebase.js'); return (await F.getDoc(F.doc(F.getFirestore(), 'trips/' + id))).data(); }, tid);
   ok(tdoc.households.length === 2 && tdoc.households.every((x) => x.startsWith('u:')) && tdoc.owner.startsWith('u:'), 'personal invite adds just the person, not their crew');
   // David also opens the link -> joins just himself
   await d.goto(link); await d.waitForTimeout(3000);
-  const jb2 = d.locator('.sheet button:text-is("Add to the list")'); if (await jb2.count()) { await jb2.click(); await d.waitForTimeout(1000); }
+  const jb2 = d.locator('.sheet button:text-is("Join the list")'); if (await jb2.count()) { await jb2.click(); await d.waitForTimeout(1000); }
   await d.goto(URL0 + '#/trips'); await d.waitForTimeout(1200);
   eq(await tripNames(d), ['Girls weekend', 'JMT'], 'David after invite');
   // David leaves, then Regan switches to Family
