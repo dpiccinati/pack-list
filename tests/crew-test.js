@@ -84,7 +84,8 @@ const crewCount = (p) => p.locator('.pack-strip-text').innerText();
   const d2 = await user(b, 'Dev', tripLink); await skip(d2);
   await d2.waitForSelector('text=Which traveler are you?');
   ok(!(await d2.locator('.sheet .chip').allTextContents()).includes('Priya'), 'a name someone took isn’t offered');
-  await d2.click('.sheet .chip:text-is("I’m not listed")'); await d2.click('.sheet button:text-is("Join the list")'); await d2.waitForTimeout(1200);
+  await d2.click('.sheet .chip:text-is("I’m not listed")'); await d2.click('.sheet button:text-is("Join the list")');
+  for (let i = 0; i < 20 && !(await lists(o, id)).by['Dev (2)']; i++) await d2.waitForTimeout(400);
   const three = await lists(o, id);
   ok(three.by['Dev (2)'] > 20 && three.by.Dev === before.by.Dev && three.twice === 0, 'another Dev gets a list of their own: ' + JSON.stringify(three.by));
 
@@ -104,7 +105,7 @@ const crewCount = (p) => p.locator('.pack-strip-text').innerText();
   await clearSheets(f);
   ok((await names(f)).includes('Surprise party'), 'in the crew: sees its trips');
   await f.goto(U + '#/settings'); await f.waitForTimeout(700); await f.screenshot({ path: SS + '4-leave.png', fullPage: true });
-  await f.click('button:has-text("Leave crew")'); await f.waitForTimeout(2500);
+  await f.click('button:has-text("Leave crew")'); await f.waitForSelector('.trip-card'); await f.waitForTimeout(500);
   eq(await names(f), ['Desert weekend', 'Priyanka’s own trip'], 'after leaving: own trips are back');
   const crew = await o.evaluate(async () => { const { S } = await import('./ui.js'); return [Object.values(S.household.members).sort(), S.settings.iam, S.devices.map((x) => x.by).sort()]; });
   eq([crew[0], Object.values(crew[1] || {}), crew[2].includes('Priyanka')], [['Devon', 'Jordan'], ['Dev'], false], 'and the crew no longer lists them or their phone');

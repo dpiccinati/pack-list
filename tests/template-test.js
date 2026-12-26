@@ -116,7 +116,7 @@ const SS = require('path').join(__dirname, 'out', 'tpl-');
   eq([has(es, 'Zz inhaler'), has(es, 'Zz sled')], [[], []], 'kid and one-person items skipped when they are not coming');
   await edit((d, tid) => { const c = d[`trips/${tid}/entries`]; for (const k of Object.keys(c)) if (c[k].name === 'Zz thermos') delete c[k]; c.n1 = { name: 'Zz cards', category: 'Ski Gear', person: 'Shared', qty: '', notes: '', status: 'pack', bagId: null }; }, trip3);
   const kidsBefore = (await tpl(id)).entries.filter((e) => e.who === 'kids').length;
-  await menu('Trip options', 'Update “Day Ski” template');
+  await menu('Trip options', 'Save as template'); await p.waitForTimeout(400); await p.click('.menu-item:has-text("Update “Day Ski”")');
   t = await tpl(id);
   eq([who(t, 'Zz thermos'), who(t, 'Zz cards'), who(t, 'Zz sled'), who(t, 'Zz inhaler'), who(t, 'Zz goggles'), who(t, 'Zz socks')],
     [[], ['shared'], ['kids'], ['Ava'], ['each'], ['adults', 'kids']], 'updated; absent travelers’ items kept');

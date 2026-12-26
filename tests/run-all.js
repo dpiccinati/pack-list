@@ -8,8 +8,8 @@ const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-const DEMO = ['addr', 'theme', 'group-edit', 'caticon', 'features', 'fix-test-b', 'gnome', 'guide', 'install', 'pack', 'tuck', 'wx', 'family', 'kid', 'backup', 'sweep', 'review', 'fourth', 'route', 'todo-for', 'template', 'lists', 'daily'];
-const EMU = ['device', 'race', 'share', 'crew', 'join', 'justme', 'delete', 'trial', 'beta', 'feedback'];
+const DEMO = ['addr', 'theme', 'group-edit', 'caticon', 'features', 'fix-test-b', 'guide', 'install', 'pack', 'tuck', 'wx', 'family', 'kid', 'backup', 'sweep', 'review', 'fourth', 'route', 'todo-for', 'template', 'lists', 'daily', 'simple'];
+const EMU = ['device', 'signup', 'race', 'share', 'crew', 'join', 'justme', 'delete', 'trial', 'beta', 'feedback'];
 const args = process.argv.slice(2);
 const withEmu = args.includes('--emulator');
 // "pack", "pack-test" and "pack-test.js" all mean the same test.

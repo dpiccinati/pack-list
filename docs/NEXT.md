@@ -18,7 +18,7 @@ Each item should fit in one chat. Remove an item when it's done.
 | # | Subproject | Done looks like | Waiting on |
 |---|---|---|---|
 | 12 | **Run the beta** | Testers outside David's crew have used the app on a real trip and their feedback is collected. | 9 |
-| 13 | **Act on beta results** | Game modes and weather-tip thresholds are kept, changed or cut based on feedback. | 12 |
+| 13 | **Act on beta results** | The Crew race and weather-tip thresholds are kept, changed or cut based on feedback. | 12 |
 | 14 | **Native wrapper** | The app runs on an iPhone as a Capacitor build from Xcode. | A Mac, 12 |
 | 15 | **Push reminders** | A packing reminder reaches a phone while the app is closed. | David's OK on any Firebase cost, 12; may be easier after 14 |
 | 16 | **Sign in with Apple / Google** | A new user can sign up with either one. | A Mac, an Apple developer account, 12 |

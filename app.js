@@ -730,12 +730,11 @@ async function chooseDevicePerson(name) {
     if (!/^\d{4}$/.test(pin.trim())) { toast('The PIN needs exactly 4 numbers.'); render(); return; }
     if (prompt('Type the PIN again') !== pin) { toast('The PINs didn’t match. Try again.'); render(); return; }
     setProfile({ person: name, pin: await hashPin(pin.trim()) });
-    setGamePrefs({ kid: true, playAs: name });
+    setGamePrefs({ kid: true });
     toast(`This ${kind} is now ${name}’s. Grown-up settings are locked.`);
     location.hash = '#/trips';
   } else {
     setProfile({ person: name, pin: '' });
-    setGamePrefs({ playAs: name || 'All' });
     toast(name ? `This ${kind} is now ${name}’s.` : `This ${kind} is yours again.`);
   }
   syncDevice(); render();
@@ -749,7 +748,7 @@ function kidSettingsView() {
     if (pin == null) return;
     if (!(await pinMatches(pin.trim()))) { toast('That’s not the PIN.'); return; }
     setProfile({ person: '', pin: '' });
-    setGamePrefs({ kid: false, playAs: 'All' });
+    setGamePrefs({ kid: false });
     toast(`Unlocked. This ${kind} is yours again.`);
     syncDevice(); render();
   };
@@ -993,31 +992,55 @@ function mergeBackup(data) {
 }
 
 /* ================= boot ================= */
+// The device can hold a saved copy saying this crew has no settings when it does (the
+// listener started before they were made and missed it). Firebase then keeps trusting that
+// copy, so ask the server with a different query. New settings are only made when the server
+// itself says there are none: anything less could replace a crew's real ones.
+async function findSettings(onFound, tries = 0) {
+  const session = unsubs;
+  const over = () => session !== unsubs || settingsCreated || deleting || S.settings;
+  if (over()) return;
+  try {
+    if (st().mode === 'firebase') {
+      const look = async () => (await st().getLive('meta')).find((x) => x.id === 'settings');
+      let found = await look();
+      if (over()) return;
+      if (!found && await st().existsLive('meta/settings')) {
+        found = await look();
+        if (!found) throw new Error('offline'); // there, but not readable yet: try again
+      }
+      if (over()) return;
+      if (found) { onFound(found); return; }
+    }
+    settingsCreated = true;
+    st().set('meta/settings', { ...STARTER_SETTINGS, people: [{ name: S.user.name, kind: 'adult' }] });
+    // Only a brand-new crew has no settings yet: load the starter Library
+    // (if it's empty) and ask who travels with them.
+    st().get('items').then((have) => { if (!have.length) st().addMany('items', STARTER_ITEMS); }).catch(() => {});
+    S.welcome = true;
+  } catch (e) {
+    // Keep trying while the loading screen is up. Say so once if it's more than no signal.
+    if (!tries && e.message !== 'offline' && !over()) toast(friendlyError(e));
+    setTimeout(() => { if (!over()) findSettings(onFound, tries + 1); }, 4000);
+  }
+}
+
 function startData() {
   if (unsubs.length) return;
+  const onSettings = (d) => {
+    if (!d) { findSettings(onSettings); return; }
+    // "Other" was a placeholder in the first starter set; people are now
+    // added by name (in Settings or while creating a trip).
+    if (!d.otherRemoved && (d.people || []).some((p) => p.name === 'Other')) {
+      st().update('meta/settings', { people: d.people.filter((p) => p.name !== 'Other'), otherRemoved: true });
+    }
+    S.settings = { ...STARTER_SETTINGS, ...d };
+    setCategoryIcons(S.settings.categoryIcons);
+    askWhichTraveler();
+    render();
+  };
   unsubs.push(
-    st().watchDoc('meta/settings', (d, meta) => {
-      if (!d) {
-        if (!meta?.fromCache && !settingsCreated && !deleting) {
-          settingsCreated = true;
-          st().set('meta/settings', { ...STARTER_SETTINGS, people: [{ name: S.user.name, kind: 'adult' }] });
-          // Only a brand-new crew has no settings yet: load the starter Library
-          // (if it's empty) and ask who travels with them.
-          st().get('items').then((have) => { if (!have.length) st().addMany('items', STARTER_ITEMS); }).catch(() => {});
-          S.welcome = true;
-        }
-        return;
-      }
-      // "Other" was a placeholder in the first starter set; people are now
-      // added by name (in Settings or while creating a trip).
-      if (!d.otherRemoved && (d.people || []).some((p) => p.name === 'Other')) {
-        st().update('meta/settings', { people: d.people.filter((p) => p.name !== 'Other'), otherRemoved: true });
-      }
-      S.settings = { ...STARTER_SETTINGS, ...d };
-      setCategoryIcons(S.settings.categoryIcons);
-      askWhichTraveler();
-      render();
-    }),
+    st().watchDoc('meta/settings', onSettings),
     st().watch('items', (l) => { S.items = l; S.loaded.items = true; splitBeachLake(); render(); }),
     st().watch('templates', (l) => { S.templates = l; S.loaded.templates = true; splitBeachLake(); render(); }),
     st().watch('trips', (l) => { S.trips = l; S.loaded.trips = true; renameOldCrew(); splitBeachLake(); render(); }),

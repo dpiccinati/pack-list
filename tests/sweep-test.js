@@ -33,7 +33,6 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails.p
   ok(todos > 0, 'to-do card lists Before You Leave: ' + todos);
   await p.screenshot({ path: SS + '1-overview.png', fullPage: true });
   await p.locator('text=PACK').first().click(); await p.waitForTimeout(800);
-  await p.locator('.chip-row[aria-label="Person"] .chip:has-text("Everyone")').click(); await p.waitForTimeout(300);
   ok(await p.locator('.group-name:text-is("Before You Leave")').count() === 0, 'to-dos are not on the Pack list');
   const strip = await p.locator('.pack-strip-text strong').textContent();
   await p.locator('text=OVERVIEW').first().click(); await p.waitForTimeout(600);

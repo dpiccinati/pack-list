@@ -68,7 +68,8 @@ const sun = (x, y) => `<circle cx='${x}' cy='${y}' r='15' fill='#ffd36b' fill-op
 const moon = (x, y, sky) => `<circle cx='${x}' cy='${y}' r='9' fill='#f4f1e3'/><circle cx='${x + 4}' cy='${y - 3}' r='8' fill='${sky}'/>`;
 const STARS = `<g fill='#fff'><circle cx='24' cy='40' r='.8'/><circle cx='104' cy='34' r='.8'/><circle cx='118' cy='12' r='1.2'/><circle cx='138' cy='40' r='.8'/><circle cx='154' cy='56' r='1'/><circle cx='40' cy='12' r='1'/></g>`;
 const cloud = (x, y, s) => `<path transform='translate(${x} ${y}) scale(${s})' d='M0 10h30a7 7 0 0 0-3-13 9 9 0 0 0-17-3 7 7 0 0 0-10 7 5 5 0 0 0 0 9z' fill='#fff' fill-opacity='.85'/>`;
-const sky = (n, c) => (n ? moon(74, 22, c.sky) + STARS : sun(74, 22) + cloud(104, 36, 0.7) + cloud(124, 54, 0.5) + cloud(14, 40, 0.5));
+// The sun and moon hang just left of the art box, clear of the header's buttons.
+const sky = (n, c) => (n ? moon(-6, 22, c.sky) + STARS : sun(-6, 22) + cloud(104, 36, 0.7) + cloud(124, 54, 0.5) + cloud(14, 40, 0.5));
 const waves = (y, a) => { let d = `M0 ${y}`; for (let x = 0; x < 300; x += 25) d += ` q12.5 -${a} 25 0`; return d + ' V30 H0Z'; };
 
 const GROUND = {
@@ -124,7 +125,7 @@ const FRONT = {
 const svg = (vb, style, inner, par = 'xMaxYMax meet') => `<svg viewBox='${vb}' preserveAspectRatio='${par}' style='${style}' aria-hidden='true'>${inner}</svg>`;
 function sceneHtml(key, n) {
   const c = T[key][n ? 'D' : 'L'];
-  const art = 'position:absolute;right:0;bottom:0;width:160px;height:136px';
+  const art = 'position:absolute;right:0;bottom:0;width:160px;height:136px;overflow:visible';
   return svg(`0 0 160 ${H}`, art, BACK[key](n, c)) +
     svg('0 0 300 30', 'position:absolute;left:0;right:0;bottom:0;width:100%;height:30px', GROUND[key](n), 'none') +
     svg(`0 0 160 ${H}`, art, FRONT[key](n));
@@ -207,7 +208,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 // How long a marker takes to walk to its new place.
 export const WALK_MS = 1200;
 
-// s comes from game.js routeState(): { outfit, line, label, gnome: { p, prev,
+// s comes from game.js routeState(): { outfit, line, count (the line is a packed count), label, gnome: { p, prev,
 // ago, done }, dots: [{ name, text, p, prev, ago, you, kid, more }], onTap }.
 // prev is where the walk began, ago how many ms of it are already done. The gnome
 // climbs (frames for a steep stretch) or walks there with his two frames
@@ -225,7 +226,7 @@ export function routeStrip(key, s) {
       `<svg class='rs-goal' viewBox='0 0 ${S0.gw} ${S0.gh}' style='left:calc(${(S0.gx / SW * 100).toFixed(2)}% + ${S0.gdx}px);top:${S0.gy - S0.gh}px;width:${S0.gw}px;height:${S0.gh}px' aria-hidden='true'>${S0.goal(n)}</svg>`;
     wrap.append(layer);
   }
-  wrap.append(el('span', 'rs-line', s.line));
+  wrap.append(el('span', 'rs-line' + (s.count ? ' packed-line' : ''), s.line));
   // People: badges along the path; bunched-up ones stack a little higher.
   const lanes = [];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;

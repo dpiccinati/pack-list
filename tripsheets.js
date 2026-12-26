@@ -15,7 +15,7 @@ import { STARTER_ITEMS } from './starter-data.js';
 import { gnomeCard, onCheck, claimButton, gameSheet } from './game.js';
 import { inviteText } from './install.js';
 
-import { addToCalendar, entriesFromLibrary, entry, isJustMe, isOwner, isShared, myPeople, ownedBag, packForHome, removeTripDeep, rescaleEntries, savePetItems, scaleForTrip, scopePicker, st, tp, travelerPicker } from './trip.js';
+import { addToCalendar, canPackForHome, entriesFromLibrary, entry, isJustMe, isOwner, isShared, myPeople, ownedBag, packForHome, removeTripDeep, rescaleEntries, savePetItems, scaleForTrip, scopePicker, st, tp, travelerPicker } from './trip.js';
 import { bagsSheet, choiceChips, listOf } from './pack.js';
 import { checkSheet, convertTemplate, entriesFromTemplate, sharedBags, templateEntries, templateForTrip, typedTemplate, updateTemplateFromTrip } from './templates.js';
 
@@ -30,15 +30,13 @@ export function tripMenu(trip) {
     ['Edit trip details', () => editTripSheet(trip), false, 'edit'],
     [isJustMe(trip) ? 'Invite people' : 'Share with another crew', () => shareTripSheet(trip), false, 'people'],
     unlinked(trip) ? ['Which traveler are you?', () => joinTripSheet(trip.id), false, 'star'] : null,
-    ['Manage bags', () => bagsSheet(trip), false, 'bag'],
     ['Game', () => gameSheet(trip), false, 'star'],
-    ['Refresh list from Library', () => syncListWithTrip(trip), false, 'books'],
-    templateForTrip(trip) ? [`Update “${templateForTrip(trip).name}” template`, () => updateTemplateFromTrip(trip, S.t.entries), false, 'layers'] : null,
-    ['Save as template', () => saveTemplateSheet(trip), false, 'layers'],
+    ['Save as template', () => templateMenu(trip), false, 'layers'],
     ['Add to calendar', () => addToCalendar(trip), false, 'calendar'],
-    ['Share list as text', () => shareListText(trip), false, 'note'],
-    ['Print list', () => printList(trip), false, 'doc'],
-    ['Pack for home', () => packForHome(trip), false, 'home'],
+    ['Print or send the list', () => menuSheet('Print or send the list', [
+      ['Send as text', () => shareListText(trip), false, 'note'],
+      ['Print', () => printList(trip), false, 'doc']]), false, 'doc'],
+    canPackForHome(trip) ? ['Pack for home', () => packForHome(trip), false, 'home'] : null,
     isOwner(trip) ? ['Delete trip', async () => {
       if (!confirm(`Delete “${trip.name}” with its checklist, bookings, plans, notes and files? This can’t be undone${isShared(trip) ? ', and it disappears for the other crews too' : ''}.`)) return;
       location.hash = '#/trips';
@@ -51,6 +49,15 @@ export function tripMenu(trip) {
       toast('You left the trip');
     }, true, 'x'],
   ].filter(Boolean));
+}
+
+// A trip made from a template can update that one instead of adding another.
+function templateMenu(trip) {
+  const t = templateForTrip(trip);
+  if (!t) { saveTemplateSheet(trip); return; }
+  menuSheet('Save as template', [
+    [`Update “${t.name}”`, () => updateTemplateFromTrip(trip, S.t.entries), false, 'layers'],
+    ['Save as a new template', () => saveTemplateSheet(trip), false, 'plus']]);
 }
 
 /* ================= share or print the list ================= */

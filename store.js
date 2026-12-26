@@ -382,6 +382,12 @@ async function createFirebaseStore(cfg) {
       if (s.metadata.fromCache) throw new Error('offline');
       return docs(s);
     },
+    // Does the server have this document? Reads can't settle it: they mix in this device's
+    // saved copy, which may wrongly say it's missing. A change only succeeds if it's there.
+    async existsLive(p) {
+      try { await F.updateDoc(ref(p), { checkedAt: Date.now() }); return true; }
+      catch (e) { if (e.code === 'not-found') return false; throw e; }
+    },
     async getDoc(p) { const s = await F.getDoc(ref(p)); return s.exists() ? { ...s.data(), id: s.id } : null; },
     add(p, d) { const r = F.doc(col(p)); store._fire(F.setDoc(r, withOwner(p, d))); return r.id; },
     set(p, d) { store._fire(F.setDoc(ref(p), d)); },

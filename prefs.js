@@ -7,7 +7,7 @@ export const K = {
   trialCarry: 'pack-list-trial-carry', // offer to bring the trial into the new account
   signup: 'pack-list-signup', // open the login screen on "Create account"
   invite: 'pendingInvite', // invite code waiting for sign-in
-  game: 'pack-list-game-v1', // game settings and trophies
+  game: 'pack-list-game-v1', // game settings
   guideSeen: 'pack-list-guide-dismissed',
   installSeen: 'pack-list-install-dismissed',
   enjoyAsked: 'pack-list-enjoy-asked',

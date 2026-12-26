@@ -43,7 +43,7 @@ Vanilla JavaScript ES modules, no build step. Edit a file, reload the page.
 | `inbox.js` | Settings → Feedback inbox, for the development team only: read messages and sort them |
 | `ui.js` | Tiny DOM helper `h()`, sheets, chips, buttons, shared state `S` |
 | `store.js` | Data layer: `localStorage` demo mode, or Firebase (Auth + Firestore, offline cache) |
-| `game.js` | Packing gnome race, family race, kid mode, medals (sprites in `gnomes/`) |
+| `game.js` | Crew race (`family` in the data), kid mode, medals, the walking gnome (sprites in `gnomes/`). The Gnome race was removed in v13v; old trips and phones set to `gnome` count as no game |
 | `kidfun.js` | Kid mode: the sticker burst, sounds, shows for each check-off and the 100% celebration |
 | `guide.js`, `install.js` | "How to use" guide; Add to Home Screen help |
 | `icons.js`, `categories.js` | SVG icons, category icon picker |
@@ -113,6 +113,14 @@ development team's in `isDev()` (his own only, for now) and clicks Publish. Publ
 - Every redraw rebuilds the route strip, and one always lands about 1 s after a tick (the trip's saved
   progress). `seen()` in game.js remembers when a walk began so the new strip carries it on. Tests that
   check short animations should record them inside the page (see `route-test.js`), not look once after a wait.
+- Progress shows once per tab: on the route strip on the Overview, in the count line on Pack. If games are
+  hidden there's no strip, so the Packing card shows it. `oneTraveler(trip)` (trip.js) turns off everything
+  about "who" on a trip for one.
+- **Settings can look missing when they aren't.** A device's saved copy can say `meta/settings` doesn't
+  exist and Firebase won't correct it, even after a reload. `findSettings()` (app.js) asks the server with a
+  different query, and creates settings only when a
+  write (`existsLive`) fails with not-found: an empty read isn't proof. Don't go back to trusting an empty
+  `watchDoc`: people got stuck on "Loading your lists…".
 - Live data can redraw a screen while someone is typing. A text field on a screen (not in a sheet) must
   come from `keptInput`/`kept` in ui.js, with a key that starts with the view's key.
 - Two kinds of invite: a **trip** invite shows one trip; a **crew** invite switches the person to this

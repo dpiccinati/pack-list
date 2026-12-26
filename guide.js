@@ -23,7 +23,7 @@ const SECTIONS = [
       [b('Crew'), ' trips show up for everyone in your crew.'],
       [b('Just me'), ' trips only show up for you. You can still invite people.'],
       ['Bags are optional: on the Pack tab, tap ', b('Filter'), ' → ', b('Manage bags'), '.'],
-      ['Or build it from a ', b('Template'), ' you saved, or copy the list from a past trip. Templates are in the Library: tap one to change it. Its items go by type (everyone, adults, kids, pets or Shared), so it works for whoever comes. A trip started from a template can update it from its ', b('•••'), ' menu.'],
+      ['Or build it from a ', b('Template'), ' you saved, or copy the list from a past trip. Templates are in the Library: tap one to change it. Its items go by type (everyone, adults, kids, pets or Shared), so it works for whoever comes. A trip started from a template can update it: ', b('•••'), ' → ', b('Save as template'), '.'],
       ['A Library quantity like ', b('1 per day'), ' becomes ×5 on a 5-day trip (up to a week’s worth).']),
   ]],
   ['backpack', 'Pack', () => [
@@ -44,7 +44,7 @@ const SECTIONS = [
       ['Trip ', b('•••'), ' → ', b('Add to calendar'), ' puts the trip in your phone’s calendar with two packing reminders.'],
       [b('Plans'), ': ', b('Day by day'), ' is the schedule; ', b('Bookings'), ' holds flights, lodging and rentals with their confirmations. Tap an address, phone number or email to get directions, call or write.'],
       [b('Notes'), ' (in Plans): door codes, Wi-Fi, anything else, plus photos and PDFs. Pinned notes show on the Overview.']),
-    p('The ', b('•••'), ' menu on a trip has the rest: edit details, bags, save as template, share the list as text or print it, and ', b('Pack for home'), ', which unchecks the list on the last day so everyone repacks.'),
+    p('The ', b('•••'), ' menu on a trip has the rest: edit details (bags and ', b('Refresh list from Library'), ' are in there too), save as template, print or send the list, and near the end of the trip ', b('Pack for home'), ', which unchecks the list so everyone repacks.'),
   ]],
   ['people', 'Sharing', () => [
     list(
@@ -55,12 +55,11 @@ const SECTIONS = [
     p('Everyone sees changes as they happen. Without a signal, changes are saved on your phone and sync when you’re back online.'),
   ]],
   ['star', 'Games', () => [
-    p('Packing is more fun as a race. On a trip, tap ', b('••• → Game'), ':'),
+    p('Packing is more fun as a race. On a trip with others, tap ', b('••• → Game'), ':'),
     list(
-      [b('Gnome race'), ': beat the gnome before the deadline. He heckles you if you fall behind.'],
       [b('Crew race'), ': everyone races to pack their own things. Claiming and packing a shared job earns bonus points.'],
       [b('No game'), ': just the list.']),
-    p('In ', b('Settings → Devices & games'), ' you can change the gnome’s attitude, turn on Kid mode (fireworks, a dancing gnome or another surprise for every item), or hide games on your phone.'),
+    p('In ', b('Settings → Devices & games'), ' you can change the gnome’s attitude in the Crew race, turn on Kid mode (fireworks, a dancing gnome or another surprise for every item), or hide games on your phone.'),
     p('Packing with a kid’s phone or tablet? There, set ', b('This device'), ' to your kid. Their list opens first, Kid mode turns on, items can’t be edited or deleted, and a PIN locks the grown-up settings.'),
   ]],
   ['phone', 'Get the app on your phone', () => [
