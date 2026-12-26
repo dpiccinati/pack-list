@@ -46,7 +46,7 @@ const clearSheets = (p) => p.evaluate(() => document.querySelectorAll('.sheet-ba
   await o.click('.sheet button:text-is("Send invite")'); const link = await shared(o);
   // The organizer doesn't want any Shared items.
   await o.evaluate(async (id) => { const F = await import('./vendor/firebase.js'); const s = await F.getDocs(F.collection(F.getFirestore(), `trips/${id}/entries`)); const w = F.writeBatch(F.getFirestore()); s.forEach((d) => { if (d.data().person === 'Shared') w.delete(d.ref); }); await w.commit(); }, id);
-  const join = async (name) => { const p = await user(b, name, link); await skip(p); await p.waitForSelector('text=Which traveler are you?'); await p.waitForTimeout(400); return p; };
+  const join = async (name) => { const p = await user(b, name, link); await skip(p); await p.waitForSelector('.sheet h2:has-text("Welcome to")'); await p.waitForTimeout(400); return p; };
   const pickName = async (p, n) => { await p.click(`.sheet .chip:text-is("${n}")`); await p.click('.sheet button:text-is("Join the list")'); await p.waitForTimeout(900); };
   const trip = () => o.evaluate(async (id) => { const { S } = await import('./ui.js'); const t = S.trips.find((x) => x.id === id); return [[...t.travelers].sort(), Object.values(t.iam).sort()]; }, id);
   const [x, y] = await Promise.all([join('Xena'), join('Yuri')]);
@@ -67,6 +67,12 @@ const clearSheets = (p) => p.evaluate(() => document.querySelectorAll('.sheet-ba
   await n.click('[aria-label="Trip options"]'); await n.waitForTimeout(300);
   ok(!(await n.locator('.menu-item').allInnerTexts()).includes('Which traveler are you?'), 'and then the menu stops asking');
   await clearSheets(n);
+  // Ned is Sam now, so a real Sam who skips the question can still answer it later.
+  const sam = await join('Sam'); await sam.click('.sheet button:text-is("Not now")'); await sam.waitForTimeout(500);
+  await sam.click('[aria-label="Trip options"]'); await sam.waitForTimeout(300);
+  ok((await sam.locator('.menu-item').allInnerTexts()).includes('Which traveler are you?'), 'same name as someone taken: the menu still asks');
+  await sam.click('.menu-item:has-text("Which traveler are you?")'); await sam.waitForTimeout(500); await sam.click('.sheet button:text-is("Join the list")'); await sam.waitForTimeout(900);
+  ok((await trip())[1].includes('Sam (2)'), 'and gives them a list of their own');
   // Leaving a crew needs a connection.
   await o.goto(U + '#/settings'); await o.waitForTimeout(600); await o.click('button:has-text("Invite to crew")');
   const q = await user(b, 'Quinn', await shared(o)); await q.waitForSelector('text=Which traveler are you?'); await q.waitForTimeout(1500); await clearSheets(q);

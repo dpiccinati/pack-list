@@ -133,8 +133,14 @@ export const myName = () => profile().person || myTraveler() || S.user?.name || 
 const iamIn = (doc, names) => { const n = doc?.iam?.[ctx.store?.me]; return n && names.includes(n) ? n : ''; };
 export const myCrewName = () => iamIn(S.settings, people().map((p) => p.name)) || S.user?.name || '';
 // People can be on this trip without the app knowing which of them is you.
-export const unlinked = (trip) => ctx.store?.mode === 'firebase' && !kidDevice() && !profile().person
-  && !(trip.travelers || []).some((n) => n === (iamIn(trip, trip.travelers || []) || myCrewName()));
+// Also when someone else already said they're the one with your name.
+export function unlinked(trip) {
+  if (ctx.store?.mode !== 'firebase' || kidDevice() || profile().person) return false;
+  const names = trip.travelers || [];
+  if (iamIn(trip, names)) return false;
+  const mine = myCrewName();
+  return !names.includes(mine) || Object.entries(trip.iam || {}).some(([k, n]) => k !== ctx.store.me && n === mine);
+}
 function myTraveler() {
   const trip = S.t.id && S.trips.find((t) => t.id === S.t.id);
   return (trip && iamIn(trip, trip.travelers || [])) || myCrewName();
