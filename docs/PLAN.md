@@ -675,3 +675,23 @@ David picked these from eight ideas (left out: Tournament Day, Cruise, Visiting 
   list aren't touched; a type it had removed comes back with its items.
 - Code: `starter-data.js`, `loadStarter()` in `app.js`. Test: `tests/lists-test.js`.
 - The landing page (`about.html`) names all 11 trip types (v13t).
+
+## 26. Seven fixes from the user review: BUILT 2026-12-25 (v13u)
+
+The app was tried as a parent with three kids, a solo traveler, a group of friends, a
+partner, a kid on their own phone and a pet owner. David approved fixing these:
+
+- **Friends get a trip-only invite.** The prompt after New trip used to invite people to the
+  whole crew, which hid their own trips. Crew invites stay in Settings, which now has
+  **Leave crew** for anyone who joined someone else's.
+- **"Which traveler are you?"** on joining a trip or crew, so Samantha gets Sam's list.
+  Whoever already has a list keeps it: joining no longer adds every item twice.
+- **Typing isn't lost** when live data redraws "Who travels with you?" or Settings.
+- **Dates are local**: a trip ending today isn't under Past trips in the evening.
+- **Kid devices** can't edit or delete items or bags; tapping a row checks it off.
+- **The Pack list starts higher**: slim header, and Search and Filter moved up beside the
+  count, which leaves the whole row for people.
+- **From the code review:** joining adds no Shared items the organizer left out; two people
+  joining at once both get on; ••• → **Which traveler are you?** links someone who skipped it;
+  Edit trip, the post-trip review and Pack for home are closed on kid devices.
+- No rules change. Tests: `crew-test.js`, `join-test.js` (emulator), `daily-test.js`.

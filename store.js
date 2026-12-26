@@ -200,9 +200,9 @@ async function createFirebaseStore(cfg) {
               await b.commit();
             }
           }
-          if (drop.length) {
+          if (drop.length || t.iam?.[me]) {
             await F.updateDoc(F.doc(db, 'trips', t.id), {
-              households: F.arrayRemove(...drop), ...Object.fromEntries(drop.map((k) => [`familyNames.${k}`, F.deleteField()])),
+              [`iam.${me}`]: F.deleteField(), ...(drop.length ? { households: F.arrayRemove(...drop) } : {}), ...Object.fromEntries(drop.map((k) => [`familyNames.${k}`, F.deleteField()])),
             });
           }
         }
@@ -213,12 +213,9 @@ async function createFirebaseStore(cfg) {
           for (const sub of ['items', 'templates', 'meta', 'devices']) await wipe(`households/${hid}/${sub}`);
           await F.deleteDoc(F.doc(db, 'households', hid));
         } else {
-          // Their name shouldn't stay on the crew's device list. Entries hold a name, not
-          // an id, so if someone else in the crew shares it, only this device goes.
-          const names = hs.data().members, name = names[u.uid];
-          const shared = Object.entries(names).some(([id, n]) => id !== u.uid && n === name);
-          const theirs = docs(await F.getDocs(F.collection(db, `households/${hid}/devices`))).filter((d) => d.id === device || (!shared && d.by === name));
-          for (const d of theirs) await F.deleteDoc(F.doc(db, 'households', hid, 'devices', d.id));
+          await F.updateDoc(F.doc(db, 'households', hid, 'meta', 'settings'), { [`iam.${me}`]: F.deleteField() }).catch(() => {});
+          // Their name shouldn't stay on the crew's device list.
+          await store._dropDevices(hid, u.uid, hs.data().members, device);
           await F.updateDoc(F.doc(db, 'households', hid), { [`members.${u.uid}`]: F.deleteField() });
         }
       }
@@ -270,6 +267,34 @@ async function createFirebaseStore(cfg) {
       store.hid = invite.householdId;
       await F.updateDoc(F.doc(db, 'households', invite.householdId), { [`members.${u.uid}`]: name });
     },
+    // Leave a crew you joined and go back to your own (made now if you never had one).
+    async leaveCrew(device) {
+      const u = auth.currentUser, old = store.hid, home = F.doc(db, 'households', old);
+      const names = (await F.getDoc(home)).data()?.members || {}, name = names[u.uid];
+      await store._dropDevices(old, u.uid, names, device).catch(() => {});
+      await F.updateDoc(F.doc(db, 'households', old, 'meta', 'settings'), { [`iam.${meKey()}`]: F.deleteField() }).catch(() => {});
+      // Leaving the old crew and moving the profile happen together or not at all.
+      const b = F.writeBatch(db);
+      b.update(home, { [`members.${u.uid}`]: F.deleteField() });
+      const me = u.displayName || name || u.email.split('@')[0];
+      b.set(F.doc(db, 'users', u.uid), { householdId: u.uid, name: me, email: u.email });
+      await b.commit();
+      store.hid = u.uid;
+      const own = await F.getDoc(F.doc(db, 'households', u.uid));
+      if (!own.exists()) await F.setDoc(F.doc(db, 'households', u.uid), { name: `${me}’s crew`, members: { [u.uid]: me }, createdAt: Date.now() });
+    },
+    // Someone leaving a crew takes their devices off its list. Entries hold a name, not
+    // an id, so if someone else in the crew shares it, only this device goes.
+    async _dropDevices(hid, id, names, device) {
+      const name = names[id];
+      const shared = Object.entries(names).some(([x, n]) => x !== id && n === name);
+      const theirs = docs(await F.getDocs(F.collection(db, `households/${hid}/devices`))).filter((d) => d.id === device || (!shared && d.by === name));
+      for (const d of theirs) await F.deleteDoc(F.doc(db, 'households', hid, 'devices', d.id));
+    },
+    // Puts people on a trip without touching anyone added at the same moment. iam: which one you are.
+    addTravelers(tripId, names, iam) {
+      store._fire(F.updateDoc(F.doc(db, 'trips', tripId), { travelers: F.arrayUnion(...names), [`iam.${meKey()}`]: iam }));
+    },
     async getInvite(code) {
       const s = await F.getDoc(F.doc(db, 'invites', code));
       return s.exists() ? s.data() : null;
@@ -290,7 +315,7 @@ async function createFirebaseStore(cfg) {
     leaveTrip(tripId) {
       const me = meKey();
       store._fire(F.updateDoc(F.doc(db, 'trips', tripId), {
-        households: F.arrayRemove(store.hid, me), [`familyNames.${store.hid}`]: F.deleteField(), [`familyNames.${me}`]: F.deleteField(),
+        [`iam.${me}`]: F.deleteField(), households: F.arrayRemove(store.hid, me), [`familyNames.${store.hid}`]: F.deleteField(), [`familyNames.${me}`]: F.deleteField(),
       }));
     },
     // Switch a trip between the family's and "Just me".

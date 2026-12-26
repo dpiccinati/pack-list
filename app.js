@@ -7,13 +7,13 @@ import { feedbackSheet, feedbackButton } from './feedback.js';
 import { inboxView, inboxRow, loadInbox, clearInbox } from './inbox.js';
 import { STARTER_SETTINGS, STARTER_ITEMS } from './starter-data.js';
 import {
-  S, ctx, render, $, h, lc, toast, myName, kidDevice, kindOf, humans, friendlyError, catIndex, byName, isTodo, todoWhen, packCategories, shareLink, inviteUrl, KINDS, kindInput, isPetKind,
-  btn, iconBtn, field, selectEl, textInput, chipRow, chipPicker, openSheet, menuSheet, bar, fab,
+  S, ctx, render, $, h, lc, toast, myName, kidDevice, kindOf, humans, friendlyError, catIndex, byName, sameFirstName, isTodo, todoWhen, packCategories, shareLink, inviteUrl, KINDS, kindInput, isPetKind,
+  btn, iconBtn, field, selectEl, textInput, chipRow, chipPicker, openSheet, menuSheet, bar, fab, todayStr, kept, keptInput, forgetKept, resetKept, unlinked, myCrewName,
 } from './ui.js';
 import { icon, categoryIcon, catColor, typeTheme, TOPO, setCategoryIcons } from './icons.js';
 import { syncTrip, tripView, tripCard, reminderBanners, reviewBanners } from './trip.js';
 import { newTripSheet, joinTripSheet } from './tripsheets.js';
-import { whenField } from './pack.js';
+import { choiceChips, whenField } from './pack.js';
 import { categoriesSheet } from './categories.js';
 import { gameSettingsCard, gamesSummary, setGamePrefs } from './game.js';
 import { installCard, installSheet, afterJoinInstall, inviteText, isStandalone } from './install.js';
@@ -56,6 +56,9 @@ function doRender() {
   const v = currentView();
   const y = resetScroll ? 0 : window.scrollY;
   resetScroll = false;
+  forgetKept(v.key);
+  // Kept fields are moved into the new markup; put the cursor back afterwards.
+  const typing = document.activeElement;
   if (shellKey !== v.key || !$('[data-slot=top]', app)) {
     shellKey = v.key;
     const search = v.search
@@ -78,10 +81,12 @@ function doRender() {
   const fill = (slot, fn) => $(`[data-slot=${slot}]`, app).replaceChildren(...[fn?.()].flat(Infinity).filter(Boolean));
   applyTheme(v.theme || null);
   $('[data-slot=header]', app).classList.toggle('themed', !!v.theme);
+  $('[data-slot=header]', app).classList.toggle('slim', !!v.slim);
   fill('header', v.header);
   fill('top', v.top);
   // Screens without a top bar (sign-in, crew setup) get a link instead.
   fill('bottom', () => [v.bottom?.(), v.header || v.key === 'loading' ? null : h('div', { class: 'list-footer' }, btn('Send feedback', () => feedbackSheet(), 'link', 'chat'))]);
+  if (typing !== document.activeElement && typing?.matches?.('input, textarea') && app.contains(typing)) typing.focus({ preventScroll: true });
   renderTabs(v.tab);
   window.scrollTo(0, y);
   syncCollapse();
@@ -230,8 +235,8 @@ function loginView() {
 
 /* ================= family setup ================= */
 function familySetupView() {
-  const fam = textInput(`${S.user.name}’s crew`, 'e.g. The Smiths, Ski buddies');
-  const code = textInput('', 'Paste an invite link or code');
+  const fam = keptInput('family-setup:name', 'e.g. The Smiths, Ski buddies', null, `${S.user.name}’s crew`);
+  const code = keptInput('family-setup:code', 'Paste an invite link or code', null);
   const err = h('p', { class: 'error' });
   const create = async () => {
     const n = fam.value.trim();
@@ -266,6 +271,31 @@ function familySetupView() {
   };
 }
 
+// Right after joining a crew: the crew may already pack for you under another name
+// ("Sam" for Samantha). Pick it once so your list opens first.
+let askWho = false;
+function askWhichTraveler() {
+  if (!askWho || !S.settings || !S.household) return;
+  askWho = false;
+  const ppl = S.settings.people, names = ppl.map((p) => p.name);
+  if (names.includes(myCrewName())) return;
+  const taken = [...Object.values(S.household.members || {}), ...Object.values(S.settings.iam || {})];
+  const open = humans(names).filter((n) => !taken.includes(n));
+  const me = S.user.name;
+  const add = () => { const now = S.settings.people; if (!now.some((p) => p.name === me)) st().update('meta/settings', { people: [...now, { name: me, kind: 'adult' }] }); };
+  if (!open.length) { add(); return; }
+  const pick = choiceChips([...open.map((n) => [n, n]), ['', 'I’m not listed']], sameFirstName(open, me) ?? null);
+  const save = () => {
+    const n = pick.getValue();
+    if (n == null) { toast('Pick your name.'); return; }
+    if (n) st().update('meta/settings', { [`iam.${st().me}`]: n }); else add();
+    close();
+  };
+  const close = openSheet('Which traveler are you?', [
+    h('p', { text: 'Your crew already packs for these people. Pick yourself and your list opens first.' }), pick,
+  ], [btn('Save', save, 'primary')]);
+}
+
 // After sign-in: find the user's family (joining or claiming one if needed).
 async function resolveProfile() {
   S.profile = undefined; render();
@@ -279,8 +309,8 @@ async function resolveProfile() {
       if (!invite) { pref.remove(K.invite); toast('That invite link isn’t valid anymore.'); }
     }
     if (invite?.type === 'household' && profile?.householdId !== invite.householdId) {
-      const ok = !profile || confirm('Join this crew? You’ll switch from your current crew’s Library and trips to theirs.');
-      if (ok) { await st().joinHousehold(pending, invite); profile = { householdId: invite.householdId }; toast('You joined the crew'); afterJoinInstall(); }
+      const ok = !profile || confirm('Join this crew? You’ll see their Library and trips instead of your own. Yours are kept: leave the crew in Settings to go back to them.');
+      if (ok) { await st().joinHousehold(pending, invite); profile = { householdId: invite.householdId }; askWho = true; toast('You joined the crew'); afterJoinInstall(); }
       pref.remove(K.invite);
     }
     if (!profile) {
@@ -323,17 +353,17 @@ async function afterProfile(profile) {
 // Shown once, right after a new crew is created (not to people joining one).
 function welcomeView() {
   const s = S.settings;
-  const newPerson = textInput('', 'Name of a person or pet');
-  const newKind = kindInput();
+  const newPerson = keptInput('welcome:person', 'Name of a person or pet', () => add());
+  const newKind = kept('welcome:kind', () => kindInput());
   const save = (people) => st().update('meta/settings', { people });
   const add = () => {
     const n = newPerson.value.trim();
     if (!n || s.people.some((x) => lc(x.name) === lc(n))) return;
     save([...s.people, { name: n, kind: newKind.getValue() }]);
+    resetKept('welcome:kind'); // the next one starts as an adult
     newPerson.value = '';
     setTimeout(() => $('.welcome-add input')?.focus(), 50);
   };
-  newPerson.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
   const done = () => {
     S.welcome = false; shellKey = null; render();
     const pending = pref.get(K.invite);
@@ -375,13 +405,16 @@ async function acceptInvite(code) {
       stopData(); resolveProfile();
       return;
     }
-    if (S.trips.some((t) => t.id === invite.tripId)) { location.hash = `#/trip/${invite.tripId}/pack`; return; }
+    const known = S.trips.find((t) => t.id === invite.tripId);
+    if (known) { location.hash = `#/trip/${invite.tripId}/pack`; if (unlinked(known)) setTimeout(() => joinTripSheet(invite.tripId), 900); return; }
     await st().joinTrip(code, invite, invite.personal ? S.user.name : S.household?.name || `${S.user.name}’s crew`, !!invite.personal);
     toast('You joined the trip');
     track('invite_join');
     afterJoinInstall();
     location.hash = `#/trip/${invite.tripId}/pack`;
-    setTimeout(() => joinTripSheet(invite.tripId), 900);
+    // The trip can take a moment to arrive after joining.
+    const ask = (tries) => setTimeout(() => (S.trips.some((t) => t.id === invite.tripId) ? joinTripSheet(invite.tripId) : tries && ask(tries - 1)), 900);
+    ask(10);
   } catch (ex) { toast(friendlyError(ex)); }
 }
 
@@ -418,14 +451,32 @@ export function familyInvite(message) {
     .catch((ex) => toast(friendlyError(ex)));
 }
 
+// Back to your own crew. This one keeps its trips and Library.
+async function leaveCrew() {
+  const name = S.household?.name || 'this crew';
+  if (!navigator.onLine) { toast('You need a connection to leave a crew.'); return; }
+  if (!confirm(`Leave “${name}”? You go back to your own Library and trips. “${name}” keeps its trips, and you won’t see them anymore. Your other devices will need to sign in again.`)) return;
+  // Stop listening first: this device leaving the crew's list would look like someone removed it.
+  const names = [S.user.name, myCrewName()];
+  stopData();
+  S.busy = 'Leaving the crew…'; render();
+  try {
+    await st().leaveCrew(deviceId());
+    if (!names.includes(profile().person)) setProfile({ person: '', pin: '' });
+    location.hash = '#/trips';
+    await afterProfile({ householdId: st().hid });
+    toast(`You left ${name}`);
+  } catch (ex) { S.busy = null; toast(friendlyError(ex)); resolveProfile(); }
+}
+
 /* ================= trips dashboard ================= */
 function tripsView() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayStr();
   const endOf = (t) => t.endDate || t.startDate || '';
   const upcoming = S.trips.filter((t) => !t.startDate || endOf(t) >= today)
     .sort((a, b) => (a.startDate || '9999').localeCompare(b.startDate || '9999') || (b.createdAt || 0) - (a.createdAt || 0));
   const past = S.trips.filter((t) => t.startDate && endOf(t) < today).sort((a, b) => endOf(b).localeCompare(endOf(a)));
-  const hello = S.user?.name && S.user.name !== 'Me' ? `Hi, ${myName()}` : 'Your trips';
+  const hello = S.user?.name && S.user.name !== 'Me' ? `Hi, ${profile().person || S.user.name}` : 'Your trips';
   return {
     key: 'trips', tab: 'trips',
     header: () => bar('Trips', { actions: [iconBtn('help', 'How to use PackTogether', guideSheet), kidDevice() ? null : btn('New trip', () => newTripSheet(), 'primary small', 'plus')].filter(Boolean) }),
@@ -435,7 +486,7 @@ function tripsView() {
       h('div', { class: 'page-intro' }, h('span', { class: 'eyebrow', text: hello }),
         h('p', { text: upcoming.length ? `${upcoming.length} trip${upcoming.length > 1 ? 's' : ''} on the calendar.` : 'Where to next?' })),
       reminderBanners(upcoming),
-      reviewBanners(past),
+      kidDevice() ? null : reviewBanners(past),
       st().trial ? trialBanner() : st().mode === 'local' ? h('div', { class: 'banner' }, icon('compass'), h('span', { text: 'Demo mode: lists are saved on this device only. See SETUP.md to turn on accounts and sharing.' })) : null,
       carryCard(),
       upcoming.length ? h('div', { class: 'trip-list' }, upcoming.map(tripCard)) : null,
@@ -661,7 +712,7 @@ function devicesView() {
 // Who uses this device. Set to a kid, it locks the grown-up settings with a PIN.
 function deviceCard() {
   const kind = deviceKind();
-  const others = humans(S.settings.people.map((p) => p.name)).filter((n) => n !== S.user.name);
+  const others = humans(S.settings.people.map((p) => p.name)).filter((n) => n !== S.user.name && n !== myCrewName());
   const sel = selectEl([['', `${S.user.name} (you)`], ...others.map((n) => [n, kindOf(n) === 'kid' ? `${n} (kid)` : n])], profile().person);
   sel.setAttribute('aria-label', 'Who uses this device');
   sel.addEventListener('change', () => chooseDevicePerson(sel.value));
@@ -766,12 +817,11 @@ function planLine() {
 function settingsView() {
   const s = S.settings;
   const saveSettings = (patch) => st().update('meta/settings', patch);
-  const nameInput = textInput(S.user.name, 'Your name');
+  const nameInput = keptInput('settings:name', 'Your name', null, S.user.name);
 
   const listEditor = (title, singular, values, key, ic, hint) => {
-    const add = textInput('', 'New ' + singular);
+    const add = keptInput('settings:' + key, 'New ' + singular, () => doAdd());
     const doAdd = () => { const v = add.value.trim(); if (!v || values.includes(v)) return; saveSettings({ [key]: [...values, v] }); add.value = ''; };
-    add.addEventListener('keydown', (e) => { if (e.key === 'Enter') doAdd(); });
     return h('section', { class: 'card' },
       h('div', { class: 'card-head' }, h('h3', {}, icon(ic), title)), hint ? h('p', { class: 'hint', text: hint }) : null,
       h('div', { class: 'tag-list' }, values.map((v, i) => h('span', { class: 'tag' }, v,
@@ -780,12 +830,13 @@ function settingsView() {
       h('div', { class: 'add-line' }, add, btn('Add', doAdd)));
   };
 
-  const newPerson = textInput('', 'Name of a person or pet');
-  const newKind = kindInput();
+  const newPerson = keptInput('settings:person', 'Name of a person or pet', () => addPerson());
+  const newKind = kept('settings:kind', () => kindInput());
   const addPerson = () => {
     const n = newPerson.value.trim();
     if (!n || s.people.some((p) => p.name === n)) return;
     saveSettings({ people: [...s.people, { name: n, kind: newKind.getValue() }] });
+    resetKept('settings:kind');
     newPerson.value = '';
   };
 
@@ -818,7 +869,9 @@ function settingsView() {
           h('span', { class: 'avatar sm', text: n.slice(0, 2).toUpperCase() }), h('span', { class: 'person-name', text: n })))),
         h('div', { class: 'btn-row' },
           btn('Invite to crew', familyInvite, 'primary', 'people'),
-          btn('Rename', () => { const n = prompt('Crew name', S.household?.name || ''); if (n && n.trim()) st().update(`households/${st().hid}`, { name: n.trim() }); }, '', 'edit'))) : null,
+          btn('Rename', () => { const n = prompt('Crew name', S.household?.name || ''); if (n && n.trim()) st().update(`households/${st().hid}`, { name: n.trim() }); }, '', 'edit'),
+          // Only for people who joined someone else's crew, and never the last one in it.
+          st().me !== 'u:' + st().hid && Object.keys(S.household?.members || {}).length > 1 ? btn('Leave crew', leaveCrew, 'danger') : null)) : null,
       h('a', { class: 'card settings-row', href: '#/settings/devices' },
         h('span', { class: 'cat-ic', style: '--c:var(--rust)' }, icon('phone')),
         h('span', { class: 'settings-row-main' }, h('strong', { text: 'Devices & games' }), h('span', { class: 'muted', text: `This ${deviceKind()}: ${profile().person || S.user.name} · ${gamesSummary()}` })),
@@ -962,6 +1015,7 @@ function startData() {
       }
       S.settings = { ...STARTER_SETTINGS, ...d };
       setCategoryIcons(S.settings.categoryIcons);
+      askWhichTraveler();
       render();
     }),
     st().watch('items', (l) => { S.items = l; S.loaded.items = true; splitBeachLake(); render(); }),
@@ -972,7 +1026,7 @@ function startData() {
     S.household = d;
     // Every crew is on the beta plan until paid plans exist (see planLine).
     if (d && !d.plan && !deleting && !st().trial) st().update(`households/${st().hid}`, { plan: 'beta', maxAdults: 6 });
-    renameOldCrew(); render();
+    renameOldCrew(); askWhichTraveler(); render();
   }));
   // This crew's devices. If this one disappears from the list, someone removed
   // it: sign out here.

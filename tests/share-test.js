@@ -70,14 +70,14 @@ const texts = async (p, sel) => (await p.locator(sel).allTextContents()).map((s)
   // 5. Kyle opens the link
   await k.goto(tripLink); await k.waitForTimeout(3000);
   await k.screenshot({ path: SS + '4-join.png' });
-  const joinBtn = k.locator('.sheet button:text-is("Add to the list")');
+  const joinBtn = k.locator('.sheet button:text-is("Join the list")');
   if (await joinBtn.count()) {
     await k.click('.sheet .chip:text-is("Jen")');
     await joinBtn.click(); await k.waitForTimeout(1200);
   } else ok(false, 'join sheet shown');
   ok(k.url().endsWith('#/trip/jmt/pack'), 'Kyle lands on the shared trip');
   const kChips = (await k.locator('.chip-row >> nth=0').innerText()).replace(/\n/g, ' ');
-  ok(await k.locator('.item').count() > 30 && kChips.includes('Kyle') && kChips.includes('Jen'), 'Kyle and Jen get their lists: ' + kChips);
+  ok(await k.locator('.item').count() > 20 && /Shared 3\b/.test(kChips) && kChips.includes('Kyle') && kChips.includes('Jen'), 'Kyle and Jen get their lists, and bring no Shared items: ' + kChips);
   await k.screenshot({ path: SS + '5-kyle-pack.png' });
   await d.waitForTimeout(1500);
   await d.goto(URL0 + '#/trip/jmt/pack'); await d.waitForTimeout(1500);

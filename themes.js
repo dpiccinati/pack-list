@@ -275,7 +275,7 @@ function onScroll() {
   ticking = true;
   requestAnimationFrame(() => {
     ticking = false;
-    const el = document.querySelector('.th-head');
+    const el = document.querySelector('.appbar:not(.slim) .th-head');
     if (el) el.style.setProperty('--t', Math.min(Math.max(window.scrollY / COLLAPSE, 0), 1).toFixed(3));
   });
 }
