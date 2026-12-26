@@ -81,6 +81,7 @@ These use fake accounts on a local emulator; they never touch the real database.
 |---|---|
 | `share-test.js` | Crew sharing, a trip shared with another crew, privacy probes |
 | `crew-test.js` | Trip-only invites, no doubled lists, which traveler you are, leaving a crew, typing survives redraws |
+| `join-test.js` | Two people joining at once, no Shared items brought along, linking yourself later, leaving a crew offline |
 | `justme-test.js` | "Just me" trips and the rules that protect them |
 | `delete-test.js` | Delete account (last member vs. not) |
 | `trial-test.js` | "Try it first" and bringing the trial into a new account |

@@ -14,7 +14,7 @@ import { STARTER_ITEMS } from './starter-data.js';
 import { gnomeCard, onCheck, claimButton, gameSheet } from './game.js';
 import { inviteText } from './install.js';
 
-import { bagIconFor, entry, ownedBag, packables, st, tp } from './trip.js';
+import { bagIconFor, entry, oneTraveler, ownedBag, packables, st, tp } from './trip.js';
 
 /* ---------- pack ---------- */
 // The Pack tab opens on "My list" (you + Shared) the first time a trip is

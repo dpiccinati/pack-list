@@ -691,4 +691,7 @@ partner, a kid on their own phone and a pet owner. David approved fixing these:
 - **Kid devices** can't edit or delete items or bags; tapping a row checks it off.
 - **The Pack list starts higher**: slim header, and Search and Filter moved up beside the
   count, which leaves the whole row for people.
-- No rules change. Tests: `crew-test.js` (emulator), `daily-test.js`.
+- **From the code review:** joining adds no Shared items the organizer left out; two people
+  joining at once both get on; ••• → **Which traveler are you?** links someone who skipped it;
+  Edit trip, the post-trip review and Pack for home are closed on kid devices.
+- No rules change. Tests: `crew-test.js`, `join-test.js` (emulator), `daily-test.js`.

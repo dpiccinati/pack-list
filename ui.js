@@ -132,6 +132,9 @@ export const myName = () => profile().person || myTraveler() || S.user?.name || 
 // joined that trip, in the crew's settings for people who joined the crew.
 const iamIn = (doc, names) => { const n = doc?.iam?.[ctx.store?.me]; return n && names.includes(n) ? n : ''; };
 export const myCrewName = () => iamIn(S.settings, people().map((p) => p.name)) || S.user?.name || '';
+// People can be on this trip without the app knowing which of them is you.
+export const unlinked = (trip) => ctx.store?.mode === 'firebase' && !kidDevice() && !profile().person
+  && !(trip.travelers || []).some((n) => n === (iamIn(trip, trip.travelers || []) || myCrewName()));
 function myTraveler() {
   const trip = S.t.id && S.trips.find((t) => t.id === S.t.id);
   return (trip && iamIn(trip, trip.travelers || [])) || myCrewName();
@@ -149,6 +152,7 @@ export function kept(key, make) {
   if (!keptEls.has(key)) keptEls.set(key, make());
   return keptEls.get(key);
 }
+export const resetKept = (key) => keptEls.delete(key);
 export const forgetKept = (view) => { for (const k of keptEls.keys()) if (!k.startsWith(view + ':')) keptEls.delete(k); };
 // A kept text field; Enter runs the newest onEnter.
 export function keptInput(key, placeholder, onEnter, value = '') {

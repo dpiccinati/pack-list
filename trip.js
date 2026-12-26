@@ -321,7 +321,7 @@ function overviewTab(trip) {
   const until = trip.startDate ? daysBetween(todayStr(), trip.startDate) : -1;
   const leaving = until === 0 || until === 1;
   const over = !!trip.startDate && tripEnd(trip) < todayStr(); // no forecast, to-dos or plans to look ahead to
-  return { top: () => [reviewCard(trip), leaving ? sweepCard(trip) : null, homeDay(trip) ? homeCard(trip) : null, gnomeCard(trip), over ? null : [placesCard(trip), weatherCard(trip)], packingCard(trip), over ? null : [todoCard(trip), upNextCard(trip)], pinnedNotesCard(trip)] };
+  return { top: () => [kidDevice() ? null : reviewCard(trip), leaving ? sweepCard(trip) : null, homeDay(trip) && !kidDevice() ? homeCard(trip) : null, gnomeCard(trip), over ? null : [placesCard(trip), weatherCard(trip)], packingCard(trip), over ? null : [todoCard(trip), upNextCard(trip)], pinnedNotesCard(trip)] };
 }
 
 /* ---------- going home ---------- */
@@ -472,7 +472,7 @@ function sweepSheet(trip) {
 
 function weatherCard(trip) {
   if (!trip.place) {
-    if (!trip.destination) return null;
+    if (!trip.destination || kidDevice()) return null;
     return h('section', { class: 'card' }, cardHead('sun', 'Weather'),
       h('p', { class: 'muted', text: 'Pick the exact place to see the forecast.' }),
       btn('Set weather location', () => editTripSheet(trip), 'small', 'pin'));

@@ -8,7 +8,7 @@ import { inboxView, inboxRow, loadInbox, clearInbox } from './inbox.js';
 import { STARTER_SETTINGS, STARTER_ITEMS } from './starter-data.js';
 import {
   S, ctx, render, $, h, lc, toast, myName, kidDevice, kindOf, humans, friendlyError, catIndex, byName, sameFirstName, isTodo, todoWhen, packCategories, shareLink, inviteUrl, KINDS, kindInput, isPetKind,
-  btn, iconBtn, field, selectEl, textInput, chipRow, chipPicker, openSheet, menuSheet, bar, fab, todayStr, kept, keptInput, forgetKept, myCrewName,
+  btn, iconBtn, field, selectEl, textInput, chipRow, chipPicker, openSheet, menuSheet, bar, fab, todayStr, kept, keptInput, forgetKept, resetKept, unlinked, myCrewName,
 } from './ui.js';
 import { icon, categoryIcon, catColor, typeTheme, TOPO, setCategoryIcons } from './icons.js';
 import { syncTrip, tripView, tripCard, reminderBanners, reviewBanners } from './trip.js';
@@ -282,7 +282,7 @@ function askWhichTraveler() {
   const taken = [...Object.values(S.household.members || {}), ...Object.values(S.settings.iam || {})];
   const open = humans(names).filter((n) => !taken.includes(n));
   const me = S.user.name;
-  const add = () => { if (!names.includes(me)) st().update('meta/settings', { people: [...ppl, { name: me, kind: 'adult' }] }); };
+  const add = () => { const now = S.settings.people; if (!now.some((p) => p.name === me)) st().update('meta/settings', { people: [...now, { name: me, kind: 'adult' }] }); };
   if (!open.length) { add(); return; }
   const pick = choiceChips([...open.map((n) => [n, n]), ['', 'I’m not listed']], sameFirstName(open, me) ?? null);
   const save = () => {
@@ -360,6 +360,7 @@ function welcomeView() {
     const n = newPerson.value.trim();
     if (!n || s.people.some((x) => lc(x.name) === lc(n))) return;
     save([...s.people, { name: n, kind: newKind.getValue() }]);
+    resetKept('welcome:kind'); // the next one starts as an adult
     newPerson.value = '';
     setTimeout(() => $('.welcome-add input')?.focus(), 50);
   };
@@ -404,13 +405,16 @@ async function acceptInvite(code) {
       stopData(); resolveProfile();
       return;
     }
-    if (S.trips.some((t) => t.id === invite.tripId)) { location.hash = `#/trip/${invite.tripId}/pack`; return; }
+    const known = S.trips.find((t) => t.id === invite.tripId);
+    if (known) { location.hash = `#/trip/${invite.tripId}/pack`; if (unlinked(known)) setTimeout(() => joinTripSheet(invite.tripId), 900); return; }
     await st().joinTrip(code, invite, invite.personal ? S.user.name : S.household?.name || `${S.user.name}’s crew`, !!invite.personal);
     toast('You joined the trip');
     track('invite_join');
     afterJoinInstall();
     location.hash = `#/trip/${invite.tripId}/pack`;
-    setTimeout(() => joinTripSheet(invite.tripId), 900);
+    // The trip can take a moment to arrive after joining.
+    const ask = (tries) => setTimeout(() => (S.trips.some((t) => t.id === invite.tripId) ? joinTripSheet(invite.tripId) : tries && ask(tries - 1)), 900);
+    ask(10);
   } catch (ex) { toast(friendlyError(ex)); }
 }
 
@@ -450,6 +454,7 @@ export function familyInvite(message) {
 // Back to your own crew. This one keeps its trips and Library.
 async function leaveCrew() {
   const name = S.household?.name || 'this crew';
+  if (!navigator.onLine) { toast('You need a connection to leave a crew.'); return; }
   if (!confirm(`Leave “${name}”? You go back to your own Library and trips. “${name}” keeps its trips, and you won’t see them anymore.`)) return;
   // Stop listening first: this device leaving the crew's list would look like someone removed it.
   const names = [S.user.name, myCrewName()];
@@ -481,7 +486,7 @@ function tripsView() {
       h('div', { class: 'page-intro' }, h('span', { class: 'eyebrow', text: hello }),
         h('p', { text: upcoming.length ? `${upcoming.length} trip${upcoming.length > 1 ? 's' : ''} on the calendar.` : 'Where to next?' })),
       reminderBanners(upcoming),
-      reviewBanners(past),
+      kidDevice() ? null : reviewBanners(past),
       st().trial ? trialBanner() : st().mode === 'local' ? h('div', { class: 'banner' }, icon('compass'), h('span', { text: 'Demo mode: lists are saved on this device only. See SETUP.md to turn on accounts and sharing.' })) : null,
       carryCard(),
       upcoming.length ? h('div', { class: 'trip-list' }, upcoming.map(tripCard)) : null,
@@ -830,6 +835,7 @@ function settingsView() {
     const n = newPerson.value.trim();
     if (!n || s.people.some((p) => p.name === n)) return;
     saveSettings({ people: [...s.people, { name: n, kind: newKind.getValue() }] });
+    resetKept('settings:kind');
     newPerson.value = '';
   };
 
